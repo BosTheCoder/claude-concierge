@@ -163,7 +163,7 @@ def get(path: str, query: dict) -> tuple[int, dict]:
             return 200, {"skills": skills.available()}
         if path.startswith("/api/alarms/"):
             row = db.execute("SELECT * FROM alarms WHERE id=?", (path.rsplit("/", 1)[1],)).fetchone()
-            return (200, {k: row[k] for k in ("id", "level", "title", "body", "open")}) if row else (404, {"error": "no"})
+            return (200, {**{k: row[k] for k in ("id", "level", "title", "body", "open")}, "from": "Concierge"}) if row else (404, {"error": "no"})
         if path == "/api/inbox/waiting":
             try:
                 return 200, {"waiting": inbox_waiting.waiting()}

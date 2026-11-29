@@ -130,6 +130,7 @@ def test_the_app_api_refuses_a_bad_answer_and_serves_alarms(db, clock, monkeypat
     assert app_api.post(f"/api/threads/{th['id']}/answer", {"msg": mid, "choice": "B"})[0] == 400
     status, alarm = app_api.get("/api/alarms/" + alarms[0][1].rsplit("/", 1)[1], {})
     assert (status, alarm["level"], alarm["open"]) == (200, "urgent", f"https://box.example.ts.net/app#t={th['id']}")
+    assert alarm["from"] == "Concierge"   # glance labels and tints alarms by it
     assert app_api.get("/api/alarms/nope", {})[0] == 404
 
 
