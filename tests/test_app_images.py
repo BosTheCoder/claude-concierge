@@ -59,7 +59,7 @@ def test_linked_photos_are_served_from_the_checkout_and_nothing_else_is(tmp_path
 def test_a_card_file_becomes_a_card_whose_photos_the_app_serves_and_old_photos_go(tmp_path, monkeypatch):
     from datetime import datetime
 
-    from concierge import cli
+    from concierge.cli import thread
 
     store = tmp_path / "media"
     monkeypatch.setattr(app_api, "MEDIA", store)
@@ -70,7 +70,7 @@ def test_a_card_file_becomes_a_card_whose_photos_the_app_serves_and_old_photos_g
     card = tmp_path / "hedsor.md"
     card.write_text("# Hedsor\n![front](pics/front.png)\nSleeps 33, party for 250.\n\nFrom £6,450 + VAT.\n")
 
-    [c] = cli._cards([str(card)])
+    [c] = thread._cards([str(card)])
     assert c["title"] == "Hedsor" and c["text"] == "Sleeps 33, party for 250.\n\nFrom £6,450 + VAT."
     assert app_api.media(c["images"][0].removeprefix("media:")) == (200, PNG, "image/png")
     assert not (store / "2026-01-01").exists()  # past MEDIA_DAYS: pruned when a new photo is stored

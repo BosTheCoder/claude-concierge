@@ -24,7 +24,7 @@ LOCAL = ZoneInfo("Europe/London")
 
 
 def parse_when(when: str) -> datetime:
-    """ISO datetime; no offset means UK time, which is what he'll be thinking in."""
+    """ISO datetime; no offset means UK time, which is what they'll be thinking in."""
     dt = datetime.fromisoformat(when)
     return dt if dt.tzinfo else dt.replace(tzinfo=LOCAL)
 

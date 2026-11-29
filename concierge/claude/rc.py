@@ -300,11 +300,11 @@ def sweep(
     gave_up = set(state.get("gave_up", []))
 
     def alert(key: str, message: str, *, once: bool = False) -> None:
-        """`once` for things only he can fix by hand.
+        """`once` for things only they can fix by hand.
 
         An hourly reminder is right for a concierge window that keeps failing
         to reconnect — that is actionable and it matters. It is just nagging
-        for an ordinary terminal session across the machine that he may not
+        for an ordinary terminal session across the machine that they may not
         even want back; one message is the whole useful content.
         """
         if once and key in alerts:
@@ -345,7 +345,7 @@ def sweep(
         key = f"{session.name}:{session.pid}"
         if not session.pane:
             # A plain terminal session. There is no pane to type into and no
-            # safe way to reach its stdin, so this one really is his to fix —
+            # safe way to reach its stdin, so this one really is theirs to fix —
             # a peer message reaches the session but arrives as text, and a
             # slash command sent that way is not executed (tested 2026-08-11).
             alert(
@@ -375,7 +375,7 @@ def sweep(
 
         typed = input_box_content(tmux.capture_pane_escaped(session.pane))
         if typed:
-            # Enter here would submit whatever he left in the box. One of the
+            # Enter here would submit whatever they left in the box. One of the
             # four dead windows was holding an instruction to post reviews.
             alert(
                 key,

@@ -1,6 +1,6 @@
-"""TickTick for the tasks page, on ticktick-core (shared with his other TickTick tools).
+"""TickTick for the tasks page, on ticktick-core (shared with their other TickTick tools).
 
-ticktick-core holds the client, the shared cache of open tasks and his rules; this file only
+ticktick-core holds the client, the shared cache of open tasks and their rules; this file only
 shapes tasks for the page and keeps the page fast: it answers from the shared copy straight
 away and refreshes it behind the reply.
 """
@@ -40,10 +40,10 @@ def _refresh(max_age: float) -> None:
 
 
 def all_open(fresh: bool = False) -> dict:
-    """Every open task outside calendar lists, the views from his rules, and when TickTick was read.
+    """Every open task outside calendar lists, the views from their rules, and when TickTick was read.
     Only the very first call (no shared copy yet) waits for TickTick."""
     tasks, at = core.cached()
-    # After a failure (rate limit: 300 calls per 5 min, shared with all his TickTick tools) wait a
+    # After a failure (rate limit: 300 calls per 5 min, shared with all their TickTick tools) wait a
     # minute before trying again, or every page load would keep the limit topped up.
     backing_off = time.time() - _state["failed_at"] < 60
     if (fresh or time.time() - at > CACHE_SECONDS) and not backing_off and _refreshing.acquire(blocking=False):

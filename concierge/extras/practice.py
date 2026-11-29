@@ -1,7 +1,7 @@
-"""Practice: the phone way into his Notion interview question bank (the Practice pane, /claude/practice).
+"""Practice: the phone way into their Notion interview question bank (the Practice pane, /claude/practice).
 
 Notion is the only store and the only scheduler. This module reads the bank into a deck the page keeps
-offline, and only ever ADDS: attempts (exactly as /drill writes them) and, when he asks, an answer.
+offline, and only ever ADDS: attempts (exactly as /drill writes them) and, when they ask, an answer.
 It never edits or deletes anything in Notion.
 
 Spec: tasks/2026-11-22-duolingo-style-question-review/spec.md
@@ -32,7 +32,7 @@ from datetime import date, datetime, timedelta
 from pathlib import Path
 
 from concierge.core import config
-from concierge.app.threads import LONDON, sunset
+from concierge.app.alerts import TZ, sunset
 
 DRILL_PY = Path.home() / "projects/personal/ai-toolkit/plugins/ai-toolkit/skills/drill/drill.py"
 DB_FILE = config.REPO / "state" / "practice.db"
@@ -44,7 +44,7 @@ TYPES = "0252c3e063984e829a6170ee7f90a096"
 NOT_WRITTEN = {"Coding", "ML Coding"}  # graded by Outcome + Minutes, and LeetCode stays out of v1
 RATINGS = ["Again", "Hard", "Good", "Easy"]
 FREEZES, EARN_EVERY = 2, 7  # 2 freezes; one comes back for every 7 days reviewed
-REMIND_LATE = timedelta(hours=2)  # PC off at his time: still remind up to 2 h late, never later
+REMIND_LATE = timedelta(hours=2)  # PC off at their time: still remind up to 2 h late, never later
 LOCK = threading.Lock()  # ponytail: one lock for every write and deck build; one user, a few writes a day
 
 
@@ -186,7 +186,7 @@ def _body(cache: dict, page: dict, part: str | None = None) -> str:
 def build_deck(today: date | None = None) -> dict:
     d = drill()
     v = d.value
-    today = today or datetime.now(LONDON).date()
+    today = today or datetime.now(TZ).date()
     types = {r["id"]: d.title(r) for r in query(TYPES)}
     gaps = {r["id"]: v(r["properties"]["Review gap"]) for r in query(TYPES)}
     written = {i for i, n in types.items() if n not in NOT_WRITTEN}
@@ -232,7 +232,7 @@ def build_deck(today: date | None = None) -> dict:
     tmp.replace(CACHE_FILE)
     counts = review_counts()
     drop = ("difficulty", "practice_order", "created")
-    return {"built": datetime.now(LONDON).isoformat(timespec="seconds"), "day": today.isoformat(),
+    return {"built": datetime.now(TZ).isoformat(timespec="seconds"), "day": today.isoformat(),
             "types": sorted({q["type"] for q in out}),
             "questions": [{k: x for k, x in q.items() if k not in drop} for q in order(out)],
             "today": counts.get(today, 0),
@@ -254,7 +254,7 @@ def deck(max_age: float = 60) -> dict:
 # ---- streak -------------------------------------------------------------------------------------
 
 def review_counts() -> dict[date, int]:
-    since = (datetime.now(LONDON).date() - timedelta(days=400)).isoformat()
+    since = (datetime.now(TZ).date() - timedelta(days=400)).isoformat()
     counts: dict[date, int] = {}
     for a in query(ATTEMPTS, {"property": "Date", "date": {"on_or_after": since}}):
         day = date.fromisoformat(drill().value(a["properties"]["Date"])[:10])
@@ -318,14 +318,14 @@ def once(db, cid: str, kind: str, question: str, create) -> str:
             page = found[0] if found else create()
         else:
             db.execute("INSERT INTO sent (id, kind, question, tried) VALUES (?,?,?,?)",
-                       (cid, kind, question, datetime.now(LONDON).isoformat()))
+                       (cid, kind, question, datetime.now(TZ).isoformat()))
             page = create()
         db.execute("UPDATE sent SET url=? WHERE id=?", (page["url"], cid))
         return page["url"]
 
 
 def log_attempt(db, cid: str, question: str, rating: str, day: date, answer: str = "", judged=None) -> str:
-    """The attempt /drill writes: '#N - Rating', Date, Rating, Question; his answer under '## Answer'."""
+    """The attempt /drill writes: '#N - Rating', Date, Rating, Question; their answer under '## Answer'."""
     d = drill()
 
     def create():
@@ -375,8 +375,8 @@ def grade(question: str, answer: str) -> dict:
 
 def _day(body: dict) -> date:
     at = body.get("at")
-    return datetime.fromisoformat(at.replace("Z", "+00:00")).astimezone(LONDON).date() if at else \
-        datetime.now(LONDON).date()
+    return datetime.fromisoformat(at.replace("Z", "+00:00")).astimezone(TZ).date() if at else \
+        datetime.now(TZ).date()
 
 
 def post(route: str, body: dict, *, db=None) -> tuple[int, dict]:
@@ -432,12 +432,12 @@ def get(route: str, *, db=None) -> tuple[int, dict]:
 # ---- the daily reminder -------------------------------------------------------------------------
 
 def sabbath(t: datetime) -> bool:
-    t = t.astimezone(LONDON)
+    t = t.astimezone(TZ)
     return (t.weekday() == 4 and t >= sunset(t.date())) or (t.weekday() == 5 and t < sunset(t.date()))
 
 
 def should_remind(now: datetime, remind: str, sent_on: str, done: bool) -> bool:
-    now = now.astimezone(LONDON)
+    now = now.astimezone(TZ)
     if not remind or done or sent_on == now.date().isoformat():
         return False
     if not 8 <= now.hour < 21 or sabbath(now):
@@ -449,11 +449,11 @@ def should_remind(now: datetime, remind: str, sent_on: str, done: bool) -> bool:
 def remind(now: datetime | None = None, *, db=None, sender=None, reviewed=None) -> str:
     """One tick of ensure-up. Asks Notion whether today is done only when everything else says send."""
     db = db or connect()
-    now = now or datetime.now(LONDON)
+    now = now or datetime.now(TZ)
     kv = dict(db.execute("SELECT key, value FROM kv").fetchall())
     if not should_remind(now, kv.get("remind", ""), kv.get("reminded", ""), False):
         return "practice: no reminder due"
-    today = now.astimezone(LONDON).date()
+    today = now.astimezone(TZ).date()
     if (reviewed or (lambda: streak(review_counts(), today)["done"]))():
         return "practice: already reviewed today"
     db.execute("INSERT OR REPLACE INTO kv VALUES ('reminded', ?)", (today.isoformat(),))  # one a day, even if send fails

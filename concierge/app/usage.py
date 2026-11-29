@@ -1,4 +1,4 @@
-"""His Claude plan usage: the 5-hour session and the week, as /usage shows them, so he can pace himself.
+"""Their Claude plan usage: the 5-hour session and the week, as /usage shows them, so they can pace themselves.
 
 Asks the same endpoint Claude Code's /usage reads, with the login Claude Code keeps fresh in
 ~/.claude/.credentials.json. The home list polls every 10s, so the answer is cached for a minute.
@@ -16,7 +16,7 @@ from zoneinfo import ZoneInfo
 CREDS = Path.home() / ".claude" / ".credentials.json"
 URL = "https://api.anthropic.com/api/oauth/usage"
 WINDOWS = {"five_hour": ("Session", timedelta(hours=5)), "seven_day": ("Week", timedelta(days=7))}
-ALERT_AT = 80  # his pick, 2026-11-27: one ping per window once it passes this
+ALERT_AT = 80  # their pick, 2026-11-27: one ping per window once it passes this
 _cache: tuple[float, dict | None] = (0.0, None)
 
 

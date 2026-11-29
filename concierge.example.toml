@@ -173,3 +173,6 @@ owner = "Alex"
 # vault_upstream = "127.0.0.1:16180"         # a noVNC browser viewer, served at /vault
 # Extra long-press shortcuts on the installed app's icon, as [name, url] pairs:
 # shortcuts = [["Browser controls", "https://your-machine.your-tailnet.ts.net:16081/"]]
+# Your clock, and where "sunset" in a notification mode is worked out for:
+# timezone = "Europe/London"
+# location = [51.5, 0.0]   # latitude, longitude

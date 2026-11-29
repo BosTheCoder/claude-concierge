@@ -331,6 +331,6 @@ def ensure_up(
         )
         return f"recycle-failed: {exc}"
 
-    # Silent on success: a restart that worked needs nothing from him, and the
+    # Silent on success: a restart that worked needs nothing from them, and the
     # history above keeps the record. Only a failed restart is worth a message.
     return "recycled"

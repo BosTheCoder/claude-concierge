@@ -1,4 +1,4 @@
-// The bottom bar of his one phone app (Concierge): every productivity page on the tailnet's main
+// The bottom bar of their one phone app (Concierge): every productivity page on the tailnet's main
 // address is a pane of it. A page joins with one line: <script src="/claude/appbar.js" defer></script>
 // That also points the page at the app's manifest, so installing from any pane installs the one app.
 // Fixed-bottom things on a page sit above the bar with bottom: calc(var(--appbar, 0px) + ...).
@@ -14,7 +14,7 @@
     }
   });
   if (location.port || document.getElementById("appbar")) return;  // :18787 etc. are other addresses
-  // Every pane, by id. Which sit in the bar, in what order, is his: Concierge → Settings → Bottom bar
+  // Every pane, by id. Which sit in the bar, in what order, is theirs: Concierge → Settings → Bottom bar
   // saves {order, main} to the concierge (kv "appbar"); this page keeps a copy so the bar draws at once.
   const PANES = [
     {id: "concierge", href: "/claude/app", icon: "✦", name: "Concierge"},
@@ -22,14 +22,14 @@
     {id: "inbox", href: "/inbox/", icon: "✉", name: "Inbox"},
     // Plannotator Inbox, framed so it stays in the app (it lives on :45581, owner-only).
     {id: "review", href: "/claude/review", icon: "✎", name: "Review"},
-    // His Notion interview questions, five at a time, offline (practice.html).
+    // Their Notion interview questions, five at a time, offline (practice.html).
     {id: "practice", href: "/claude/practice", icon: "◎", name: "Practice"},
     {id: "brief", href: "/brief/", icon: "☀", name: "Brief"},
     {id: "money", href: "/money/", icon: "£", name: "Money"},
     // The vault browser's viewer, proxied by the concierge so it opens inside the app.
     // Its controls (restart, tabs) are on the Apps page and the icon's long-press menu.
     {id: "browser", href: "/claude/vault/", icon: "◳", name: "Browser"},
-    {id: "apps", href: "/", icon: "⌂", name: "Apps"},  // the tailnet home page: every app he has
+    {id: "apps", href: "/", icon: "⌂", name: "Apps"},  // the tailnet home page: every app they have
   ];
   // A pane's link with target=_blank (Brief → Inbox chat) would open a Chrome tab on top of the installed app.
   // Open it in place instead, as a pane. Ctrl/Cmd/Shift-click still gets a new tab.
@@ -61,7 +61,7 @@
       remember(cfg); render(arrange(cfg));
     },
   };
-  // On every screen: it's how he moves between panes. Only a touch keyboard pushes it aside.
+  // On every screen: it's how they move between panes. Only a touch keyboard pushes it aside.
   const touch = matchMedia("(pointer: coarse)").matches;
   const trim = s => s.replace(/\/$/, ""), path = trim(location.pathname);
   const here = PANES.find(({href: p}) => p === "/" ? path === "" : path === trim(p) || path.startsWith(trim(p) + "/"));
@@ -138,7 +138,7 @@
   addEventListener("keydown", e => { if (e.key === "Escape" && !sheet.hidden) { openMore(false); more?.focus(); } });
   addEventListener("pageshow", () => openMore(false));  // coming Back to a page leaves no sheet open
   const root = document.documentElement;
-  // While he types the keyboard is up: the bar steps aside so it doesn't sit between the text and the keys.
+  // While they type the keyboard is up: the bar steps aside so it doesn't sit between the text and the keys.
   const typing = () => { const a = document.activeElement; return !!a && (a.matches("input, textarea, select") || a.isContentEditable); };
   // Match the page, not the phone's setting: Concierge is always dark, Brief follows the phone.
   const light = () => {
@@ -156,7 +156,7 @@
     root.style.setProperty("--appbar-room", on && !tucked ? h : "0px");  // page end stays clear of it
     root.style.setProperty("--appbar", on && !tucked ? h : "0px");  // what fixed things sit on
   };
-  // Only his own scrolling counts: a page jumping to its newest message on open (Inbox) must not hide it.
+  // Only their own scrolling counts: a page jumping to its newest message on open (Inbox) must not hide it.
   let touched = 0;
   for (const ev of ["touchmove", "wheel", "keydown"]) addEventListener(ev, () => { touched = Date.now(); }, {capture: true, passive: true});
   const lastY = new WeakMap();
@@ -183,7 +183,7 @@
   update();
   // Offline: sw.js keeps the last copy of every pane and holds edits made with no signal. This pill says
   // what's waiting, what was refused when it finally went, and what was sent in the last day; tap it for
-  // the list. ✕ clears the sent and refused ones. Notifications (if he turns them on) say when they go.
+  // the list. ✕ clears the sent and refused ones. Notifications (if they turn them on) say when they go.
   if (!("serviceWorker" in navigator) || !window.caches) return;
   navigator.serviceWorker.register("/claude/sw.js", {scope: "/"}).catch(() => {});
   const pill = document.createElement("div");

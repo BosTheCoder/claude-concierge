@@ -72,7 +72,7 @@ def image(url: str, repos=None) -> tuple[int, bytes, str]:
     return 200, f.read_bytes(), IMAGE_TYPES[f.suffix.lower()]
 
 
-# Photos a job shows him (--image, --card) are copied here, not pushed to a repo: a day folder each,
+# Photos a job shows them (--image, --card) are copied here, not pushed to a repo: a day folder each,
 # and folders older than MEDIA_DAYS go the next time a photo is stored.
 MEDIA = Path.home() / ".local" / "share" / "concierge" / "media"
 MEDIA_DAYS = 60
@@ -112,7 +112,7 @@ def media(ref: str, root: Path | None = None) -> tuple[int, bytes, str]:
 
 
 def brief() -> dict | None:
-    """The latest Morning Brief run: its headline and how many items need him."""
+    """The latest Morning Brief run: its headline and how many items need them."""
     app = config.SETTINGS.app
     if not app.brief_runs:
         return None
@@ -199,7 +199,7 @@ def _text(body: dict, key: str, required: bool = True) -> str:
 def save_files(files, root: Path | None = None) -> list[Path]:
     """Attachments from the app (New thread, a reply), each {name, data: a data: URL}, as files a job can Read.
     Any kind of file. Saved as 01-<name>, 02-<name>… in a fresh folder, the name cut to safe characters
-    so nothing he sends becomes a path."""
+    so nothing they send becomes a path."""
     if not files:
         return []
     if not isinstance(files, list) or len(files) > MAX_FILES:

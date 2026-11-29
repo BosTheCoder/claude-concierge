@@ -8,8 +8,8 @@ opened by hand in a terminal is invisible to it, and always will be.
 
 The RAM is not. On 2026-09-04 the box was holding four hand-started sessions
 and two finished jobs, and the finished ones alone were ~700 MB before their
-MCP children are counted. He is often on his phone with no terminal open at
-all, which is the case where nothing on this machine tells him any of that.
+MCP children are counted. The owner is often on a phone with no terminal open at
+all, which is the case where nothing on this machine says any of that.
 
 So this module answers the wider question — what claude is running here, whose
 is it, is it busy, and how much is it holding — from three sources that each
@@ -24,8 +24,8 @@ know something the others do not:
 
 WHAT "RUNNING" MEANS HERE
 -------------------------
-Getting this wrong in the direction of "idle" is the expensive mistake: he
-kills something mid-turn from his phone and loses the work. So nothing is
+Getting this wrong in the direction of "idle" is the expensive mistake: you
+kill something mid-turn from your phone and lose the work. So nothing is
 called idle on one signal, and anything unmeasured is called `unknown` and left
 alone. See `classify` — every branch names the evidence it used, and that
 sentence is shown in the UI rather than kept for the log.
@@ -41,16 +41,9 @@ import time
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from concierge.claude.procfs import CLOCK_TICKS, Proc, boot_time, scan, session_uuid
 from concierge.core import config, registry, tmuxctl
 
-PAGE_SIZE = os.sysconf("SC_PAGE_SIZE")
-CLOCK_TICKS = os.sysconf("SC_CLK_TCK")
-
-# /proc/<pid>/stat fields, 1-based as in proc(5), measured after comm.
-PPID_FIELD = 4
-UTIME_FIELD = 14
-STIME_FIELD = 15
-STARTTIME_FIELD = 22
 
 # The same threshold reaper.py uses, for the same reason and off the same
 # measurements. Re-checked on this machine 2026-09-04 over a 30-second window:
@@ -103,12 +96,6 @@ PANE_BUSY = re.compile(r"\((?:\d+h\s*)?(?:\d+m\s*)?\d+s\s*[·)]")
 PANE_DONE = re.compile(r"·\s*done\s+\d{1,2}:\d{2}")
 PANE_INTERRUPT = "esc to interrupt"
 
-# Where a live session keeps its scratch directory. The path carries the
-# session's own uuid, which is otherwise nowhere in the process table, and that
-# uuid is the key to its transcript — so this fd is how a bare `claude` in a
-# terminal gets a name instead of a pid.
-SCRATCH_ROOT = Path(f"/tmp/claude-{os.getuid()}")
-SCRATCH_FD = re.compile(rf"^{re.escape(str(SCRATCH_ROOT))}/([^/]+)/([0-9a-f-]{{36}})/")
 
 # The footer Claude Code draws under the input box carries the session id:
 #   tasks | Opus 5 (1M context) | ctx 6% | main synced | 69a210da-a26b-…
@@ -196,129 +183,6 @@ def _opened_at(path: Path) -> float | None:
     return value
 
 
-# --- /proc ------------------------------------------------------------------
-
-
-@dataclass
-class Proc:
-    pid: int
-    ppid: int
-    argv: tuple[str, ...]
-    rss_kb: int
-    ticks: int
-    starttime: int
-    cwd: str | None = None
-
-    @property
-    def cmdline(self) -> str:
-        return " ".join(self.argv)
-
-
-def _stat_fields(pid: int) -> list[str] | None:
-    """Everything after comm in /proc/<pid>/stat.
-
-    Split after the LAST ')': comm is parenthesised and may itself contain
-    spaces and brackets, so naive whitespace splitting misreads every field
-    after it. Same trick, same reason, as reaper._proc_field.
-    """
-    try:
-        return Path(f"/proc/{pid}/stat").read_text().rpartition(")")[2].split()
-    except OSError:
-        return None
-
-
-def _field(fields: list[str], index: int) -> int:
-    offset = index - 3  # fields[0] is field 3 (state)
-    try:
-        return int(fields[offset])
-    except (IndexError, ValueError):
-        return 0
-
-
-def read_proc(pid: int) -> Proc | None:
-    """One process, or None if it went away while we were reading it.
-
-    Everything here is best-effort by design: /proc is a race by construction
-    and a scan that raises on a process exiting mid-sweep would fail exactly
-    when the machine is busiest.
-    """
-    fields = _stat_fields(pid)
-    if fields is None:
-        return None
-    try:
-        raw = Path(f"/proc/{pid}/cmdline").read_bytes()
-    except OSError:
-        return None
-    argv = tuple(part for part in raw.decode("utf-8", "replace").split("\0") if part)
-    if not argv:
-        return None  # a kernel thread
-    try:
-        # statm field 2 is resident pages — one small read rather than parsing
-        # the 50-line /proc/<pid>/status for the same number.
-        resident = int(Path(f"/proc/{pid}/statm").read_text().split()[1])
-    except (OSError, IndexError, ValueError):
-        resident = 0
-    return Proc(
-        pid=pid,
-        ppid=_field(fields, PPID_FIELD),
-        argv=argv,
-        rss_kb=resident * PAGE_SIZE // 1024,
-        ticks=_field(fields, UTIME_FIELD) + _field(fields, STIME_FIELD),
-        starttime=_field(fields, STARTTIME_FIELD),
-        cwd=_readlink(f"/proc/{pid}/cwd"),
-    )
-
-
-def _readlink(path: str) -> str | None:
-    try:
-        return os.readlink(path)
-    except OSError:
-        return None
-
-
-def scan() -> dict[int, Proc]:
-    """Every process this user can see, by pid."""
-    procs: dict[int, Proc] = {}
-    for entry in os.scandir("/proc"):
-        if not entry.name.isdigit():
-            continue
-        proc = read_proc(int(entry.name))
-        if proc is not None:
-            procs[proc.pid] = proc
-    return procs
-
-
-def boot_time() -> float:
-    """Epoch seconds at boot, for turning a starttime into an age."""
-    for line in Path("/proc/stat").read_text().splitlines():
-        if line.startswith("btime "):
-            return float(line.split()[1])
-    return 0.0
-
-
-def session_uuid(pid: int) -> tuple[str, str] | None:
-    """(project slug, session uuid) from the scratch directory the session holds
-    open, or None.
-
-    Present for every ordinary `claude` session — the concierge's own, jobs,
-    and anything started in a terminal — and absent for `claude.exe --print`
-    sessions driven over Remote Control, which take a different code path.
-    Absence therefore means "no name available", never "not a session".
-    """
-    try:
-        entries = os.listdir(f"/proc/{pid}/fd")
-    except OSError:
-        return None
-    for name in entries:
-        target = _readlink(f"/proc/{pid}/fd/{name}")
-        if not target:
-            continue
-        match = SCRATCH_FD.match(target + "/")
-        if match:
-            return match.group(1), match.group(2)
-    return None
-
-
 # --- what kind of thing is this ---------------------------------------------
 
 
@@ -377,7 +241,7 @@ def is_concierge(proc: Proc) -> bool:
     Two independent marks, because either alone can be absent: the
     `--remote-control concierge` pair, and the rendered system prompt only the
     concierge is ever started with. Matching either is deliberate; a false
-    positive costs a row he cannot reap, a false negative costs the concierge.
+    positive costs a row they cannot reap, a false negative costs the concierge.
     """
     argv = list(proc.argv)
     for i, arg in enumerate(argv[:-1]):
@@ -661,7 +525,7 @@ def owners(procs: dict[int, Proc], claude_pids: set[int]) -> dict[int, int]:
     owner and nothing is counted twice.
 
     RSS double-counts pages shared between parent and child, so a tree total is
-    an over-estimate. It is the number `ps` shows and the one he asked for; the
+    an over-estimate. It is the number `ps` shows and the one they asked for; the
     alternative (PSS, from /proc/<pid>/smaps_rollup) costs a page-table walk
     per process per poll and is not worth it here.
     """
@@ -801,7 +665,7 @@ def snapshot(
             )
         )
 
-    # Protected first — he should not have to scroll past his own sessions to
+    # Protected first — they should not have to scroll past their own sessions to
     # be reminded which row is the one that must never go — then heaviest.
     rows.sort(key=lambda s: (not s.protected, -s.rss_tree_kb))
     return {
@@ -913,7 +777,7 @@ def _title_for(
     transcript: Path | None,
     pane: Pane | None,
 ) -> str:
-    """A name he can recognise on a phone, best source first."""
+    """A name they can recognise on a phone, best source first."""
     if job_id and jobs.get(job_id, {}).get("title"):
         return jobs[job_id]["title"]
     if is_concierge(proc):
@@ -933,7 +797,7 @@ def _title_for(
 
 
 def memory() -> dict:
-    """Free and total RAM, because that is the number he is actually watching."""
+    """Free and total RAM, because that is the number they are actually watching."""
     values = {}
     try:
         for line in Path("/proc/meminfo").read_text().splitlines():

@@ -95,7 +95,7 @@ def ops_destination(state_path: Path | None = None) -> str | None:
     Everything routed through here is the machine talking about itself — it
     failed to start, a watched job stopped running, a job was orphaned by a
     restart. None of it is an answer to a question you asked, and mixed into
-    the same DM as the jobs' actual output it buries the messages he wanted.
+    the same DM as the jobs' actual output it buries the messages they wanted.
     So it goes to a second chat when one is configured.
 
     Unconfigured, this is exactly the old behaviour: the conversation chat. The

@@ -9,7 +9,7 @@ are the real ones.
 
 import json
 
-from concierge import cli
+from concierge.cli import messaging
 from concierge.telegram import messages
 from concierge.core import registry
 
@@ -31,14 +31,14 @@ def test_a_reply_to_a_hand_started_sessions_message_leads_back_to_its_folder(
 
     state = tmp_path / "jobs.json"
     registry.remember_chat("999", state)
-    monkeypatch.setattr(cli.telegram, "load_token", lambda: "T")
+    monkeypatch.setattr(messaging.telegram, "load_token", lambda: "T")
     monkeypatch.setattr(
-        cli.telegram, "_post",
+        messaging.telegram, "_post",
         lambda url, payload: {"ok": True, "result": {"message_id": 1013}},
     )
 
     # The message says nothing about which folder it came from.
-    cli.notify(None, "Buy 30m of round Cat6, two are in your basket.", state_path=state)
+    messaging.notify(None, "Buy 30m of round Cat6, two are in your basket.", state_path=state)
 
     # His reply, as the patched plugin logs it.
     messages.record({"dir": "in", "chat_id": "999", "message_id": 1014,

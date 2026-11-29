@@ -300,7 +300,7 @@ def decide(
             return Decision(
                 job_id, "spare", f"still working — CPU at {rate:.2f} ticks/s"
             )
-        # Only the chat knows whether anything is left on his side, so it is
+        # Only the chat knows whether anything is left on their side, so it is
         # asked (see WRAPUP_TEMPLATE) and closed + archived only on CLOSE.
         verdict = job.get("wrapup") or ""
         if verdict == "close":
@@ -378,7 +378,7 @@ def read_verdict(job_id: str, wrapup_dir: Path) -> str | None:
 
 def _api(method: str, path: str) -> dict:
     """The claude.ai sessions API the CLI itself calls (found in its bundle,
-    not documented), with his existing login. Raises on any failure."""
+    not documented), with their existing login. Raises on any failure."""
     import urllib.request
 
     home = Path.home()
@@ -442,7 +442,7 @@ def _default_nudger(job: dict, text: str) -> None:
 
 
 def archived_in_app(job: dict, pid: int | None) -> bool:
-    """Has he archived this window's chat in the Claude app?
+    """Have they archived this window's chat in the Claude app?
 
     The record carries archive/unarchive epochs, not a status: archived while
     the stop epoch is ahead of the unarchive one (seen on D9, 2026-11-15). Any
@@ -513,7 +513,7 @@ def run(
 
         # Archiving a chat in the app does not stop this window, and the next
         # thing it reports (a new commit in its repo is enough) un-archives it.
-        # Archive is him saying "done", so it overrides the guards in `decide`.
+        # Archive is them saying "done", so it overrides the guards in `decide`.
         # A "running" row is often stale (J0 sat idle 33h saying running), so
         # only CPU, not the row, can say it is mid-turn.
         rate = cpu_rate(previous.get(job_id), ticks, elapsed)
@@ -668,7 +668,7 @@ def report(*, now: datetime | None = None, registry_path: Path | None = None) ->
             pid = pane_pid(config.TMUX_SESSION, window)
             ticks = cpu_ticks(pid) if pid else None
         if job.get("wrapup_sent_at") and not job.get("wrapup"):
-            verdict = read_verdict(job_id, wrapup_dir)
+            verdict = read_verdict(job_id, WRAPUP_DIR)
             if verdict:
                 job["wrapup"] = verdict
                 registry.upsert(job_id, registry_path, touch=False, wrapup=verdict)

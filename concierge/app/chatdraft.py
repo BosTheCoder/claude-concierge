@@ -1,4 +1,4 @@
-"""Chat messages he edits and sends from the app (WhatsApp, Telegram, anything Beeper bridges).
+"""Chat messages they edit and send from the app (WhatsApp, Telegram, anything Beeper bridges).
 
 A job puts its draft in the thread with `concierge message <chat-id> "<text>"`. The card
 shows the recent conversation and the draft, editable, with a Send button. Reading and

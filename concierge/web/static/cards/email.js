@@ -1,4 +1,4 @@
-// An email a job drafted: he can change From, To, Cc, Subject and the text, then Send (two taps).
+// An email a job drafted: they can change From, To, Cc, Subject and the text, then Send (two taps).
 function mailCard(m) {
   const [s, head, about] = cardShell(m, "Email to send", "Loading from Gmail…");
   if (!s) return head;

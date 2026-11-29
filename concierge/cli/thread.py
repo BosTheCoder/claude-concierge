@@ -1,0 +1,356 @@
+"""A job's thread in the app: post, ask, draft, message, decisions, facts, summary, close."""
+
+from __future__ import annotations
+
+import json
+import os
+import re
+from pathlib import Path
+
+import typer
+
+from concierge.core import config, registry
+
+from concierge.cli import app
+from concierge.cli.messaging import publish_and_link
+
+
+def _thread_target(thread: str | None, env: dict | None = None) -> dict:
+    """Which thread a session means, from --thread and its environment.
+
+    A concierge job is known by CONCIERGE_JOB_ID; a session started some other way
+    (13 Edward) sets CONCIERGE_THREAD_JOB and CONCIERGE_THREAD_PANE when it starts.
+    """
+    env = os.environ if env is None else env
+    if thread and thread.isdigit():
+        return {"thread_id": int(thread), "job": None, "title": None, "pane": None}
+    job_id = env.get("CONCIERGE_JOB_ID")
+    if job_id:
+        job = registry.load().get(job_id) or {}
+        return {"thread_id": None, "job": job_id, "title": thread or job.get("title") or job_id,
+                "pane": f"{config.TMUX_SESSION}:{job.get('tmux_window') or job_id}"}
+    job = env.get("CONCIERGE_THREAD_JOB")
+    if not job:
+        raise typer.BadParameter("not a concierge job: give --thread <id>, or set CONCIERGE_THREAD_JOB")
+    # A session started from the Claude app is a child of `claude remote-control`: it inherits the
+    # server's TMUX_PANE but has no input box of its own, so typing into that pane reaches nobody
+    # (hair-fibres, 2026-11-19). No pane makes the app say so instead of "not delivered".
+    pane = None if env.get("CLAUDE_CODE_ENVIRONMENT_KIND") == "bridge" else env.get("CONCIERGE_THREAD_PANE")
+    return {"thread_id": None, "job": job, "title": thread, "pane": pane}
+
+
+def _open_thread(db, thread: str | None):
+    from concierge.app import threads
+
+    t = _thread_target(thread)
+    return threads.find_or_create(db, job=t["job"], title=t["title"], pane=t["pane"], thread_id=t["thread_id"])
+
+
+IMAGE_HELP = "A photo to show them, repeat for each: a swipeable strip in the app (one per photo, not a contact sheet)"
+CARD_HELP = ("One thing they're choosing between (a house, a listing, a profile), repeat per card: a markdown file, "
+             "first line the title (the option label, so the card gets a Pick button), then the details, photos as "
+             "![](photo.jpg) relative to the file. They swipe the cards and tap one open full screen")
+
+
+def _vault(tab: str | None) -> str:
+    """The vault browser in their app, on the tab named: the app draws it as an Open-the-browser button."""
+    if not tab:
+        return ""
+    from urllib.parse import quote
+
+    return f"\nBrowser: {config.SETTINGS.app.base_url}/vault/?tab={quote(tab)}"
+
+
+def _media(path: Path) -> str:
+    from concierge.web import app_api
+
+    try:
+        return app_api.store_media(path)
+    except ValueError as exc:
+        raise typer.BadParameter(str(exc)) from None
+
+
+def _images(paths: list[str] | None) -> str:
+    """Each photo copied into the app's store, one ref per line: the app draws them as a gallery."""
+    return "".join("\n" + _media(Path(p)) for p in paths or [])
+
+
+IMG_MD = re.compile(r"!\[[^\]]*\]\(([^)\s]+)\)")
+
+
+def _cards(paths: list[str] | None) -> list[dict] | None:
+    """Each card file as {title, text, images}: its photos copied into the app's store."""
+    out = []
+    for path in paths or []:
+        f = Path(path).expanduser().resolve()
+        if not f.is_file():
+            raise typer.BadParameter(f"no card file: {path}")
+        raw = f.read_text()
+        images = [_media(f.parent / m) for m in IMG_MD.findall(raw)]
+        title, _, text = IMG_MD.sub("", raw).strip().partition("\n")
+        out.append({"title": title.lstrip("# ").strip(), "text": re.sub(r"\n{3,}", "\n\n", text).strip(), "images": images})
+    return out or None
+
+
+@app.command("post")
+def post_cmd(
+    text: str,
+    thread: str = typer.Option(None, help="Thread id, or a title (a new title starts a thread)"),
+    urgency: str = typer.Option("needs", help="fyi | needs | urgent | critical"),
+    file: str = typer.Option(None, help="A file to push and link, relative to your cwd"),
+    image: list[str] = typer.Option(None, "--image", help=IMAGE_HELP),
+    card: list[str] = typer.Option(None, "--card", help=CARD_HELP),
+):
+    """Say something in your thread in their app."""
+    from concierge.app import threads
+
+    if file:
+        text += "\n" + publish_and_link(file)
+    text += _images(image)
+    with threads.connect() as db:
+        th = _open_thread(db, thread)
+        threads.post(db, th, text, urgency=urgency, cards=_cards(card))
+    typer.echo(f"posted to thread {th['id']}")
+    _nudge_summary(th)
+
+
+@app.command("ask")
+def ask_cmd(
+    question: str,
+    option: list[str] = typer.Option(..., "--option", help="Repeat for each choice"),
+    recommend: str = typer.Option(None, help="The option you'd pick"),
+    context: str = typer.Option(..., help="What this relates to and what led here, for someone who hasn't read the thread"),
+    why: str = typer.Option(None, help="Why you'd pick --recommend over the others (required with it)"),
+    thread: str = typer.Option(None),
+    urgency: str = typer.Option("needs"),
+    replaces: list[int] = typer.Option(None, "--replaces", help="Decision id(s) this one overtakes: withdrawn"),
+    image: list[str] = typer.Option(None, "--image", help=IMAGE_HELP),
+    card: list[str] = typer.Option(None, "--card", help=CARD_HELP),
+    browser: str = typer.Option(None, "--browser", help="They sign in or act in the vault browser: part of your tab's URL "
+                                "(hmrc.gov.uk/business). The card gets a button straight to that tab"),
+):
+    """A decision for them: buttons in the app. Their tap comes back to you as a message.
+    Check `concierge decisions` first: if one already open covers this, `concierge revise` it instead."""
+    from concierge.app import threads
+
+    if recommend and not (why or "").strip():
+        raise typer.BadParameter("say why you'd pick it: --why")
+    context += _vault(browser) + _images(image)
+    with threads.connect() as db:
+        th = _open_thread(db, thread)
+        mid = threads.post(db, th, question, urgency=urgency, options=option, recommend=recommend,
+                           context=context, why=why, cards=_cards(card))
+        for old in replaces or []:
+            threads.withdraw(db, old, f"replaced by decision {mid}")
+    typer.echo(f"asked in thread {th['id']} (decision {mid}); their answer arrives as a message")
+    with threads.connect() as db:
+        others = [r for r in threads.open_decisions(db, th["id"]) if r["id"] != mid]
+    if others:
+        typer.echo(f"Also open in this thread: {', '.join(str(r['id']) for r in others)}. They go through every one: "
+                   "`concierge withdraw <id> \"<why>\"` any this one or events have overtaken, `concierge revise <id>` any "
+                   "that changed (`concierge decisions` lists them).")
+    _nudge_summary(th)
+
+
+@app.command("draft")
+def draft_cmd(
+    draft_id: str = typer.Argument(..., help="The Gmail draft id (gdraft list shows it)"),
+    thread: str = typer.Option(None),
+    urgency: str = typer.Option("needs"),
+    replaces: list[int] = typer.Option(None, "--replaces", help="An earlier email card this draft overtakes"),
+):
+    """Hand them a Gmail draft to send: a card in the app where they can change From, To, Subject and
+    the text, then Send. Their send arrives back to you as a message. Make the draft first (gmail-drafts)."""
+    from concierge.app import emaildraft, threads
+
+    try:
+        d = emaildraft.load(draft_id)
+    except RuntimeError as exc:
+        raise typer.BadParameter(f"can't read draft {draft_id}: {exc}") from None
+    with threads.connect() as db:
+        th = _open_thread(db, thread)
+        mid = threads.post(db, th, f"Email to {d['to']}: {d['subject']}", urgency=urgency, kind="draft",
+                           options=["Send"], ref=draft_id)
+        # Re-running it after editing the draft swaps the card, so they never sends from a stale copy.
+        stale = [r["id"] for r in threads.open_decisions(db, th["id"]) if r["kind"] == "draft" and r["ref"] == draft_id]
+        for old in [*stale, *(replaces or [])]:
+            if old != mid:
+                threads.withdraw(db, old, f"replaced by the edited email (decision {mid})")
+    typer.echo(f"draft card in thread {th['id']} (decision {mid}); you'll hear when they send it. "
+               "To change it, edit the Gmail draft, then run this again: the card is replaced.")
+    _nudge_summary(th)
+
+
+@app.command("message")
+def message_cmd(
+    chat_id: str = typer.Argument(..., help="Beeper chat id, matrix form: !xxxx:beeper.local"),
+    text: str = typer.Argument(..., help="Your draft, finished: in their voice and scrubbed"),
+    thread: str = typer.Option(None),
+    urgency: str = typer.Option("needs"),
+):
+    """Hand them a chat message to send (WhatsApp, Telegram, anything on Beeper): a card in the app
+    with the recent conversation and your draft, which they can edit and Send. Their send comes back to
+    you as a message, with the final text if they changed it. Run it again to replace the draft."""
+    from concierge.app import chatdraft, threads
+
+    try:
+        c = chatdraft.load(chat_id)
+    except RuntimeError as exc:
+        raise typer.BadParameter(f"can't read chat {chat_id}: {exc}") from None
+    with threads.connect() as db:
+        th = _open_thread(db, thread)
+        mid = threads.post(db, th, f"Message to {c['title']}" + (f" ({c['network']})" if c["network"] else ""),
+                           urgency=urgency, kind="chat", options=["Send"], ref=chat_id, body=text)
+        for r in threads.open_decisions(db, th["id"]):
+            if r["kind"] == "chat" and r["ref"] == chat_id and r["id"] != mid:
+                threads.withdraw(db, r["id"], f"replaced by a new draft (decision {mid})")
+    typer.echo(f"message card in thread {th['id']} (decision {mid}); you'll hear when they send it.")
+    _nudge_summary(th)
+
+
+@app.command("decisions")
+def decisions_cmd(thread: str = typer.Option(None)):
+    """Your open decisions, oldest first: check none is stale before you ask another."""
+    from concierge.app import threads
+
+    with threads.connect() as db:
+        th = _open_thread(db, thread)
+        rows = threads.open_decisions(db, th["id"])
+        parked = threads.parked_decisions(db, th["id"])
+    for r in rows:
+        typer.echo(f"{r['id']}  {r['created'][:16]}  {r['text']}\n      options: {', '.join(json.loads(r['options']))}"
+                   + (f" (you recommended {r['recommend']})" if r["recommend"] else "")
+                   + ("" if r["context"] else "\n      no context yet: add it with `concierge revise --context`"))
+    if not rows:
+        typer.echo("no open decisions")
+    for r in parked:
+        typer.echo(f"{r['id']}  off their list ({r['answer'].lower()}): {r['text']}\n"
+                   f"      still needs their call? `concierge revise {r['id']}` brings it back; settled? leave it")
+
+
+@app.command("revise")
+def revise_cmd(
+    decision: int,
+    question: str = typer.Option(None),
+    option: list[str] = typer.Option(None, "--option", help="Repeat for each choice: replaces the whole set"),
+    recommend: str = typer.Option(None),
+    context: str = typer.Option(None),
+    why: str = typer.Option(None),
+):
+    """Update an open decision in place when something changes, rather than asking a second one."""
+    from concierge.app import threads
+
+    with threads.connect() as db:
+        try:
+            threads.revise(db, decision, text=question, options=option or None, recommend=recommend,
+                           context=context, why=why)
+        except (KeyError, ValueError) as exc:
+            raise typer.BadParameter(str(exc)) from exc
+    typer.echo(f"revised decision {decision}")
+
+
+@app.command("withdraw")
+def withdraw_cmd(decision: int, why: str = typer.Argument(..., help="One line: what overtook it")):
+    """Take back a decision they no longer needs to make. It leaves their list."""
+    from concierge.app import threads
+
+    with threads.connect() as db:
+        try:
+            threads.withdraw(db, decision, why)
+        except (KeyError, ValueError) as exc:
+            raise typer.BadParameter(str(exc)) from exc
+    typer.echo(f"withdrew decision {decision}")
+
+
+@app.command("facts")
+def facts_cmd(
+    pairs: list[str] = typer.Argument(..., help='key=value, e.g. "Money=£400-450". Empty value removes it.'),
+    thread: str = typer.Option(None),
+):
+    """Update the key-facts card pinned at the top of your thread."""
+    from concierge.app import threads
+
+    facts = {}
+    for p in pairs:
+        if "=" not in p:
+            raise typer.BadParameter(f"not key=value: {p}")
+        k, v = p.split("=", 1)
+        facts[k.strip()] = v.strip()
+    with threads.connect() as db:
+        th = _open_thread(db, thread)
+        try:
+            typer.echo(json.dumps(threads.set_facts(db, th["id"], facts), ensure_ascii=False))
+        except ValueError as exc:
+            raise typer.BadParameter(str(exc)) from exc
+
+
+@app.command("summary")
+def summary_cmd(text: str, thread: str = typer.Option(None)):
+    """Replace your thread's summary: the first thing they read when they opens it."""
+    from concierge.app import threads
+
+    with threads.connect() as db:
+        th = _open_thread(db, thread)
+        threads.set_summary(db, th["id"], text)
+    typer.echo(f"summary set on thread {th['id']}")
+
+
+def _nudge_summary(th) -> None:
+    if not th["summary"]:
+        typer.echo("This thread has no summary yet. They read the summary first and the history only if they "
+                   "want it: set one with `concierge summary \"<what this is, where it stands, what's next>\"`.")
+
+
+@app.command("close")
+def close_cmd(thread: str = typer.Option(None), note: str = typer.Option(None, help="Last word, e.g. the outcome")):
+    """The thing is done: close the thread (it stays searchable)."""
+    from concierge.app import threads
+
+    with threads.connect() as db:
+        th = _open_thread(db, thread)
+        if note:
+            threads.post(db, th, note, urgency="needs")
+        threads.close(db, th["id"])
+    typer.echo(f"closed thread {th['id']}")
+
+
+@app.command("rules")
+def rules_cmd(thread: str = typer.Option(None)):
+    """Their global decision rules, and any delegation you may decide under."""
+    from concierge.app import threads
+
+    with threads.connect() as db:
+        try:
+            tid = _open_thread(db, thread)["id"]
+        except (KeyError, typer.BadParameter):
+            tid = None
+        typer.echo(threads.rules_text(db, tid))
+
+
+@app.command("decided")
+def decided_cmd(
+    question: str,
+    choice: str,
+    rule: str = typer.Option(..., help="The rule in their spec you relied on"),
+    kind: str = typer.Option(None, help="The kind of decision, if the delegation names one"),
+    thread: str = typer.Option(None),
+):
+    """Record a decision you took for them under a delegation. Refused without one."""
+    from concierge.app import threads
+
+    with threads.connect() as db:
+        th = _open_thread(db, thread)
+        try:
+            threads.decided(db, th, question, choice, rule=rule, kind=kind)
+        except (PermissionError, ValueError) as exc:
+            typer.echo(str(exc), err=True)
+            raise typer.Exit(1)
+    typer.echo(f"recorded in thread {th['id']}; they can undo it")
+
+
+@app.command("threads-tick")
+def threads_tick_cmd():
+    from concierge.app import threads
+
+    with threads.connect() as db:
+        typer.echo(threads.tick(db))

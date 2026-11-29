@@ -41,7 +41,7 @@ def _entry(path: Path, name: str) -> dict | None:
 
 
 def _live_root(home: Path, key: str) -> Path | None:
-    """A plugin from a directory marketplace (his ai-toolkit) runs from that folder, not the stale cache copy."""
+    """A plugin from a directory marketplace (their ai-toolkit) runs from that folder, not the stale cache copy."""
     plugin, market = key.split("@")
     try:
         src = json.loads((home / "plugins" / "known_marketplaces.json").read_text())[market]["source"]

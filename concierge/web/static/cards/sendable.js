@@ -1,8 +1,8 @@
-// What the cards he sends himself share: an email (kind "draft") or a chat message (kind "chat").
+// What the cards they send themselves share: an email (kind "draft") or a chat message (kind "chat").
 // Loaded once per visit; your edits live here, so a redraw while you type keeps them.
 const mails = {}, mailLoading = new Set();
 const when = v => { const t = new Date(v); return isNaN(t) ? esc(v) : t.toLocaleString([], {weekday:"short", day:"numeric", month:"short", hour:"2-digit", minute:"2-digit"}); };
-// One message of what he's replying to; long ones clipped behind "Show all".
+// One message of what they're replying to; long ones clipped behind "Show all".
 function bubble(s, k, x) {
   const long = x.text.length > 600 || x.text.split("\n").length > 12, open = s.ui.has(k);
   return `<div class="em ${x.mine ? "mine" : ""}"><div class="emh"><b>${esc(x.who)}</b> · ${when(x.at)}</div>

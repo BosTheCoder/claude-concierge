@@ -1,5 +1,5 @@
-// Cards a job attached (--card): one per thing he's choosing between, swiped like a dating app.
-// The row shows each card's first photo and a few lines; tap one for the full-screen deck, where he
+// Cards a job attached (--card): one per thing they're choosing between, swiped like a dating app.
+// The row shows each card's first photo and a few lines; tap one for the full-screen deck, where they
 // swipes between cards and scrolls down each one's photos and details, and can pick it from there.
 const decks = {};
 function deck(m) {

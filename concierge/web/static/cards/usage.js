@@ -1,5 +1,5 @@
 // Claude plan usage: the bar is what's used, the tick is how much of the window has gone.
-// Used ahead of the tick means he's burning faster than the window allows.
+// Used ahead of the tick means they're burning faster than the window allows.
 function usageCard(u) {
   if (!u) return "";
   if (!u.bars.length) return `<div class="usage muted">Claude usage unavailable${u.error ? ": " + esc(u.error) : ""}</div>`;

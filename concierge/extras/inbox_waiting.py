@@ -1,6 +1,6 @@
 """Plannotator Inbox replies waiting for a Claude chat that has closed, and the Resume button.
 
-When he answers in the Inbox and the chat that asked has closed, the Inbox holds the reply
+When they answer in the Inbox and the chat that asked has closed, the Inbox holds the reply
 ("Queued for Claude Code; it gets this when its session is back") and delivers it once that
 chat is resumed. The Inbox can't resume a chat, so the Review page offers it.
 
@@ -37,7 +37,7 @@ def _call(*args: str) -> dict:
 
 
 def person_replies(run=_call) -> list[dict]:
-    """Open threads whose last word is his, in every Inbox project."""
+    """Open threads whose last word is theirs, in every Inbox project."""
     out = []
     try:
         for project in run("inbox", "projects", "--json")["projects"]:
@@ -62,7 +62,7 @@ def _is_send(use: dict) -> bool:
 
 
 def _read(path: Path, thread_id: str, reply_id: str) -> dict:
-    """Did this chat send into the thread, and has it seen his reply?"""
+    """Did this chat send into the thread, and has it seen their reply?"""
     sends, sent, cwd = set(), False, None
     text = path.read_text(errors="replace")
     for line in text.splitlines():
@@ -104,7 +104,7 @@ def live_sessions() -> set[str]:
 
 
 def waiting(run=_call, root: Path = spawn.TRANSCRIPTS, live=live_sessions) -> list[dict]:
-    """His Inbox replies that a closed chat hasn't received yet. A running chat gets its own."""
+    """Their Inbox replies that a closed chat hasn't received yet. A running chat gets its own."""
     alive = live()
     out = []
     for reply in person_replies(run):
@@ -115,7 +115,7 @@ def waiting(run=_call, root: Path = spawn.TRANSCRIPTS, live=live_sessions) -> li
 
 
 def resume(session_id: str, *, found=None, tmux=tmuxctl, state_path: Path | None = None) -> str:
-    """Reopen a chat from the waiting list (nothing else) so the Inbox can hand it his reply."""
+    """Reopen a chat from the waiting list (nothing else) so the Inbox can hand it their reply."""
     chat = next((w for w in (found if found is not None else waiting()) if w["session_id"] == session_id), None)
     if chat is None:
         raise ValueError("that chat has nothing waiting")

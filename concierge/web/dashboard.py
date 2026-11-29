@@ -217,7 +217,7 @@ def responding(port: int = DEFAULT_PORT, *, timeout: float = 3.0) -> bool:
 
     tmux will happily report the window exists long after the process in it
     stopped serving, and that is the failure this check is for: a page that
-    times out on his phone is worse than no page, because it reads as an idle
+    times out on their phone is worse than no page, because it reads as an idle
     machine.
     """
     try:

@@ -1,4 +1,4 @@
-// Photos a job linked (GitHub links to images): a strip he swipes, tap for the full-screen gallery.
+// Photos a job linked (GitHub links to images): a strip they swipe, tap for the full-screen gallery.
 // The repos are private, so they come from the checkout on this machine (/api/img).
 const imgSrc = u => u.startsWith("media:") ? "api/media?f=" + encodeURIComponent(u.slice(6)) : "api/img?u=" + encodeURIComponent(u);
 function gal(...texts) {

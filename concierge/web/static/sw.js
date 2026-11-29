@@ -80,7 +80,7 @@ self.addEventListener("message", e => { if (e.data === "flush") e.waitUntil(flus
 // Oldest first. Edits to one task chain: each carries the etag its page saw, so once an earlier one
 // lands, a later one based on the same copy takes the new etag instead of being refused as stale.
 // Each one ends as sent (kept a day so the pill can list it) or failed (a 4xx: TickTick changed it
-// elsewhere, a bad request) until he clears it. A notification says how it went, if he allowed them.
+// elsewhere, a bad request) until they clear it. A notification says how it went, if they allowed them.
 let flushing = null;
 function flush(strict) {
   return flushing ??= (async () => {

@@ -6,10 +6,10 @@ useless unless something wrote down at send time which session sent it and
 what it was working on. This file is that record.
 
 Why it exists, 2026-09-14: a session started by hand sent the owner an
-ethernet-cable shortlist through the bot. He replied to it, "is it not better
-to get 40m", and the concierge had no way to see what he was replying to. It
+ethernet-cable shortlist through the bot. They replied to it, "is it not better
+to get 40m", and the concierge had no way to see what they were replying to. It
 searched the jobs and the recent folders for lengths, found nothing, and had to
-ask him. The folder had been there all along.
+ask them. The folder had been there all along.
 
 Two writers append to one file, one JSON object per line:
 
@@ -262,7 +262,7 @@ def context(
 def recent(
     limit: int = 12, *, jobs: dict | None = None, path: Path | None = None
 ) -> str:
-    """`concierge recent`: the fallback when he did not use Telegram's reply."""
+    """`concierge recent`: the fallback when they did not use Telegram's reply."""
     from concierge.core import registry
 
     jobs = registry.load() if jobs is None else jobs

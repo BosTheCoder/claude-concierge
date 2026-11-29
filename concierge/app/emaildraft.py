@@ -1,7 +1,7 @@
-"""Email drafts he edits and sends from the app.
+"""Email drafts they edit and send from the app.
 
 A job makes the Gmail draft as usual, then `concierge draft <draft-id>` puts it in the
-thread as a card: From (his Send As aliases), To, Cc, Subject and the body, editable,
+thread as a card: From (their Send As aliases), To, Cc, Subject and the body, editable,
 and a Send button. The draft stays in Gmail, so the card always shows what Gmail has.
 
 Gmail goes through the toolkit's gdraft (stdlib, reads the workspace MCP's token).
@@ -47,7 +47,7 @@ def _split(html: str) -> tuple[str, str]:
 
 
 def _clean(html: str) -> str:
-    """What the app renders as editable. His own drafts, but never run a script from mail."""
+    """What the app renders as editable. Their own drafts, but never run a script from mail."""
     html = re.sub(r"<(script|style|iframe|object|embed)\b.*?</\1\s*>", "", html, flags=re.S | re.I)
     return re.sub(r"\s on\w+\s*=\s*(\"[^\"]*\"|'[^']*'|[^\s>]+)", "", html, flags=re.I)
 
@@ -89,7 +89,7 @@ QUOTED = re.compile(r"\n\s*(?:On [^\n]*(?:\n[^\n]*)?wrote:|_{10,}\s*\nFrom:|-{3,
 
 def thread(gd, token, thread_id: str | None, limit: int = 8) -> list[dict]:
     """The emails the draft replies to, oldest first, drafts left out. Each one's own quoted
-    history is cut (it repeats the one before), except the oldest's: that is often his
+    history is cut (it repeats the one before), except the oldest's: that is often their
     original question, which isn't in the thread on its own."""
     if not thread_id:
         return []
@@ -136,7 +136,7 @@ def _thread_or_none(gd, token, thread_id):
 
 def send(draft_id: str, *, sender: str, to: str, cc: str, subject: str, html: str | None,
          user: str | None = None) -> str:
-    """Send the draft with his edits. `html` is the new text only (None: unchanged).
+    """Send the draft with their edits. `html` is the new text only (None: unchanged).
     Returns the sent message's id."""
     gd = _gd()
     token = _call(gd.access_token, user or gd.DEFAULT_EMAIL)

@@ -5,8 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#14161a">
 <title>Practice</title>
-<!-- His Notion interview questions, five at a time (practice.py). Works with no signal: the deck and
-     what he has done live in localStorage; ratings go through the app's outbox (sw.js) and the server
+<!-- Their Notion interview questions, five at a time (practice.py). Works with no signal: the deck and
+     what they have done live in localStorage; ratings go through the app's outbox (sw.js) and the server
      logs each one once, keyed by the id made here. Notion stays the scheduler. -->
 <style>
   :root { --bg:#fff; --fg:#1d2024; --muted:#5d636b; --card:#f3f4f6; --line:#e3e5e8; --accent:#2f6fde;
@@ -95,7 +95,7 @@ const uid = () => crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(
 const days = n => n === 1 ? "tomorrow" : `in ${n} days`;
 
 let deck = load("practice-deck", null);
-let done = load("practice-done", {});   // question id -> {rating, at, day}: what he did here, kept 3 days
+let done = load("practice-done", {});   // question id -> {rating, at, day}: what they did here, kept 3 days
 let session = null;                      // {items, i, results}
 let state = {};                          // the current question's screen: {revealed, typed, saved, grading, graded}
 
@@ -287,7 +287,7 @@ $("setsave").onclick = async () => {
 
 $("ask").onclick = () => window.claudeAsk?.({title: "Practice question", cwd: "~/projects/personal/tasks",
   placeholder: "What do you want to know about this question?",
-  context: () => { const q = current(); return q ? `Practice pane, interview question from his Notion bank.\nQuestion: ${q.title}\nRound: ${q.type} · ${q.topic}\nNotion: ${q.url}\n${state.typed ? `His answer so far:\n${state.typed}\n` : ""}${q.answers.map(a => `Saved answer:\n${a.text}`).join("\n\n")}` : "Practice pane, between sessions."; }});
+  context: () => { const q = current(); return q ? `Practice pane, interview question from their Notion bank.\nQuestion: ${q.title}\nRound: ${q.type} · ${q.topic}\nNotion: ${q.url}\n${state.typed ? `Their answer so far:\n${state.typed}\n` : ""}${q.answers.map(a => `Saved answer:\n${a.text}`).join("\n\n")}` : "Practice pane, between sessions."; }});
 
 async function refresh() {
   try {

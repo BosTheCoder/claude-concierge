@@ -2,9 +2,9 @@ from datetime import date, datetime, timedelta, timezone
 
 import pytest
 
-from concierge import cli
+from concierge.cli import messaging
 from concierge.core import config
-from concierge.app import threads
+from concierge.app import alerts, threads
 from concierge.core.settings import App
 
 SAT_NOON = datetime(2026, 11, 14, 12, 0, tzinfo=timezone.utc)   # inside Sabbath
@@ -70,6 +70,8 @@ def test_claude_decides_only_inside_a_live_delegation(db, clock):
 
 def test_sabbath_holds_alerts_and_releases_one_after_sunset(db, clock):
     alarms, sender = sent_alarms()
+    db.execute("INSERT INTO modes(name, allow, start_day, start_time, end_day, end_time) "
+               "VALUES ('Sabbath', '[\"critical\"]', 4, 'sunset', 5, 'sunset')")
     th = threads.find_or_create(db, job="A1", title="Glazier", pane="p")
     clock["now"] = SAT_NOON
     threads.post(db, th, "Quote is in", urgency="needs", sender=sender)
@@ -80,7 +82,7 @@ def test_sabbath_holds_alerts_and_releases_one_after_sunset(db, clock):
     clock["now"] = SAT_NIGHT
     threads.tick(db, at=SAT_NIGHT, sender=sender)
     assert len(alarms) == 2
-    assert alarms[-1][0] == threads.alarm_topic("me@x.com")
+    assert alarms[-1][0] == alerts.alarm_topic("me@x.com")
     assert alarms[-1][1].startswith("https://box.example.ts.net/api/alarms/")
 
 
@@ -104,17 +106,17 @@ def test_his_message_shows_whether_it_landed(db, clock):
 
 def test_notify_lands_in_the_jobs_thread_and_done_closes_it(db, clock):
     job = {"title": "Chase invoice", "tmux_window": "K7"}
-    cli.to_thread("K7", job, "Sent the chaser", None, db=db)
-    cli.to_thread("K7", job, "Paid", "done", db=db)
+    messaging.to_thread("K7", job, "Sent the chaser", None, db=db)
+    messaging.to_thread("K7", job, "Paid", "done", db=db)
     rows = threads.home(db, closed=True)
     assert [(r["title"], r["status"]) for r in rows] == [("Chase invoice", "closed")]
     assert [m["text"] for m in threads.detail(db, rows[0]["id"])["messages"]] == ["Sent the chaser", "Paid"]
 
 
 def test_sunset_is_about_right_for_london():
-    s = threads.sunset(date(2026, 11, 13))
+    s = alerts.sunset(date(2026, 11, 13))
     assert (s.hour, 5 <= s.minute <= 25) == (16, True)   # ~16:13 in mid-November
-    assert threads.sunset(date(2026, 6, 21)).hour == 21   # ~21:21 midsummer
+    assert alerts.sunset(date(2026, 6, 21)).hour == 21   # ~21:21 midsummer
 
 
 def test_the_app_api_refuses_a_bad_answer_and_serves_alarms(db, clock, monkeypatch, tmp_path):
@@ -183,7 +185,7 @@ def test_asking_about_or_setting_aside_a_decision_takes_it_off_his_list_until_it
     with pytest.raises(ValueError):
         threads.answer(db, mid, "Yes")  # a parked decision isn't answerable until it's back
     alarms, sender = sent_alarms()
-    monkeypatch.setattr(threads, "_post_ntfy", sender)
+    monkeypatch.setattr(alerts, "_post_ntfy", sender)
     clock["now"] += timedelta(hours=1)
     threads.revise(db, mid, context="RN is free Sun 1-2pm")  # the job brings it back, and he hears
     assert [r["id"] for r in threads.open_decisions(db, th["id"])] == [mid] and alarms

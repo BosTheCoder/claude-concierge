@@ -525,3 +525,14 @@ def test_archive_closes_an_idle_job_still_marked_running(tmp_path, monkeypatch, 
     )
 
     assert tmux.killed == ["J0"]  # W1 is busy mid-turn, so it stays
+
+
+def test_dry_run_reads_a_wrapup_answer(tmp_path, monkeypatch):
+    path = tmp_path / "jobs.json"
+    registry.save({"A3": job(wrapup_sent_at=NOW.isoformat())}, path)
+    (tmp_path / "A3.txt").write_text("CLOSE")
+    monkeypatch.setattr(reaper, "WRAPUP_DIR", tmp_path)
+    monkeypatch.setattr(reaper, "load_state", lambda *_: {})
+    monkeypatch.setattr(reaper.tmuxctl, "window_command", lambda *_: "zsh")
+    reaper.report(now=NOW, registry_path=path)
+    assert registry.load(path)["A3"]["wrapup"] == "close"

@@ -1,12 +1,12 @@
-"""Screen recordings from his phone: the video arrives, a job starts that watches it.
+"""Screen recordings from their phone: the video arrives, a job starts that watches it.
 
 The phone app (BosTheCoder/screen-to-claude) POSTs the mp4 straight to
 /claude/api/recording over the tailnet. Claude can't play video, so the job gets
 what it can read: one frame a second (taps show as white dots) and a transcript
-of what he said with [mm:ss] stamps to line the two up.
+of what they said with [mm:ss] stamps to line the two up.
 
 Screenshots and shared photos come as one zip of JPEGs (the phone converts them),
-with his note as the only words.
+with their note as the only words.
 """
 
 from __future__ import annotations

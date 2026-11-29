@@ -349,12 +349,12 @@ def test_report_ignores_subagents_sharing_a_healthy_pane(tmp_path):
 
 
 def test_a_broken_sweep_does_not_stop_the_concierge_coming_up(monkeypatch):
-    from concierge import cli
+    from concierge.cli import operate
 
     monkeypatch.setattr(
         rc, "sweep", lambda *a, **k: (_ for _ in ()).throw(RuntimeError("gone"))
     )
-    assert cli.run_rc().startswith("rc-error:")
+    assert operate.run_rc().startswith("rc-error:")
 
 
 def test_a_session_rc_failed_on_is_not_typed_into_again(tmp_path):

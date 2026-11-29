@@ -156,7 +156,7 @@
   textarea.capture { width:100%; min-height:40vh; background:var(--card); border:1px solid var(--line); border-radius:12px; padding:12px; font-size:17px; }
 
   /* Desktop: use the width. Home: search and filters become a sticky left sidebar, threads a grid of cards.
-     A thread: what he reads on the left, its facts in a right column. Settings in two columns. */
+     A thread: what they read on the left, its facts in a right column. Settings in two columns. */
   @media (min-width:1100px) {
     main { max-width:1440px; padding:20px 28px 110px; }
     main:has(> .side) { display:grid; grid-template-columns:260px minmax(0,1fr); column-gap:36px; align-items:start; }
@@ -221,7 +221,7 @@ async function api(path, body, label) {  // label: what sw.js's outbox calls it 
   if (!r.ok) throw new Error(j.error || r.status);
   return j;
 }
-// "/" at the start of a message: the skills a job can run, filtered as he types; a tap fills in the name.
+// "/" at the start of a message: the skills a job can run, filtered as they type; a tap fills in the name.
 // The server tells the job to run it (skills.hint), since a pasted message never reaches Claude Code as a command.
 let skillList, skillsLoad;
 function slashMenu(ta) {
@@ -239,7 +239,7 @@ function slashMenu(ta) {
   ta.addEventListener("input", async () => {
     if (!/^\/[\w:.-]*$/.test(ta.value)) return shut();
     skillList = await (skillsLoad ??= api("skills").then(r => r.skills).catch(() => (skillsLoad = null, [])));
-    const m = ta.value.match(/^\/([\w:.-]*)$/);  // read again: he kept typing while the list loaded
+    const m = ta.value.match(/^\/([\w:.-]*)$/);  // read again: they kept typing while the list loaded
     if (!m) return shut();
     const q = m[1].toLowerCase(), short = s => s.name.split(":").pop();
     hits = skillList.filter(s => s.name.toLowerCase().includes(q))
@@ -271,7 +271,7 @@ async function home(quiet) {
   const rows = d.threads.filter(t => (filter.need === "all" || t.needs === filter.need) && (filter.urg === "all" || t.urgency === filter.urg));
   const chips = (key, vals, names) => vals.map(v => `<button class="chip ${filter[key] === v ? "on" : ""}" data-f="${key}" data-v="${v}">${names[v] || "All"}</button>`).join("");
   const focused = document.activeElement && document.activeElement.id === "q";
-  if (quiet && focused) return;  // don't redraw under his typing
+  if (quiet && focused) return;  // don't redraw under their typing
   $("#main").innerHTML = `
     <div class="side"><input class="search" id="q" placeholder="Search threads, open and closed" value="${esc(homeQ)}">
     <div class="chips">${chips("need", ["all","decision","reply","nothing"], {decision:"Decision", reply:"Reply", nothing:"FYI"})}</div>
@@ -317,13 +317,13 @@ async function thread(id, quiet) {
   lastSig = sig; current = t;
   head(t.title, true);
   const draft = $("#say") ? $("#say").value : "";
-  // What he reads first: the summary (or, until a job writes one, its latest word) and what's waiting on him.
+  // What they read first: the summary (or, until a job writes one, its latest word) and what's waiting on them.
   // The rest is history, folded away.
   const ms = t.messages;
   // Newest first: a later decision can overtake an earlier one the job forgot to withdraw.
   const open = ms.filter(m => m.options && (m.answer === null || m.answer === undefined)).reverse();
   const lastJob = [...ms].reverse().find(m => m.author !== "me" && m.author !== "app");
-  // His latest message and what came back after it (an Explain, a question): the conversation he's in.
+  // Their latest message and what came back after it (an Explain, a question): the conversation they're in.
   // After a day it's history.
   const lastMe = ms.map(m => m.author).lastIndexOf("me");
   const mine = lastMe >= 0 && Date.now() - new Date(ms[lastMe].created) < 864e5
@@ -396,7 +396,7 @@ async function act(action, body) {
   try { await api(`threads/${current.id}/${action}`, body); lastSig = ""; thread(current.id); }
   catch (e) { toast(e.message); }
 }
-// "Ask about this": his next message is tied to that decision, shown above the box until sent or dropped.
+// "Ask about this": their next message is tied to that decision, shown above the box until sent or dropped.
 function aboutBar() {
   $(".composer .about")?.remove();
   if ($("#say")) $("#say").placeholder = "Message, or / for a skill";
@@ -420,7 +420,7 @@ async function send(canned, about) {
   catch (e) { toast(e.message); }
   $("#send").disabled = false;
 }
-// Not now / Bring back: the decision leaves his list or comes back, and the job is told either way.
+// Not now / Bring back: the decision leaves their list or comes back, and the job is told either way.
 async function decisionAct(action, id, done) {
   try { const r = await api(`threads/${current.id}/${action}`, {msg:id}, `${done} in “${current.title}”`);
     toast(r.queued ? "No signal: it goes when you're back online" : done);
@@ -537,7 +537,7 @@ async function sharedIn(att) {
 // Attachments for a text box: paste, drop or 📎, any kind of file, up to 10 and about 28 MB in all
 // (the server takes 40 MB of base64). Images are shrunk (shrink); everything else goes as it is.
 function attacher(ta, zone, thumbs, pick) {
-  const files = [];  // {name, data: a data: URL, img}, in the order he added them
+  const files = [];  // {name, data: a data: URL, img}, in the order they added them
   const draw = () => { thumbs.innerHTML = files.map((f, i) => `<span>${f.img ? `<img src="${f.data}" alt="${esc(f.name)}">` : `<i>${esc(f.name)}</i>`}<button data-rm="${i}" aria-label="Remove ${esc(f.name)}">×</button></span>`).join("");
     thumbs.querySelectorAll("[data-rm]").forEach(b => b.onclick = () => { files.splice(+b.dataset.rm, 1); draw(); }); };
   const add = async list => {
@@ -658,7 +658,7 @@ $("#back").onclick = () => history.length > 1 ? history.back() : (location.hash 
 $("#gear").onclick = () => location.hash = "settings";
 addEventListener("hashchange", route);
 // Coming back refreshes a thread or home, never New thread or Settings: on a phone the file picker hides the page,
-// and redrawing those threw away what he'd typed and attached.
+// and redrawing those threw away what they'd typed and attached.
 document.addEventListener("visibilitychange", () => { if (document.visibilityState !== "visible") return;
   if (current) thread(current.id, true); else if (!$("#cap") && location.hash !== "#settings") route(); });
 route();

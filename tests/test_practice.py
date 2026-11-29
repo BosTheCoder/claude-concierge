@@ -3,7 +3,7 @@ from datetime import date, datetime
 import pytest
 
 from concierge.extras import practice
-from concierge.app.threads import LONDON
+from concierge.app.alerts import TZ
 
 Q = "3f900c22619f8121a328e2945e26a336"
 
@@ -93,7 +93,7 @@ def test_a_freeze_comes_back_after_a_week_of_reviews():
 
 
 def at(s):
-    return datetime.fromisoformat(s).replace(tzinfo=LONDON)
+    return datetime.fromisoformat(s).replace(tzinfo=TZ)
 
 
 @pytest.mark.parametrize("now,remind,sent,done,want", [

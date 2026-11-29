@@ -304,13 +304,13 @@ def test_only_unreachability_is_provisional():
 
 
 def test_a_broken_heartbeat_does_not_break_ensure_up(monkeypatch):
-    from concierge import cli
+    from concierge.cli import operate
 
     def explode():
         raise RuntimeError("state dir vanished")
 
     monkeypatch.setattr(heartbeat, "run_if_due", explode)
-    assert cli.run_heartbeat().startswith("heartbeat-error:")
+    assert operate.run_heartbeat().startswith("heartbeat-error:")
 
 
 # --- the wiring from concierge.toml -----------------------------------------

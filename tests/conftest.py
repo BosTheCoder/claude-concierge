@@ -59,11 +59,11 @@ def no_real_network(monkeypatch):
     """No test may reach Telegram or ntfy. On 2026-11-13 a threads test with no
     sender injected sent two junk messages to the owner's real Concierge chat."""
     from concierge import telegram
-    from concierge.app import threads, usage
+    from concierge.app import alerts, usage
 
     def refuse(*_a, **_k):
         raise AssertionError("test tried to reach the network; inject a sender/poster")
 
     monkeypatch.setattr(telegram, "_urlopen", refuse)
-    monkeypatch.setattr(threads, "_post_ntfy", refuse)
-    monkeypatch.setattr(usage, "get", lambda: None)  # the home list asks Anthropic for his plan usage
+    monkeypatch.setattr(alerts, "_post_ntfy", refuse)
+    monkeypatch.setattr(usage, "get", lambda: None)  # the home list asks Anthropic for the plan usage

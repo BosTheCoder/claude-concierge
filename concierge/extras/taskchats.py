@@ -75,7 +75,7 @@ def brief(task: dict, list_name: str, note: str) -> str:
 def open_chat(task_id: str, list_name: str, note: str, chat_id: str, *, state_path: Path | None = None,
               fetch=None, tmux=tmuxctl) -> dict:
     """→ {id, rc_url, started}. `started` means a new chat; otherwise it is the task's own one,
-    and `note` is ignored: he types into the chat itself."""
+    and `note` is ignored: they type into the chat itself."""
     stored = load(state_path)
     entry = stored.get(task_id)
     if entry:

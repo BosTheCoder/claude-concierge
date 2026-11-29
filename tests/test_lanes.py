@@ -117,33 +117,33 @@ def test_one_broken_lane_does_not_hide_the_others():
 
 
 def test_a_broken_lane_module_does_not_break_ensure_up(monkeypatch):
-    from concierge import cli
+    from concierge.cli import messaging, operate
 
     monkeypatch.setattr(
         lanes, "run_all", lambda *a, **k: (_ for _ in ()).throw(RuntimeError("gone"))
     )
-    assert cli.run_lanes().startswith("lanes-error:")
+    assert operate.run_lanes().startswith("lanes-error:")
 
 
 def test_ensure_up_runs_the_lanes(monkeypatch):
-    from concierge import cli
+    from concierge.cli import operate
     from concierge.jobs import supervisor
 
-    monkeypatch.setattr(cli, "run_plugin_patch", lambda: "plugin-patch: ok")
+    monkeypatch.setattr(operate, "run_plugin_patch", lambda: "plugin-patch: ok")
     monkeypatch.setattr(supervisor, "ensure_up", lambda: "healthy")
-    monkeypatch.setattr(cli, "run_rc", lambda: "rc: all connected")
-    monkeypatch.setattr(cli, "run_reap", lambda: "nothing-to-reap")
-    monkeypatch.setattr(cli, "run_heartbeat", lambda: "not-due")
-    monkeypatch.setattr(cli, "run_lanes", lambda: "lanes ran")
-    monkeypatch.setattr(cli, "run_later", lambda: "later: nothing due")
-    monkeypatch.setattr(cli, "run_practice", lambda: "practice: no reminder due")
-    monkeypatch.setattr(cli, "run_usage", lambda: "usage: under the line")
-    monkeypatch.setattr(cli, "run_dashboard", lambda: "dash: healthy")
-    monkeypatch.setattr(cli, "run_threads", lambda dash: "threads: nothing to do")
+    monkeypatch.setattr(operate, "run_rc", lambda: "rc: all connected")
+    monkeypatch.setattr(operate, "run_reap", lambda: "nothing-to-reap")
+    monkeypatch.setattr(operate, "run_heartbeat", lambda: "not-due")
+    monkeypatch.setattr(operate, "run_lanes", lambda: "lanes ran")
+    monkeypatch.setattr(operate, "run_later", lambda: "later: nothing due")
+    monkeypatch.setattr(operate, "run_practice", lambda: "practice: no reminder due")
+    monkeypatch.setattr(operate, "run_usage", lambda: "usage: under the line")
+    monkeypatch.setattr(operate, "run_dashboard", lambda: "dash: healthy")
+    monkeypatch.setattr(operate, "run_threads", lambda dash: "threads: nothing to do")
 
     printed = []
-    monkeypatch.setattr(cli.typer, "echo", printed.append)
-    cli.ensure_up_cmd()
+    monkeypatch.setattr(operate.typer, "echo", printed.append)
+    operate.ensure_up_cmd()
     assert printed == [
         "plugin-patch: ok",
         "healthy",

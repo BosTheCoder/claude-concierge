@@ -102,8 +102,8 @@ class Reaper:
     finished_grace_minutes: int = 15
     waiting_nudge_hours: float = 24.0
     waiting_grace_hours: float = 6.0
-    # A finished job is asked whether anything is left on his side this long
-    # after it went quiet; 12h was his ceiling, shorter is fine (2026-11-15).
+    # A finished job is asked whether anything is left on their side this long
+    # after it went quiet; 12h was their ceiling, shorter is fine (2026-11-15).
     wrapup_hours: float = 3.0
     enabled: bool = True
 
@@ -137,6 +137,9 @@ class App:
     vault_upstream: str = ""
     # More long-press shortcuts on the installed app's icon, as (name, url) pairs.
     shortcuts: tuple[tuple[str, str], ...] = ()
+    # Your clock, and where "sunset" in a notification mode is worked out for.
+    timezone: str = "Europe/London"
+    location: tuple[float, float] = (51.5, 0.0)
 
 
 @dataclass(frozen=True)
@@ -286,6 +289,8 @@ def load(path: Path | None = None) -> Settings:
             brief_upstream=str(ap.get("brief_upstream") or "").rstrip("/"),
             shortcuts=tuple((str(n), str(u)) for n, u in ap.get("shortcuts") or ()),
             vault_upstream=str(ap.get("vault_upstream") or ""),
+            timezone=str(ap.get("timezone") or "Europe/London"),
+            location=tuple(float(x) for x in ap.get("location") or (51.5, 0.0)),
         ),
         source=source,
         is_example=is_example,
