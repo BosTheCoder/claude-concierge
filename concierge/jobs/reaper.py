@@ -68,6 +68,7 @@ import json
 from datetime import datetime, timezone
 from pathlib import Path
 
+from concierge.claude import api
 from concierge.core import config, registry, tmuxctl
 
 # /proc field numbers, 1-based as in proc(5). Same fields the session-reaper
@@ -376,29 +377,6 @@ def read_verdict(job_id: str, wrapup_dir: Path) -> str | None:
     return "close" if text.upper().startswith("CLOSE") else text[:120].lower()
 
 
-def _api(method: str, path: str) -> dict:
-    """The claude.ai sessions API the CLI itself calls (found in its bundle,
-    not documented), with their existing login. Raises on any failure."""
-    import urllib.request
-
-    home = Path.home()
-    token = json.loads((home / ".claude/.credentials.json").read_text())["claudeAiOauth"]["accessToken"]
-    org = json.loads((home / ".claude.json").read_text())["oauthAccount"]["organizationUuid"]
-    req = urllib.request.Request(
-        f"https://api.anthropic.com{path}",
-        method=method,
-        data=b"{}" if method == "POST" else None,
-        headers={
-            "Authorization": f"Bearer {token}",
-            "anthropic-beta": "ccr-byoc-2025-07-29",
-            "anthropic-version": "2023-06-01",
-            "content-type": "application/json",
-            "x-organization-uuid": org,
-        },
-    )
-    return json.load(urllib.request.urlopen(req, timeout=10))
-
-
 def bridge_id(pid: int | None) -> str | None:
     """The app's chat id for a live Claude process. Read it before killing the
     window: the process's registry file goes with it."""
@@ -416,7 +394,7 @@ def archive_in_app(session_id: str | None) -> bool:
     if not session_id:
         return False
     try:
-        _api("POST", f"/v1/sessions/{session_id}/archive")
+        api.call("POST", f"/v1/sessions/{session_id}/archive")
         return True
     except Exception:  # noqa: BLE001 - window is already closed; worst case it stays listed
         return False
@@ -452,7 +430,7 @@ def archived_in_app(job: dict, pid: int | None) -> bool:
     if not sid:
         return False
     try:
-        meta = _api("GET", f"/v1/sessions/{sid}").get("external_metadata") or {}
+        meta = api.call("GET", f"/v1/sessions/{sid}").get("external_metadata") or {}
     except Exception:  # noqa: BLE001 - unknown means leave it alone
         return False
     stop = meta.get("archive_container_stop_pending_epoch")

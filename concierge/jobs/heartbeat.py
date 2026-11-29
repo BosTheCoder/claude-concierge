@@ -32,6 +32,7 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
+from concierge import telegram
 from concierge.core import config
 
 HTTP_TIMEOUT = 10
@@ -213,12 +214,6 @@ def check(watch: Watch, now: datetime, fetch=fetch_runs) -> Problem | None:
 # --- the entry point --------------------------------------------------------
 
 
-def _default_notifier(message: str, state_path: Path | None = None) -> None:
-    """Reuses the supervisor's destination rule — one chat, never a broadcast,
-    and it degrades to stderr when there is nowhere to send."""
-    from concierge.jobs import supervisor
-
-    supervisor._default_notifier(message, state_path)
 
 
 def run_if_due(
@@ -236,7 +231,7 @@ def run_if_due(
     one-word outcome for the CLI to echo.
     """
     now = now or datetime.now(timezone.utc)
-    notifier = notifier or (lambda msg: _default_notifier(msg, registry_path))
+    notifier = notifier or (lambda msg: telegram.notify_ops(msg, registry_path))
 
     state = load_state(state_path)
     if not is_due(state, now):

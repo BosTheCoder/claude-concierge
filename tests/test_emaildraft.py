@@ -4,13 +4,18 @@ import base64
 import email
 import email.policy
 
+import os
+from pathlib import Path
+
 import pytest
 
 from concierge.web import app_api
 from concierge.app import emaildraft, threads
 
+# The tests run on fixture.toml, which has no gdraft: find one on this machine, or skip.
+emaildraft.GDRAFT = Path(os.environ.get("GDRAFT_PY", "~/projects/personal/toolkit/tools/other/gdraft/gdraft.py")).expanduser()
 if not emaildraft.GDRAFT.exists():
-    pytest.skip("toolkit's gdraft not on this machine", allow_module_level=True)
+    pytest.skip("no gdraft.py on this machine (set GDRAFT_PY)", allow_module_level=True)
 
 QUOTE = ('<div class="gmail_quote gmail_quote_container"><div class="gmail_attr">On Tue, 17 Nov 2026 at 11:07, '
          'Royal Wharf &lt;rw@x.com&gt; wrote:<br></div><blockquote class="gmail_quote">Dear Alex, prices below.'

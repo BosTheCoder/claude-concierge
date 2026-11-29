@@ -15,12 +15,11 @@ from __future__ import annotations
 import json
 from datetime import datetime, timezone
 from pathlib import Path
-from zoneinfo import ZoneInfo
 
 from concierge.core import config, registry
 
 LATER_FILE = config.STATE_FILE.parent / "later.json"
-LOCAL = ZoneInfo("Europe/London")
+LOCAL = config.TZ
 
 
 def parse_when(when: str) -> datetime:

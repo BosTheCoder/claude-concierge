@@ -119,8 +119,8 @@ class RemoteControl:
 @dataclass(frozen=True)
 class App:
     """The threads app (threads.py). `base_url` is the tailnet HTTPS origin the phone
-    opens; `alarm_account` derives glance's alarm topic; `mirror_to_telegram` keeps
-    job messages going to Telegram too, until the app is trusted on its own."""
+    opens; `alarm_account` derives glance's alarm topic; `mirror_to_telegram` sends
+    every alert to Telegram too, until the app is trusted on its own."""
 
     base_url: str = ""
     alarm_account: str = ""
@@ -140,6 +140,12 @@ class App:
     # Your clock, and where "sunset" in a notification mode is worked out for.
     timezone: str = "Europe/London"
     location: tuple[float, float] = (51.5, 0.0)
+    # How a chat message a job drafts must read, in its prompt: "The text must be finished: <voice>."
+    voice: str = "in their voice, free of AI tells"
+    # Path to gdraft.py, which the email card uses to read and send Gmail drafts. Empty = no email cards.
+    gdraft: str = ""
+    # More panes in the app's bottom bar, as (name, url, icon) triples: other apps on this origin.
+    panes: tuple[tuple[str, str, str], ...] = ()
 
 
 @dataclass(frozen=True)
@@ -291,6 +297,9 @@ def load(path: Path | None = None) -> Settings:
             vault_upstream=str(ap.get("vault_upstream") or ""),
             timezone=str(ap.get("timezone") or "Europe/London"),
             location=tuple(float(x) for x in ap.get("location") or (51.5, 0.0)),
+            voice=str(ap.get("voice") or App.voice).strip(),
+            gdraft=str(ap.get("gdraft") or ""),
+            panes=tuple((str(n), str(u), str(i)) for n, u, i in ap.get("panes") or ()),
         ),
         source=source,
         is_example=is_example,
@@ -374,6 +383,7 @@ def render_prompt(name: str, settings: Settings | None = None) -> Path:
         .replace("{{NOTIFICATIONS}}", notifications_block(settings))
         .replace("{{CONCIERGE_BIN}}", str(REPO_ROOT / "bin" / "concierge"))
         .replace("{{OWNER}}", settings.app.owner)
+        .replace("{{VOICE}}", settings.app.voice)
     )
     RENDERED_DIR.mkdir(parents=True, exist_ok=True)
     out = RENDERED_DIR / f"{name}.rendered.md"

@@ -16,18 +16,21 @@ import email
 import email.policy
 import html as htmllib
 import importlib.util
-import os
 import re
 from email.utils import formataddr, parseaddr
 from html.parser import HTMLParser
 from pathlib import Path
 
-GDRAFT = Path(os.environ.get("TOOLKIT_HOME", Path.home() / "projects/personal/toolkit")) / "tools/other/gdraft/gdraft.py"
+from concierge.core import config
+
+GDRAFT = Path(config.SETTINGS.app.gdraft).expanduser() if config.SETTINGS.app.gdraft else None
 QUOTE = re.compile(r'<div class="gmail_quote')
 PLAIN_QUOTE = re.compile(r"\n\s*On [^\n]*(?:\n[^\n]*)?wrote:\s*\n", re.S)
 
 
 def _gd():
+    if not GDRAFT:
+        raise RuntimeError("no [app] gdraft in concierge.toml, so email cards are off")
     spec = importlib.util.spec_from_file_location("gdraft", GDRAFT)
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)

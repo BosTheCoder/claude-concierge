@@ -16,21 +16,24 @@
   if (location.port || document.getElementById("appbar")) return;  // :18787 etc. are other addresses
   // Every pane, by id. Which sit in the bar, in what order, is theirs: Concierge → Settings → Bottom bar
   // saves {order, main} to the concierge (kv "appbar"); this page keeps a copy so the bar draws at once.
-  const PANES = [
+  // More panes ([app] panes in concierge.toml) come with it as `extra`, and sit before Apps.
+  const KEY = "appbar-layout", API = "/claude/api/settings/appbar";
+  const cached = () => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch { return {}; } };
+  const remember = cfg => { try { localStorage.setItem(KEY, JSON.stringify(cfg)); } catch {} };
+  const BUILT_IN = [
     {id: "concierge", href: "/claude/app", icon: "✦", name: "Concierge"},
     {id: "tasks", href: "/claude/tasks", icon: "☑", name: "Tasks"},
-    {id: "inbox", href: "/inbox/", icon: "✉", name: "Inbox"},
     // Plannotator Inbox, framed so it stays in the app (it lives on :45581, owner-only).
     {id: "review", href: "/claude/review", icon: "✎", name: "Review"},
     // Their Notion interview questions, five at a time, offline (practice.html).
     {id: "practice", href: "/claude/practice", icon: "◎", name: "Practice"},
-    {id: "brief", href: "/brief/", icon: "☀", name: "Brief"},
-    {id: "money", href: "/money/", icon: "£", name: "Money"},
     // The vault browser's viewer, proxied by the concierge so it opens inside the app.
     // Its controls (restart, tabs) are on the Apps page and the icon's long-press menu.
     {id: "browser", href: "/claude/vault/", icon: "◳", name: "Browser"},
     {id: "apps", href: "/", icon: "⌂", name: "Apps"},  // the tailnet home page: every app they have
   ];
+  const panesOf = cfg => [...BUILT_IN.slice(0, -1), ...(cfg.extra || []), BUILT_IN.at(-1)];
+  const PANES = panesOf(cached());
   // A pane's link with target=_blank (Brief → Inbox chat) would open a Chrome tab on top of the installed app.
   // Open it in place instead, as a pane. Ctrl/Cmd/Shift-click still gets a new tab.
   document.addEventListener("click", e => {
@@ -42,23 +45,19 @@
     e.preventDefault();
     location.assign(u.href);
   });
-  const DEFAULT = {order: PANES.map(p => p.id), main: 4};
-  const KEY = "appbar-layout", API = "/claude/api/settings/appbar";
   // Saved order first, then any pane added since (it lands at the end, under More).
   const arrange = cfg => {
-    const byId = Object.fromEntries(PANES.map(p => [p.id, p]));
-    const order = [...new Set([...(cfg.order || []).filter(id => byId[id]), ...PANES.map(p => p.id)])];
-    return {panes: order.map(id => byId[id]), main: Math.min(Math.max(+cfg.main || DEFAULT.main, 1), 6)};
+    const all = panesOf(cfg), byId = Object.fromEntries(all.map(p => [p.id, p]));
+    const order = [...new Set([...(cfg.order || []).filter(id => byId[id]), ...all.map(p => p.id)])];
+    return {panes: order.map(id => byId[id]), main: Math.min(Math.max(+cfg.main || 4, 1), 6)};
   };
-  const cached = () => { try { return JSON.parse(localStorage.getItem(KEY)) || DEFAULT; } catch { return DEFAULT; } };
-  const remember = cfg => { try { localStorage.setItem(KEY, JSON.stringify(cfg)); } catch {} };
   // For the settings page: the catalogue, the layout in force, and saving a new one.
   window.appbar = {
-    panes: PANES, layout: () => arrange(cached()),
+    layout: () => arrange(cached()),
     async save(cfg) {
       const r = await fetch(API, {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(cfg)});
       if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || `HTTP ${r.status}`);
-      remember(cfg); render(arrange(cfg));
+      cfg = {...cfg, extra: cached().extra}; remember(cfg); render(arrange(cfg));
     },
   };
   // On every screen: it's how they move between panes. Only a touch keyboard pushes it aside.
@@ -131,7 +130,7 @@
   render(arrange(cached()));
   // The concierge's copy wins: one layout on every device.
   fetch(API).then(r => r.ok ? r.json() : null).then(cfg => {
-    if (!cfg || !cfg.order) return;
+    if (!cfg) return;
     if (JSON.stringify(cfg) !== JSON.stringify(cached())) { remember(cfg); render(arrange(cfg)); }
   }).catch(() => {});
   scrim.addEventListener("click", () => openMore(false));
@@ -185,7 +184,7 @@
   // what's waiting, what was refused when it finally went, and what was sent in the last day; tap it for
   // the list. ✕ clears the sent and refused ones. Notifications (if they turn them on) say when they go.
   if (!("serviceWorker" in navigator) || !window.caches) return;
-  navigator.serviceWorker.register("/claude/sw.js", {scope: "/"}).catch(() => {});
+  navigator.serviceWorker.register("/claude/sw.js?panes=" + encodeURIComponent((cached().extra || []).map(p => p.href).join(",")), {scope: "/"}).catch(() => {});
   const pill = document.createElement("div");
   pill.id = "appbar-outbox";
   pill.hidden = true;

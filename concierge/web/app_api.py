@@ -174,7 +174,8 @@ def get(path: str, query: dict) -> tuple[int, dict]:
             except Exception as exc:  # noqa: BLE001 - the Review page shows it, rather than an empty list
                 return 200, {"waiting": [], "error": f"{type(exc).__name__}: {exc}"}
         if path == "/api/settings/appbar":
-            return 200, json.loads(threads._kv(db, "appbar") or "{}")
+            extra = [{"id": n.lower(), "name": n, "href": u, "icon": i} for n, u, i in config.SETTINGS.app.panes]
+            return 200, json.loads(threads._kv(db, "appbar") or "{}") | {"extra": extra}
         if path == "/api/settings":
             return 200, {"rules": threads._kv(db, "rules"),
                          "delegations": [dict(d) for d in db.execute(

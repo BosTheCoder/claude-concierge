@@ -61,9 +61,9 @@ def ensure(root: Path | None = None, *, notifier=None, runner=subprocess.run) ->
     # Once per plugin version — this runs every five minutes.
     if not (ALERTED.exists() and ALERTED.read_text().strip() == str(root)):
         if notifier is None:
-            from concierge.jobs import supervisor
+            from concierge import telegram
 
-            notifier = supervisor._default_notifier
+            notifier = telegram.notify_ops
         notifier(
             f"telegram plugin {root.name} no longer takes the reply-context patch, "
             "so replies reach the concierge without what they reply to. "

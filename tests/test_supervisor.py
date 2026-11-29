@@ -1,6 +1,7 @@
 import json
 from datetime import datetime, timedelta, timezone
 import pytest
+from concierge import telegram
 from concierge.core import config, registry
 from concierge.jobs import supervisor
 
@@ -210,11 +211,11 @@ def test_default_notifier_honours_an_injected_state_path(tmp_path, monkeypatch):
 
     sent = []
     monkeypatch.setattr(
-        supervisor.telegram, "send",
+        telegram, "send",
         lambda chat_id, text, **kw: sent.append(chat_id),
     )
 
-    supervisor._default_notifier("hello", state)
+    telegram.notify_ops("hello", state)
 
     assert sent == ["9"]
 
@@ -283,17 +284,17 @@ def test_alert_destination_uses_the_most_recent_job_only(tmp_path):
     state = tmp_path / "jobs.json"
     registry.upsert("A3", state, id="A3", status="done", chat_id="111")
     registry.upsert("B7", state, id="B7", status="running", chat_id="222")
-    assert supervisor.alert_destination(state) == "222"
+    assert telegram.alert_destination(state) == "222"
 
 
 def test_alert_destination_falls_back_to_the_last_chat(tmp_path):
     state = tmp_path / "jobs.json"
     registry.remember_chat("999", state)
-    assert supervisor.alert_destination(state) == "999"
+    assert telegram.alert_destination(state) == "999"
 
 
 def test_alert_destination_is_none_on_a_completely_fresh_install(tmp_path):
-    assert supervisor.alert_destination(tmp_path / "jobs.json") is None
+    assert telegram.alert_destination(tmp_path / "jobs.json") is None
 
 
 def test_default_notifier_reaches_the_last_chat_on_an_empty_registry(
@@ -304,11 +305,11 @@ def test_default_notifier_reaches_the_last_chat_on_an_empty_registry(
 
     sent = []
     monkeypatch.setattr(
-        supervisor.telegram, "send",
+        telegram, "send",
         lambda chat_id, text, **kw: sent.append(chat_id),
     )
 
-    supervisor._default_notifier("concierge NOT started", state)
+    telegram.notify_ops("concierge NOT started", state)
 
     assert sent == ["999"]
 
@@ -320,11 +321,11 @@ def test_default_notifier_never_broadcasts_to_every_chat(tmp_path, monkeypatch):
 
     sent = []
     monkeypatch.setattr(
-        supervisor.telegram, "send",
+        telegram, "send",
         lambda chat_id, text, **kw: sent.append(chat_id),
     )
 
-    supervisor._default_notifier("hello", state)
+    telegram.notify_ops("hello", state)
 
     assert sent == ["222"]
 
@@ -332,5 +333,5 @@ def test_default_notifier_never_broadcasts_to_every_chat(tmp_path, monkeypatch):
 def test_default_notifier_prints_to_stderr_even_with_no_destination(
     tmp_path, capsys
 ):
-    supervisor._default_notifier("concierge failed to start", tmp_path / "jobs.json")
+    telegram.notify_ops("concierge failed to start", tmp_path / "jobs.json")
     assert "concierge failed to start" in capsys.readouterr().err

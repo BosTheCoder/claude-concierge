@@ -11,7 +11,8 @@ import time
 import urllib.request
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
-from zoneinfo import ZoneInfo
+
+from concierge.core import config
 
 CREDS = Path.home() / ".claude" / ".credentials.json"
 URL = "https://api.anthropic.com/api/oauth/usage"
@@ -64,7 +65,7 @@ def alert(db, data: dict | None = None, *, sender=None) -> str:
         if b["pct"] < ALERT_AT or threads._kv(db, key) == window:
             continue
         threads._set_kv(db, key, window)
-        resets = datetime.fromisoformat(b["resets"]).astimezone(ZoneInfo("Europe/London")).strftime("%a %H:%M")
+        resets = datetime.fromisoformat(b["resets"]).astimezone(config.TZ).strftime("%a %H:%M")
         others = ", ".join(f"{o['name']} {o['pct']}%" for o in data["bars"] if o is not b)
         thread = threads.find_or_create(db, job=None, title="Claude usage")
         threads.post(db, thread, f"Claude {b['name'].lower()} usage at {b['pct']}%, resets {resets}."

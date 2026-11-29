@@ -21,22 +21,23 @@ its brief after a reboot killed it mid-flight.
 
 One package per concern. A package only imports from the ones above it in this
 table, so `core` knows nothing about jobs and the web layer is the only thing
-that knows about HTTP.
+that knows about HTTP. `extras` is the exception: it sits beside `web`, and
+only `web` and `cli` use it.
 
 | Package | What it owns |
 |---|---|
 | `core/` | `settings` loads `concierge.toml` and renders the prompts; `config` holds the paths and settings other modules read; `registry` is `state/jobs.json` (atomic writes, id allocation); `tmuxctl` wraps the tmux commands used |
-| `claude/` | Claude Code itself: `procfs` reads /proc, `transcripts` finds a session's transcript, `sessions` says what every Claude process is doing, `rc` and `rcserver` keep Remote Control up |
+| `claude/` | Claude Code itself: `procfs` reads /proc, `transcripts` finds a session's transcript, `sessions` says what every Claude process is doing, `rc` and `rcserver` keep Remote Control up, `api` is claude.ai's sessions API |
+| `telegram/` | Outbound Telegram, where the machine's own alerts go (`notify_ops`), the message log (`messages`), and the plugin patch |
 | `jobs/` | A job's life: `spawn` (one window, one session, one row), `supervisor` (`ensure-up`), `reaper`, `later`, `lanes`, `heartbeat`, `skills`, and `links`/`publish` for the files a message links |
 | `app/` | The Concierge app's data: `threads` (threads, messages, decisions), `alerts` (rings and notification modes), `emaildraft`, `chatdraft`, `usage`, `recording` |
-| `telegram/` | Outbound Telegram, the message log (`messages`), and the plugin patch |
 | `web/` | HTTP: `dashboard` serves everything, `app_api` and `endpoints` are the routes, `proxies` passes optional local services through, `sampler` and `tailnet` keep the sessions page fed and reachable. `static/` holds the pages, and `static/cards/` one file per [card](cards.md) |
 | `cli/` | Every command, split by who calls it: `thread` (what a job says in its thread), `messaging` (notify, send, links), `operate` (running the machine). Jobs and the concierge call this, never the API |
 | `extras/` | Panes for one person's own tools (TickTick, interview practice, the Plannotator Inbox). Each is optional and off unless its tool is there |
 
 `prompts/concierge.md` and `prompts/job.md` are the two system prompts. They're
-templates: `{{REPO_ROUTING}}` and `{{CONCIERGE_BIN}}` are substituted from
-`concierge.toml` at spawn time and written to `state/*.rendered.md`. That's why
+templates: `{{REPO_ROUTING}}`, `{{NOTIFICATIONS}}`, `{{CONCIERGE_BIN}}`,
+`{{OWNER}}` and `{{VOICE}}` are substituted from `concierge.toml` at spawn time and written to `state/*.rendered.md`. That's why
 the committed prompts name nobody's repos.
 
 ## Design decisions

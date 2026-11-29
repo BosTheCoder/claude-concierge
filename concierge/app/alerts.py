@@ -12,11 +12,10 @@ import math
 import sqlite3
 import urllib.request
 from datetime import date, datetime, timedelta, timezone
-from zoneinfo import ZoneInfo
 
 from concierge.core import config
 
-TZ = ZoneInfo(config.SETTINGS.app.timezone)
+TZ = config.TZ
 NTFY = "https://ntfy.sh/"
 
 

@@ -619,9 +619,9 @@ def app_title(session_id: str, *, fetch=None) -> str:
     if time.time() - _APP_MISSES.get(session_id, 0) < 300:
         return ""
     if fetch is None:
-        from concierge.jobs.reaper import _api
+        from concierge.claude import api
 
-        fetch = lambda sid: _api("GET", f"/v1/sessions/{sid}")  # noqa: E731
+        fetch = lambda sid: api.call("GET", f"/v1/sessions/{sid}")  # noqa: E731
     try:
         title = (fetch(session_id).get("title") or "").strip()
     except Exception:  # noqa: BLE001 - no title just means the id stays

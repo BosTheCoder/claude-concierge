@@ -41,6 +41,7 @@ and each one shapes the code below:
 from __future__ import annotations
 
 import json
+import sys
 import time
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
@@ -268,10 +269,6 @@ def report(
     )
 
 
-def _default_notifier(message: str, state_path: Path | None = None) -> None:
-    from concierge.jobs import supervisor
-
-    supervisor._default_notifier(message, state_path)
 
 
 def sweep(
@@ -282,7 +279,6 @@ def sweep(
     proc_start=read_proc_start,
     notifier=None,
     state_path: Path | None = None,
-    registry_path: Path | None = None,
     now: datetime | None = None,
 ) -> str:
     """Find sessions that have dropped off Remote Control and put them back.
@@ -291,7 +287,7 @@ def sweep(
     case on all 288 ticks a day.
     """
     now = now or datetime.now(timezone.utc)
-    notifier = notifier or (lambda msg: _default_notifier(msg, registry_path))
+    notifier = notifier or (lambda msg: print(msg, file=sys.stderr))  # the CLI passes Telegram
     state = load_state(state_path)
     alerts = state.setdefault("alerts", {})
     # Sessions /rc already failed on. Typing it again every tick never helps (a

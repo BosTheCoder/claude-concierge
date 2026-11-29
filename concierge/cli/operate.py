@@ -168,7 +168,7 @@ def rc_cmd():
     """Reconnect any session that has dropped off Remote Control."""
     from concierge.claude import rc
 
-    typer.echo(rc.sweep())
+    typer.echo(rc.sweep(notifier=telegram.notify_ops))
 
 
 @app.command("rc-server")
@@ -179,7 +179,7 @@ def rc_server_cmd():
     machine off the app and a broken server cannot stop the concierge."""
     from concierge.claude import rcserver
 
-    typer.echo(rcserver.ensure_up())
+    typer.echo(rcserver.ensure_up(notifier=telegram.notify_ops))
 
 
 @app.command("dash")
@@ -245,7 +245,7 @@ def run_rc() -> str:
     try:
         from concierge.claude import rc
 
-        return rc.sweep()
+        return rc.sweep(notifier=telegram.notify_ops)
     except Exception as exc:  # noqa: BLE001 - deliberately total
         return f"rc-error: {exc}"
 

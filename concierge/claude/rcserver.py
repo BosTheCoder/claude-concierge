@@ -39,6 +39,7 @@ window kills whatever was open from the phone.
 from __future__ import annotations
 
 import json
+import sys
 import re
 import shlex
 from datetime import datetime, timezone
@@ -166,10 +167,6 @@ def _record(state: dict, event: str, detail: str = "", *, now: datetime | None =
 # --- the supervisor ---------------------------------------------------------
 
 
-def _default_notifier(message: str, registry_path: Path | None = None) -> None:
-    from concierge.jobs import supervisor
-
-    supervisor._default_notifier(message, registry_path)
 
 
 def _capture_output(tmux) -> None:
@@ -255,11 +252,10 @@ def ensure_up(
     *,
     tmux=tmuxctl,
     state_path: Path | None = None,
-    registry_path: Path | None = None,
     notifier=None,
 ) -> str:
     """Idempotent, silent when healthy, safe to run every five minutes."""
-    notifier = notifier or (lambda msg: _default_notifier(msg, registry_path))
+    notifier = notifier or (lambda msg: print(msg, file=sys.stderr))  # the CLI passes Telegram
     state = load_state(state_path)
     # Every tick, not just restarts: the writer is the server itself and it does
     # not stop between them.

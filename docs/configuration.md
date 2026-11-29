@@ -200,7 +200,7 @@ owner = "Alex"
 |---|---|---|
 | `base_url` | none | The HTTPS address the phone opens. Alert links point here, and its origin may POST to the app. Empty means no alerts at all |
 | `alarm_account` | none | The account glance rings for alerts. Its ntfy topic is derived from this |
-| `mirror_to_telegram` | `true` | Job messages also go to Telegram |
+| `mirror_to_telegram` | `true` | Every alert also goes to Telegram |
 | `owner` | `the owner` | What jobs call you: "Alex says: ...", "Alex chose ..." |
 | `timezone` | `Europe/London` | Your clock, for notification modes and quiet hours |
 | `location` | `[51.5, 0.0]` | Latitude and longitude, for a mode that starts or ends at sunset |
@@ -208,6 +208,9 @@ owner = "Alex"
 | `brief_upstream` | none | A Morning Brief server to show at `/brief` |
 | `vault_upstream` | none | A noVNC browser viewer (`host:port`) to show at `/vault` |
 | `shortcuts` | none | More long-press shortcuts on the app's icon, as `[name, url]` pairs |
+| `panes` | none | More panes in the app's bottom bar, as `[name, url, icon]`: other pages on the same origin, e.g. `["Money", "/money/", "£"]` |
+| `voice` | `in their voice, free of AI tells` | How a chat message a job drafts must read. Name your own writing skills here |
+| `gdraft` | none | Path to `gdraft.py`, which email cards use to read and send Gmail drafts. Without it there are no email cards |
 | `brief_runs`, `brief_url` | none | Where the Morning Brief's runs are read from, for its card on the home page |
 
 Notification modes (Settings → Modes in the app) hold back everything but the

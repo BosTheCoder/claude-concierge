@@ -7,7 +7,9 @@ afterwards, on the commit where each stage was complete.
 
 **Upgrading:** set `[app] owner` in `concierge.toml` to your name; jobs use it
 ("Alex says: ..."). New installs no longer get a Sabbath notification mode;
-an existing one is kept.
+an existing one is kept. Three more `[app]` settings replace what used to be
+built in: `panes` (Brief, Money and Inbox are no longer bottom-bar panes unless
+you list them), `gdraft` (email cards are off without it) and `voice`.
 
 - **Card gallery:** [docs/cards.md](docs/cards.md) shows every kind of card
   with the command that makes it. Each is drawn by its own file in
@@ -21,6 +23,10 @@ an existing one is kept.
   (for sunset), extra icon shortcuts, allowed origins and the optional
   `/brief` and `/vault` services are all `[app]` settings. See
   [docs/configuration.md](docs/configuration.md#app).
+- POSTs to the app are refused with 413 above a size cap.
+- `/claude/`, `/claude/index.html`, `/claude/manifest.webmanifest` and
+  `/claude/api/sessions` now serve the sessions page, its manifest and its data,
+  so the whole app works behind one `/claude` prefix.
 - **Code reorganised into packages** (`core`, `claude`, `jobs`, `app`,
   `telegram`, `web`, `cli`, `extras`), and the largest files split up: the
   dashboard, the CLI, sessions and threads. See

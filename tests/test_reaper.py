@@ -13,6 +13,7 @@ from datetime import datetime, timedelta, timezone
 
 import pytest
 
+from concierge import telegram
 from concierge.core import config, registry
 from concierge.jobs import reaper
 from concierge.core.settings import Reaper as ReaperSettings
@@ -431,19 +432,17 @@ def test_a_job_working_between_ticks_survives_the_sweep(tmp_path, monkeypatch):
 
 
 def test_ops_traffic_goes_to_the_notifications_chat_when_set(tmp_path, monkeypatch):
-    from concierge.jobs import supervisor
 
     registry.save({"A3": job(chat_id="8183714282")}, tmp_path / "jobs.json")
     monkeypatch.setattr(config, "NOTIFICATIONS_CHAT_ID", "-1009999")
-    assert supervisor.ops_destination(tmp_path / "jobs.json") == "-1009999"
+    assert telegram.ops_destination(tmp_path / "jobs.json") == "-1009999"
 
 
 def test_ops_traffic_falls_back_to_the_conversation_when_unset(tmp_path, monkeypatch):
-    from concierge.jobs import supervisor
 
     registry.save({"A3": job(chat_id="8183714282")}, tmp_path / "jobs.json")
     monkeypatch.setattr(config, "NOTIFICATIONS_CHAT_ID", "")
-    assert supervisor.ops_destination(tmp_path / "jobs.json") == "8183714282"
+    assert telegram.ops_destination(tmp_path / "jobs.json") == "8183714282"
 
 
 def test_the_nudge_does_not_reset_the_idle_clock(tmp_path):
@@ -536,3 +535,13 @@ def test_dry_run_reads_a_wrapup_answer(tmp_path, monkeypatch):
     monkeypatch.setattr(reaper.tmuxctl, "window_command", lambda *_: "zsh")
     reaper.report(now=NOW, registry_path=path)
     assert registry.load(path)["A3"]["wrapup"] == "close"
+
+
+def test_archive_in_app_calls_the_sessions_api(monkeypatch):
+    # Its except is total, so a broken call only shows as False here.
+    from concierge.claude import api
+
+    calls = []
+    monkeypatch.setattr(api, "call", lambda method, path: calls.append((method, path)) or {})
+    assert reaper.archive_in_app("s1") is True
+    assert calls == [("POST", "/v1/sessions/s1/archive")]

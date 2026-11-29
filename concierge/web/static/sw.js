@@ -4,7 +4,8 @@
 // Edits: a Tasks edit or a thread answer/message made offline is kept in the "outbox" cache and sent
 // when the network is back (Background Sync, or the next time a pane opens). appbar.js lists them.
 const PAGES = "concierge-pages-v1", OUTBOX = "outbox";
-const PANES = ["/claude/", "/brief/", "/money/", "/inbox/"];  // not /claude/vault: a live screen, nothing to keep
+// Not /claude/vault: a live screen, nothing to keep. More panes come in the URL appbar.js registers this with.
+const PANES = ["/claude/", ...(new URL(location).searchParams.get("panes") || "").split(",").filter(Boolean)];
 const QUEUED = /^\/claude\/api\/(tt\/update|threads\/[^/]+\/(answer|say|undo)|practice\/(attempt|answer))$/;
 // Practice opens on the Tube: its page comes from the last copy at once and is refreshed behind it.
 const FIRST = /^\/claude\/practice\/?$/;

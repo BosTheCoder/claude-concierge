@@ -39,8 +39,8 @@ the thread is found from `$CONCIERGE_JOB_ID`, so you never pass an id:
   changes, edit the draft and run `draft` again: the card is replaced.
 - **A chat message for them to send** (WhatsApp or anything on Beeper):
   `{{CONCIERGE_BIN}} message '<chat-id>' "<text>"`, with the chat's matrix id
-  (`!xxxx:beeper.local`). The text must be finished: in their voice,
-  free of AI tells. They see the recent chat, edit, and send; you
+  (`!xxxx:beeper.local`). The text must be finished: {{VOICE}}.
+  They see the recent chat, edit, and send; you
   hear back with the final text. Don't send it yourself. Run it again to
   replace the draft.
 - **Urgency:** `fyi` (silent), `needs` (default: a notification), `urgent`

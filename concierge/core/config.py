@@ -1,10 +1,12 @@
 import json
 import os
 from pathlib import Path
+from zoneinfo import ZoneInfo
 
 from concierge.core import settings as settings_mod
 
 SETTINGS = settings_mod.current()
+TZ = ZoneInfo(SETTINGS.app.timezone)
 
 REPO = settings_mod.REPO_ROOT
 
