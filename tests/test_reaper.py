@@ -13,8 +13,9 @@ from datetime import datetime, timedelta, timezone
 
 import pytest
 
-from concierge import config, reaper, registry
-from concierge.settings import Reaper as ReaperSettings
+from concierge.core import config, registry
+from concierge.jobs import reaper
+from concierge.core.settings import Reaper as ReaperSettings
 
 NOW = datetime(2026, 8, 29, 22, 0, tzinfo=timezone.utc)
 SETTINGS = ReaperSettings()
@@ -430,7 +431,7 @@ def test_a_job_working_between_ticks_survives_the_sweep(tmp_path, monkeypatch):
 
 
 def test_ops_traffic_goes_to_the_notifications_chat_when_set(tmp_path, monkeypatch):
-    from concierge import supervisor
+    from concierge.jobs import supervisor
 
     registry.save({"A3": job(chat_id="8183714282")}, tmp_path / "jobs.json")
     monkeypatch.setattr(config, "NOTIFICATIONS_CHAT_ID", "-1009999")
@@ -438,7 +439,7 @@ def test_ops_traffic_goes_to_the_notifications_chat_when_set(tmp_path, monkeypat
 
 
 def test_ops_traffic_falls_back_to_the_conversation_when_unset(tmp_path, monkeypatch):
-    from concierge import supervisor
+    from concierge.jobs import supervisor
 
     registry.save({"A3": job(chat_id="8183714282")}, tmp_path / "jobs.json")
     monkeypatch.setattr(config, "NOTIFICATIONS_CHAT_ID", "")

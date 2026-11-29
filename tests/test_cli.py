@@ -1,7 +1,8 @@
 from datetime import datetime, timezone
 import pytest
 import typer
-from concierge import cli, registry
+from concierge import cli
+from concierge.core import registry
 
 
 def test_format_jobs_lists_one_line_per_active_job():
@@ -282,7 +283,7 @@ def test_respawn_starts_a_fresh_job_from_the_stored_brief(tmp_path, monkeypatch)
 
     monkeypatch.setattr(cli.spawn_mod, "spawn_job", fake_spawn)
 
-    from concierge import threads
+    from concierge.app import threads
     db = threads.connect(tmp_path / "threads.db")
     th = threads.find_or_create(db, job="A3", title="calibre", pane="concierge:A3")
 

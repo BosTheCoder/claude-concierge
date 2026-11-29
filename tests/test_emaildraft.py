@@ -6,7 +6,8 @@ import email.policy
 
 import pytest
 
-from concierge import app_api, emaildraft, threads
+from concierge.web import app_api
+from concierge.app import emaildraft, threads
 
 if not emaildraft.GDRAFT.exists():
     pytest.skip("toolkit's gdraft not on this machine", allow_module_level=True)

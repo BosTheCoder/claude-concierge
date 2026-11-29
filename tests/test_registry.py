@@ -1,6 +1,6 @@
 import json
 import pytest
-from concierge import registry
+from concierge.core import registry
 
 
 @pytest.fixture

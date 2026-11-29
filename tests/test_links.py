@@ -1,7 +1,7 @@
 from datetime import datetime, timezone
 import pytest
-from concierge import config
-from concierge.links import github_link, humanize_age
+from concierge.core import config
+from concierge.jobs.links import github_link, humanize_age
 
 
 def test_github_link_uses_the_url_configured_for_that_repo():
@@ -30,7 +30,7 @@ def test_github_link_rejects_an_unconfigured_repo():
 
 
 def test_github_link_rejects_a_repo_with_no_url_configured():
-    from concierge.settings import Repo
+    from concierge.core.settings import Repo
     from pathlib import Path
 
     repos = (Repo(name="local", path=Path("/tmp/local-only"), github=None),)

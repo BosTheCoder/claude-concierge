@@ -10,7 +10,7 @@ import subprocess
 
 import pytest
 
-from concierge import sessions
+from concierge.claude import sessions
 
 
 def proc(pid=100, ppid=1, argv=("claude",), rss_kb=1000, ticks=0, starttime=42):

@@ -1,6 +1,7 @@
 from pathlib import Path
 import pytest
-from concierge import config, registry, spawn
+from concierge.core import config, registry
+from concierge.jobs import spawn
 
 NOTES, APP = config.REPOS[0], config.REPOS[1]
 TASKS = str(NOTES.path)
@@ -232,7 +233,7 @@ def test_the_chat_link_comes_from_the_sessions_own_transcript(tmp_path):
 
 def test_a_message_to_an_orphaned_thread_resumes_its_session_first(tmp_path, monkeypatch):
     """H0, 2026-11-28: a restart orphaned the job and his reply failed with 'no input box'."""
-    from concierge import threads
+    from concierge.app import threads
 
     monkeypatch.setattr(spawn.settings, "render_prompt", lambda name: Path("/p/job.md"))
     state = tmp_path / "jobs.json"

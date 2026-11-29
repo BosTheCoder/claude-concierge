@@ -3,7 +3,9 @@ app's HTTP API is faked; the real CLI, threads and API route run."""
 import pytest
 from typer.testing import CliRunner
 
-from concierge import app_api, chatdraft, cli, threads
+from concierge.web import app_api
+from concierge.app import chatdraft, threads
+from concierge import cli
 
 CHAT = "!abc:beeper.local"
 

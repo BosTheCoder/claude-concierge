@@ -2,7 +2,8 @@ import shlex
 
 import pytest
 
-from concierge import config, rcserver
+from concierge.core import config
+from concierge.claude import rcserver
 
 # Captured from a live `claude remote-control`. The banner above
 # the status line is the point: "Connecting" stays on screen for the life of

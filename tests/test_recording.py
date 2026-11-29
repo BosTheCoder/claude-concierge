@@ -13,7 +13,10 @@ from http.server import ThreadingHTTPServer
 
 import pytest
 
-from concierge import dashboard, recording, registry, spawn
+from concierge.web import dashboard
+from concierge.app import recording
+from concierge.core import registry
+from concierge.jobs import spawn
 
 
 @pytest.fixture

@@ -8,7 +8,7 @@ a lane that isn't installed on this machine must be a non-event.
 import subprocess
 from pathlib import Path
 
-from concierge import lanes
+from concierge.jobs import lanes
 
 LANE = lanes.Lane(name="test lane", command=("/bin/true",))
 
@@ -126,7 +126,8 @@ def test_a_broken_lane_module_does_not_break_ensure_up(monkeypatch):
 
 
 def test_ensure_up_runs_the_lanes(monkeypatch):
-    from concierge import cli, supervisor
+    from concierge import cli
+    from concierge.jobs import supervisor
 
     monkeypatch.setattr(cli, "run_plugin_patch", lambda: "plugin-patch: ok")
     monkeypatch.setattr(supervisor, "ensure_up", lambda: "healthy")
@@ -165,7 +166,7 @@ def test_lanes_come_from_the_config_file():
     """The declared lanes are what ensure-up runs. If this wiring breaks, every
     lane stops firing and nothing says so — which is the exact failure mode the
     heartbeat exists to catch for everyone else."""
-    from concierge import config
+    from concierge.core import config
 
     assert [lane.name for lane in lanes.LANES] == [
         spec.name for spec in config.SETTINGS.lanes
@@ -174,7 +175,7 @@ def test_lanes_come_from_the_config_file():
 
 
 def test_a_configured_lane_keeps_its_arguments():
-    from concierge import settings
+    from concierge.core import settings
 
     parsed = settings.load(Path(__file__).parent / "fixture.toml")
     assert parsed.lanes[0].command == ("/bin/true",)

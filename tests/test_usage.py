@@ -1,4 +1,4 @@
-from concierge import threads, usage
+from concierge.app import threads, usage
 
 
 def bars(pct, resets):

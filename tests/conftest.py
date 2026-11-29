@@ -9,7 +9,7 @@ os.environ["CONCIERGE_CONFIG"] = str(Path(__file__).parent / "fixture.toml")
 
 import pytest  # noqa: E402
 
-from concierge import tmuxctl  # noqa: E402
+from concierge.core import tmuxctl  # noqa: E402
 
 
 @pytest.fixture(autouse=True)
@@ -35,7 +35,7 @@ def no_real_tmux(monkeypatch):
 @pytest.fixture(autouse=True)
 def no_rendered_prompts(monkeypatch, tmp_path):
     """Rendering writes into state/. Keep the suite out of the real one."""
-    from concierge import settings
+    from concierge.core import settings
 
     monkeypatch.setattr(settings, "RENDERED_DIR", tmp_path / "state")
 
@@ -49,7 +49,7 @@ def no_real_message_log(monkeypatch, tmp_path):
 @pytest.fixture(autouse=True)
 def no_real_threads_db(monkeypatch, tmp_path):
     """The threads app's SQLite file is live state. Keep the suite out of it."""
-    from concierge import threads
+    from concierge.app import threads
 
     monkeypatch.setattr(threads, "DB_FILE", tmp_path / "threads.db")
 
@@ -58,7 +58,8 @@ def no_real_threads_db(monkeypatch, tmp_path):
 def no_real_network(monkeypatch):
     """No test may reach Telegram or ntfy. On 2026-11-13 a threads test with no
     sender injected sent two junk messages to Kelvin's real Concierge chat."""
-    from concierge import telegram, threads, usage
+    from concierge import telegram
+    from concierge.app import threads, usage
 
     def refuse(*_a, **_k):
         raise AssertionError("test tried to reach the network; inject a sender/poster")

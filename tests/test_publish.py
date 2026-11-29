@@ -3,7 +3,7 @@ from pathlib import Path
 
 import pytest
 
-from concierge import publish
+from concierge.jobs import publish
 
 
 def git(cwd, *argv):

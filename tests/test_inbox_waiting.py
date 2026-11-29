@@ -2,7 +2,7 @@ import json
 
 import pytest
 
-from concierge import inbox_waiting
+from concierge.extras import inbox_waiting
 
 THREAD, REPLY = "msg_THREAD1", "msg_REPLY1"
 

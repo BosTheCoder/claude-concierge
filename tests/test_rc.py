@@ -1,7 +1,7 @@
 import json
 from datetime import datetime, timezone
 
-from concierge import rc
+from concierge.claude import rc
 
 NOW = datetime(2026, 8, 11, 7, 0, tzinfo=timezone.utc)
 # Old enough to be past MIN_AGE_SECONDS in every fixture below.

@@ -13,7 +13,9 @@ from http.server import ThreadingHTTPServer
 
 import pytest
 
-from concierge import dashboard, registry, spawn
+from concierge.web import dashboard
+from concierge.core import registry
+from concierge.jobs import spawn
 
 
 @pytest.fixture
@@ -104,7 +106,7 @@ def test_the_reply_does_not_wait_for_the_chat_url(server, monkeypatch):
 
 @pytest.fixture
 def tmux_fakes(monkeypatch):
-    from concierge import tmuxctl
+    from concierge.core import tmuxctl
     seen = {"closed": [], "marked": [], "pane": "", "windows": ["A8"]}
     monkeypatch.setattr(tmuxctl, "capture", lambda session, window: seen["pane"])
     monkeypatch.setattr(tmuxctl, "list_windows", lambda session: seen["windows"])

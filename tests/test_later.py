@@ -1,7 +1,7 @@
 """Scheduled jobs: due ones spawn exactly once, future ones wait, a failure is not retried."""
 from datetime import datetime, timezone
 
-from concierge import later
+from concierge.jobs import later
 
 
 def entry(when, title):

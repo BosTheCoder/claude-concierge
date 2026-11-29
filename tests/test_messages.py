@@ -9,7 +9,9 @@ are the real ones.
 
 import json
 
-from concierge import cli, messages, registry
+from concierge import cli
+from concierge.telegram import messages
+from concierge.core import registry
 
 SESSION = "6c3bbe2b-786d-43c5-8263-96b806e98652"
 FOLDER = "2026-09-14-ethernet-cable-to-bedroom"

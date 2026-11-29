@@ -6,7 +6,9 @@ import pytest
 
 pytest.importorskip("ticktick_core")  # unpublished; see bin/concierge
 
-from concierge import registry, spawn, taskchats
+from concierge.core import registry
+from concierge.jobs import spawn
+from concierge.extras import taskchats
 
 
 class FakeTmux:

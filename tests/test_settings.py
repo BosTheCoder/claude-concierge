@@ -11,7 +11,7 @@ from pathlib import Path
 
 import pytest
 
-from concierge import settings
+from concierge.core import settings
 
 FIXTURE = Path(__file__).parent / "fixture.toml"
 

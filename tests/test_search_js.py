@@ -30,6 +30,6 @@ console.log(JSON.stringify(failed));
 
 @pytest.mark.skipif(not CASES.exists() or not shutil.which("node"), reason="needs node and the tickfind repo beside this one")
 def test_search_js_passes_every_shared_search_case():
-    out = subprocess.run(["node", "-e", HARNESS, str(ROOT / "concierge/search.js"), str(CASES)],
+    out = subprocess.run(["node", "-e", HARNESS, str(ROOT / "concierge/web/static/search.js"), str(CASES)],
                          capture_output=True, text=True, check=True).stdout
     assert json.loads(out) == []

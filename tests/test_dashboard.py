@@ -4,7 +4,8 @@ A rate this gets wrong in the low direction puts a Reap button under a session
 that is mid-turn. Every test here is a way that could happen.
 """
 
-from concierge import dashboard, sessions
+from concierge.web import dashboard
+from concierge.claude import sessions
 
 
 def sampler_with(readings, interval=5.0):
@@ -101,7 +102,7 @@ def test_the_measured_idle_and_working_rates_sit_either_side_of_the_threshold():
 def test_app_taps_from_own_base_url_are_accepted(monkeypatch):
     # Anyone whose base_url isn't the author's tailnet had every tap refused as cross-site.
     import dataclasses
-    from concierge import config
+    from concierge.core import config
     monkeypatch.setattr(config, "SETTINGS", dataclasses.replace(
         config.SETTINGS, app=dataclasses.replace(config.SETTINGS.app, base_url="https://box.example.ts.net/claude")))
     json_post = {"Content-Type": "application/json"}

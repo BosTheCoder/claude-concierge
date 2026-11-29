@@ -1,6 +1,7 @@
 import base64
 
-from concierge import app_api, threads
+from concierge.web import app_api
+from concierge.app import threads
 
 PNG = b"\x89PNG\r\n\x1a\n" + b"\0" * 20
 PDF = b"%PDF-1.4 not an image"
@@ -39,7 +40,7 @@ def test_a_file_name_cannot_leave_the_upload_folder(tmp_path):
 
 
 def test_linked_photos_are_served_from_the_checkout_and_nothing_else_is(tmp_path):
-    from concierge.settings import Repo
+    from concierge.core.settings import Repo
 
     repo = tmp_path / "tasks"
     (repo / "job").mkdir(parents=True)

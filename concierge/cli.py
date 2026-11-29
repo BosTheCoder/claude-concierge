@@ -10,8 +10,11 @@ from pathlib import Path
 
 import typer
 
-from concierge import config, messages, publish, registry, spawn as spawn_mod, telegram, tmuxctl
-from concierge.links import github_link, humanize_age
+from concierge.core import config, registry, tmuxctl
+from concierge.telegram import messages
+from concierge.jobs import publish, spawn as spawn_mod
+from concierge import telegram
+from concierge.jobs.links import github_link, humanize_age
 
 app = typer.Typer(add_completion=False, help="Claude messaging concierge")
 
@@ -69,7 +72,7 @@ def notify(
                 body += f"\n{file} (no GitHub link: {exc})"
         sid = os.environ.get("CLAUDE_CODE_SESSION_ID")
         if sid and config.SETTINGS.app.base_url:
-            from concierge import threads
+            from concierge.app import threads
 
             with threads.connect() as db:
                 th = threads.find_or_create(db, job=f"session:{sid}", title=f"Session in {Path.cwd().name}")
@@ -114,7 +117,7 @@ def to_thread(job_id: str, job: dict, body: str, status: str | None, *, db=None)
     Never raises: the Telegram mirror (or stderr) must still get the message."""
     if not config.SETTINGS.app.base_url and db is None:
         return
-    from concierge import threads
+    from concierge.app import threads
 
     try:
         db = db or threads.connect()
@@ -217,7 +220,7 @@ def respawn(job_id: str, *, state_path: Path | None = None, db=None) -> dict:
         state_path=state_path,
     )
     registry.upsert(job_id, state_path, status="respawned")
-    from concierge import threads
+    from concierge.app import threads
 
     db = db or threads.connect()
     db.execute("UPDATE threads SET job=?, pane=? WHERE job=? AND status='open'",
@@ -377,7 +380,7 @@ def later_cmd(
     cwd: str = typer.Option(None, help="Repo to run in; defaults to the current one"),
 ):
     """Spawn a job with this brief at a set time (checked by ensure-up)."""
-    from concierge import later
+    from concierge.jobs import later
 
     # Same chat as the job asking, else the last one he used: never typed in.
     job_id = os.environ.get("CONCIERGE_JOB_ID")
@@ -391,7 +394,7 @@ def later_cmd(
 
 @app.command("ensure-up")
 def ensure_up_cmd():
-    from concierge import supervisor
+    from concierge.jobs import supervisor
 
     # Before the start, so a concierge (re)started after a plugin update comes
     # up with the patch rather than one tick later.
@@ -414,7 +417,7 @@ def heartbeat_cmd(
     force: bool = typer.Option(False, help="Poll now, ignoring the hourly interval"),
 ):
     """Check that the scheduled jobs we watch are still actually running."""
-    from concierge import heartbeat as hb
+    from concierge.jobs import heartbeat as hb
 
     state = hb.load_state()
     if force:
@@ -428,7 +431,7 @@ def lanes_cmd(
     dry_run: bool = typer.Option(False, help="Ask each lane to plan without acting"),
 ):
     """Run the fast lanes now (normally ridden by ensure-up)."""
-    from concierge import lanes as lanes_mod
+    from concierge.jobs import lanes as lanes_mod
 
     configured = lanes_mod.LANES
     if dry_run:
@@ -449,7 +452,7 @@ def reap_cmd(
 
     Rides `ensure-up` every 5 minutes; this is the manual handle for looking at
     what it thinks, and for forcing a sweep now."""
-    from concierge import reaper
+    from concierge.jobs import reaper
 
     typer.echo(reaper.report() if dry_run else reaper.run())
 
@@ -457,7 +460,7 @@ def reap_cmd(
 @app.command("rc")
 def rc_cmd():
     """Reconnect any session that has dropped off Remote Control."""
-    from concierge import rc
+    from concierge.claude import rc
 
     typer.echo(rc.sweep())
 
@@ -468,7 +471,7 @@ def rc_server_cmd():
     the Claude app's device list. Its own scheduled tasks drive this; it is
     deliberately not part of `ensure-up`, so a broken concierge cannot take the
     machine off the app and a broken server cannot stop the concierge."""
-    from concierge import rcserver
+    from concierge.claude import rcserver
 
     typer.echo(rcserver.ensure_up())
 
@@ -486,7 +489,7 @@ def dash_cmd(
     Normally started by `ensure-up` into its own tmux window, so it is there
     when no terminal is. This is the handle for running it in the foreground.
     """
-    from concierge import dashboard
+    from concierge.web import dashboard
 
     dashboard.serve(port=port, exposed=expose, echo=typer.echo)
 
@@ -495,7 +498,7 @@ def dash_cmd(
 def sessions_cmd():
     """Which Claude Code sessions are on Remote Control, and which have fallen
     off. Read-only — this is the question, `rc` is the fix."""
-    from concierge import rc
+    from concierge.claude import rc
 
     typer.echo(rc.report())
 
@@ -505,7 +508,7 @@ def run_plugin_patch() -> str:
     Same total guard as the others: it must never stop the concierge coming up.
     """
     try:
-        from concierge import plugin_patch
+        from concierge.telegram import plugin_patch
 
         return plugin_patch.ensure()
     except Exception as exc:  # noqa: BLE001 - deliberately total
@@ -519,7 +522,7 @@ def run_dashboard() -> str:
     broken dashboard must never stop the concierge coming up.
     """
     try:
-        from concierge import dashboard
+        from concierge.web import dashboard
 
         return dashboard.ensure_up()
     except Exception as exc:  # noqa: BLE001 - deliberately total
@@ -534,7 +537,7 @@ def run_rc() -> str:
     up, and typing into panes is exactly the sort of thing that can throw.
     """
     try:
-        from concierge import rc
+        from concierge.claude import rc
 
         return rc.sweep()
     except Exception as exc:  # noqa: BLE001 - deliberately total
@@ -549,7 +552,7 @@ def run_reap() -> str:
     sends signals, so that matters more here than anywhere else.
     """
     try:
-        from concierge import reaper
+        from concierge.jobs import reaper
 
         return reaper.run()
     except Exception as exc:  # noqa: BLE001 - deliberately total
@@ -563,7 +566,7 @@ def run_heartbeat() -> str:
     matters, and a broken heartbeat is not worth failing that over.
     """
     try:
-        from concierge import heartbeat
+        from concierge.jobs import heartbeat
 
         return heartbeat.run_if_due()
     except Exception as exc:  # noqa: BLE001 - deliberately total
@@ -577,7 +580,7 @@ def run_lanes() -> str:
     concierge down with it.
     """
     try:
-        from concierge import lanes
+        from concierge.jobs import lanes
 
         return lanes.run_all()
     except Exception as exc:  # noqa: BLE001 - deliberately total
@@ -587,7 +590,7 @@ def run_lanes() -> str:
 def run_later() -> str:
     """Scheduled jobs ride ensure-up too (see later.py). Same total guard."""
     try:
-        from concierge import later
+        from concierge.jobs import later
 
         return later.run_due()
     except Exception as exc:  # noqa: BLE001 - deliberately total
@@ -597,7 +600,7 @@ def run_later() -> str:
 def run_practice() -> str:
     """The Practice pane's daily reminder rides ensure-up too (see practice.py). Same total guard."""
     try:
-        from concierge import practice
+        from concierge.extras import practice
 
         return practice.remind()
     except Exception as exc:  # noqa: BLE001 - deliberately total
@@ -607,7 +610,7 @@ def run_practice() -> str:
 def run_usage() -> str:
     """The Claude usage alert at 80% (see usage.py). Same total guard."""
     try:
-        from concierge import threads, usage
+        from concierge.app import threads, usage
 
         db = threads.connect()
         try:
@@ -623,7 +626,7 @@ def run_threads(dash: str) -> str:
     dashboard had to be started two ticks running, it isn't staying up, so say so on
     Telegram, where he'll see it without the app. Same total guard."""
     try:
-        from concierge import threads
+        from concierge.app import threads
 
         db = threads.connect()
         try:
@@ -670,7 +673,7 @@ def _thread_target(thread: str | None, env: dict | None = None) -> dict:
 
 
 def _open_thread(db, thread: str | None):
-    from concierge import threads
+    from concierge.app import threads
 
     t = _thread_target(thread)
     return threads.find_or_create(db, job=t["job"], title=t["title"], pane=t["pane"], thread_id=t["thread_id"])
@@ -692,7 +695,7 @@ def _vault(tab: str | None) -> str:
 
 
 def _media(path: Path) -> str:
-    from concierge import app_api
+    from concierge.web import app_api
 
     try:
         return app_api.store_media(path)
@@ -732,7 +735,7 @@ def post_cmd(
     card: list[str] = typer.Option(None, "--card", help=CARD_HELP),
 ):
     """Say something in your thread in his app."""
-    from concierge import threads
+    from concierge.app import threads
 
     if file:
         text += "\n" + publish_and_link(file)
@@ -761,7 +764,7 @@ def ask_cmd(
 ):
     """A decision for him: buttons in the app. His tap comes back to you as a message.
     Check `concierge decisions` first: if one already open covers this, `concierge revise` it instead."""
-    from concierge import threads
+    from concierge.app import threads
 
     if recommend and not (why or "").strip():
         raise typer.BadParameter("say why you'd pick it: --why")
@@ -791,7 +794,7 @@ def draft_cmd(
 ):
     """Hand him a Gmail draft to send: a card in the app where he can change From, To, Subject and
     the text, then Send. His send arrives back to you as a message. Make the draft first (gmail-drafts)."""
-    from concierge import emaildraft, threads
+    from concierge.app import emaildraft, threads
 
     try:
         d = emaildraft.load(draft_id)
@@ -821,7 +824,7 @@ def message_cmd(
     """Hand him a chat message to send (WhatsApp, Telegram, anything on Beeper): a card in the app
     with the recent conversation and your draft, which he can edit and Send. His send comes back to
     you as a message, with the final text if he changed it. Run it again to replace the draft."""
-    from concierge import chatdraft, threads
+    from concierge.app import chatdraft, threads
 
     try:
         c = chatdraft.load(chat_id)
@@ -841,7 +844,7 @@ def message_cmd(
 @app.command("decisions")
 def decisions_cmd(thread: str = typer.Option(None)):
     """Your open decisions, oldest first: check none is stale before you ask another."""
-    from concierge import threads
+    from concierge.app import threads
 
     with threads.connect() as db:
         th = _open_thread(db, thread)
@@ -868,7 +871,7 @@ def revise_cmd(
     why: str = typer.Option(None),
 ):
     """Update an open decision in place when something changes, rather than asking a second one."""
-    from concierge import threads
+    from concierge.app import threads
 
     with threads.connect() as db:
         try:
@@ -882,7 +885,7 @@ def revise_cmd(
 @app.command("withdraw")
 def withdraw_cmd(decision: int, why: str = typer.Argument(..., help="One line: what overtook it")):
     """Take back a decision he no longer needs to make. It leaves his list."""
-    from concierge import threads
+    from concierge.app import threads
 
     with threads.connect() as db:
         try:
@@ -898,7 +901,7 @@ def facts_cmd(
     thread: str = typer.Option(None),
 ):
     """Update the key-facts card pinned at the top of your thread."""
-    from concierge import threads
+    from concierge.app import threads
 
     facts = {}
     for p in pairs:
@@ -917,7 +920,7 @@ def facts_cmd(
 @app.command("summary")
 def summary_cmd(text: str, thread: str = typer.Option(None)):
     """Replace your thread's summary: the first thing he reads when he opens it."""
-    from concierge import threads
+    from concierge.app import threads
 
     with threads.connect() as db:
         th = _open_thread(db, thread)
@@ -934,7 +937,7 @@ def _nudge_summary(th) -> None:
 @app.command("close")
 def close_cmd(thread: str = typer.Option(None), note: str = typer.Option(None, help="Last word, e.g. the outcome")):
     """The thing is done: close the thread (it stays searchable)."""
-    from concierge import threads
+    from concierge.app import threads
 
     with threads.connect() as db:
         th = _open_thread(db, thread)
@@ -947,7 +950,7 @@ def close_cmd(thread: str = typer.Option(None), note: str = typer.Option(None, h
 @app.command("rules")
 def rules_cmd(thread: str = typer.Option(None)):
     """His global decision rules, and any delegation you may decide under."""
-    from concierge import threads
+    from concierge.app import threads
 
     with threads.connect() as db:
         try:
@@ -966,7 +969,7 @@ def decided_cmd(
     thread: str = typer.Option(None),
 ):
     """Record a decision you took for him under a delegation. Refused without one."""
-    from concierge import threads
+    from concierge.app import threads
 
     with threads.connect() as db:
         th = _open_thread(db, thread)
@@ -980,7 +983,7 @@ def decided_cmd(
 
 @app.command("threads-tick")
 def threads_tick_cmd():
-    from concierge import threads
+    from concierge.app import threads
 
     with threads.connect() as db:
         typer.echo(threads.tick(db))

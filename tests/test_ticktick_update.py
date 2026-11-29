@@ -4,7 +4,7 @@ import pytest
 
 ticktick_core = pytest.importorskip("ticktick_core")
 
-from concierge import ticktick
+from concierge.extras import ticktick
 
 
 def fake_tickTick(task):

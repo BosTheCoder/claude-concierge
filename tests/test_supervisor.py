@@ -1,7 +1,8 @@
 import json
 from datetime import datetime, timedelta, timezone
 import pytest
-from concierge import config, registry, supervisor
+from concierge.core import config, registry
+from concierge.jobs import supervisor
 
 
 def test_blocking_env_finds_the_remote_control_killers():

@@ -10,7 +10,7 @@ from datetime import datetime, timedelta, timezone
 
 import pytest
 
-from concierge import heartbeat
+from concierge.jobs import heartbeat
 
 NOW = datetime(2026, 8, 6, 12, 0, tzinfo=timezone.utc)
 
@@ -321,7 +321,7 @@ def test_watches_come_from_the_config_file():
     two different failures — the crawl dying and the flush dying have different
     consequences and the alert has to say which — so a wiring bug that dropped
     one would silence exactly the half that mattered."""
-    from concierge import config
+    from concierge.core import config
 
     assert [(w.name, w.kind) for w in heartbeat.WATCHES] == [
         (s.name, s.kind) for s in config.SETTINGS.watches

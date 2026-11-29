@@ -2,8 +2,10 @@ from datetime import date, datetime, timedelta, timezone
 
 import pytest
 
-from concierge import cli, config, threads
-from concierge.settings import App
+from concierge import cli
+from concierge.core import config
+from concierge.app import threads
+from concierge.core.settings import App
 
 SAT_NOON = datetime(2026, 11, 14, 12, 0, tzinfo=timezone.utc)   # inside Sabbath
 SAT_NIGHT = datetime(2026, 11, 14, 20, 0, tzinfo=timezone.utc)  # after Saturday sunset
@@ -116,7 +118,7 @@ def test_sunset_is_about_right_for_london():
 
 
 def test_the_app_api_refuses_a_bad_answer_and_serves_alarms(db, clock, monkeypatch, tmp_path):
-    from concierge import app_api
+    from concierge.web import app_api
 
     th = threads.find_or_create(db, job="A1", title="Plumber", pane="p")
     alarms, sender = sent_alarms()
@@ -135,7 +137,7 @@ def test_the_app_api_refuses_a_bad_answer_and_serves_alarms(db, clock, monkeypat
 
 
 def test_the_bottom_bar_layout_round_trips_and_refuses_junk():
-    from concierge import app_api
+    from concierge.web import app_api
     assert app_api.get("/api/settings/appbar", {}) == (200, {})
     assert app_api.post("/api/settings/appbar", {"order": ["review", "tasks", "review"], "main": 2})[0] == 200
     assert app_api.get("/api/settings/appbar", {}) == (200, {"order": ["review", "tasks"], "main": 2})
@@ -267,7 +269,7 @@ def test_the_list_marks_a_thread_working_only_while_its_pane_is_mid_turn(db, clo
 
 
 def test_a_slash_message_tells_the_job_to_run_that_skill(db, monkeypatch):
-    from concierge import skills
+    from concierge.jobs import skills
     monkeypatch.setattr(skills, "available", lambda *_: [{"name": "ai-toolkit:research", "description": ""}])
     th = threads.find_or_create(db, job="J1", title="Pizza", pane="s:J1")
     typed = []

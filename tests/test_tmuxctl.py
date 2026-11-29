@@ -1,6 +1,6 @@
 import subprocess
 import pytest
-from concierge import tmuxctl
+from concierge.core import tmuxctl
 
 
 def fake_runner(stdout="", returncode=0):

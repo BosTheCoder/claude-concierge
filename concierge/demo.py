@@ -12,7 +12,9 @@ import tempfile
 from datetime import timedelta
 from pathlib import Path
 
-from concierge import app_api, chatdraft, config, emaildraft, threads, usage
+from concierge.web import app_api
+from concierge.app import chatdraft, emaildraft, threads, usage
+from concierge.core import config
 
 PHOTOS = Path(__file__).resolve().parent.parent / "docs" / "demo"
 
@@ -131,7 +133,7 @@ def run(port: int = 8765) -> None:
     chatdraft.load, chatdraft.send = (lambda *_a, **_k: CHAT), (lambda *_a, **_k: None)
     with threads.connect() as db:
         seed(db, app_api.MEDIA)
-    from concierge import dashboard
+    from concierge.web import dashboard
 
     dashboard.SPAWN_ORIGINS |= {f"http://127.0.0.1:{port}", f"http://localhost:{port}"}
 

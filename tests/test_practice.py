@@ -2,8 +2,8 @@ from datetime import date, datetime
 
 import pytest
 
-from concierge import practice
-from concierge.threads import LONDON
+from concierge.extras import practice
+from concierge.app.threads import LONDON
 
 Q = "3f900c22619f8121a328e2945e26a336"
 
