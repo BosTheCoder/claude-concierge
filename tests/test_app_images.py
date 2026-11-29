@@ -57,7 +57,6 @@ def test_linked_photos_are_served_from_the_checkout_and_nothing_else_is(tmp_path
 
 
 def test_a_card_file_becomes_a_card_whose_photos_the_app_serves_and_old_photos_go(tmp_path, monkeypatch):
-    from datetime import datetime
 
     from concierge.cli import thread
 

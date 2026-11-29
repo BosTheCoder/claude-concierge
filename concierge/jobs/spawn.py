@@ -9,6 +9,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from concierge.core import config, registry, settings, tmuxctl
+from concierge.claude.transcripts import TRANSCRIPTS
 
 
 def claude_argv(
@@ -55,7 +56,6 @@ def resolve_cwd(cwd: str) -> Path:
     return resolved
 
 
-TRANSCRIPTS = Path.home() / ".claude" / "projects"
 
 
 def rc_url_from_transcript(session_id: str | None, root: Path | None = None) -> str | None:

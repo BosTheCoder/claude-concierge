@@ -117,7 +117,7 @@ def test_one_broken_lane_does_not_hide_the_others():
 
 
 def test_a_broken_lane_module_does_not_break_ensure_up(monkeypatch):
-    from concierge.cli import messaging, operate
+    from concierge.cli import operate
 
     monkeypatch.setattr(
         lanes, "run_all", lambda *a, **k: (_ for _ in ()).throw(RuntimeError("gone"))

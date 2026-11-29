@@ -32,8 +32,8 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from concierge.core import config
+from concierge.claude.transcripts import TRANSCRIPTS
 
-TRANSCRIPTS = Path.home() / ".claude" / "projects"
 DATED = re.compile(r"\b(20\d\d-\d\d-\d\d-[a-z0-9][a-z0-9-]*[a-z0-9])\b")
 QUOTE_CHARS = 400
 

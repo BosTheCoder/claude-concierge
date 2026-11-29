@@ -7,7 +7,6 @@ nothing reaches Telegram, and no job is spawned or typed to.
 from __future__ import annotations
 
 import dataclasses
-import json
 import tempfile
 from datetime import timedelta
 from pathlib import Path
