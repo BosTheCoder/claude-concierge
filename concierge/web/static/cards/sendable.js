@@ -24,6 +24,10 @@ function cardShell(m, label, loading) {
     <div class="askrow"><button class="btn ghost" data-mailretry="${m.id}">Try again</button>${about}</div></div>`];
   return [s, head, about];
 }
+async function loadCard(id, kind) {
+  if (mailLoading.has(id)) return; mailLoading.add(id);
+  try { const d = await api(`threads/${current.id}/${kind}?msg=${id}`);
+    mails[id] = {d, kind, ui: new Set(), e: kind === "chat" ? {text: d.draft}
       : {from: d.from, to: d.to, cc: d.cc, subject: d.subject, html: d.html}}; }
   catch (err) { mails[id] = {err: err.message}; }
   mailLoading.delete(id); lastSig = ""; thread(current.id, true);

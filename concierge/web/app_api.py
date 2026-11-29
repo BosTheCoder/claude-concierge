@@ -16,7 +16,7 @@ import urllib.parse
 from datetime import datetime
 from pathlib import Path
 
-from concierge.app import chatdraft, emaildraft, threads, usage
+from concierge.app import alerts, chatdraft, emaildraft, threads, usage
 from concierge.core import config, registry
 from concierge.extras import inbox_waiting
 from concierge.jobs import skills, spawn
@@ -145,7 +145,7 @@ def get(path: str, query: dict) -> tuple[int, dict]:
             q = (query.get("q") or [""])[0][:200]
             return 200, {"threads": threads.mark_working(threads.home(db, q=q, closed=bool(query.get("closed")))),
                          "brief": brief(), "usage": usage.get(),
-                         "mode": (m := threads.active_mode(db)) and m["name"]}
+                         "mode": (m := alerts.active_mode(db, threads.now())) and m["name"]}
         if (m := ROUTE.match(path)) and m.group(2) in ("draft", "chat"):
             msg = db.execute("SELECT ref, body FROM messages WHERE id=? AND thread=? AND kind=?",
                              (int((query.get("msg") or ["0"])[0]), int(m.group(1)), m.group(2))).fetchone()

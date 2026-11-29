@@ -123,8 +123,6 @@ def test_new_session_passes_session_window_and_command():
 
 
 def test_new_session_raises_on_nonzero():
-    run = fake_runner(returncode=1, stdout="")
-    # Update the fake_runner to return stderr for the error message
     def run_with_stderr(argv):
         return subprocess.CompletedProcess(argv, 1, "", "session already exists")
 

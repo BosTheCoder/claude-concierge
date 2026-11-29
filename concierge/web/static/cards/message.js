@@ -12,7 +12,3 @@ function chatCard(m) {
     <div class="askrow"><button class="btn" data-mailsend="${m.id}" data-kind="chat">Send message</button><a class="btn ghost" href="${esc(d.inbox)}" target="_blank" rel="noopener">Open in Inbox</a></div>
     <div class="askrow">${about}</div></div>`;
 }
-async function loadCard(id, kind) {
-  if (mailLoading.has(id)) return; mailLoading.add(id);
-  try { const d = await api(`threads/${current.id}/${kind}?msg=${id}`);
-    mails[id] = {d, kind, ui: new Set(), e: kind === "chat" ? {text: d.draft}

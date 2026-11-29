@@ -138,6 +138,21 @@ def test_the_app_api_refuses_a_bad_answer_and_serves_alarms(db, clock, monkeypat
     assert app_api.get("/api/alarms/nope", {})[0] == 404
 
 
+def test_the_home_list_names_the_mode_in_force(db, clock, monkeypatch, tmp_path):
+    from concierge.web import app_api
+
+    threads.find_or_create(db, job="A1", title="Plumber", pane="p")
+    db.execute("INSERT INTO modes(name, allow, start_day, start_time, end_day, end_time) "
+               "VALUES ('Quiet', '[\"critical\"]', 0, '00:00', 6, '23:59')")
+    db.commit()
+    monkeypatch.setattr(threads, "DB_FILE", tmp_path / "t.db")
+    monkeypatch.setattr(threads, "mark_working", lambda rows, **_: rows)
+    monkeypatch.setattr(app_api, "brief", lambda: None)
+    monkeypatch.setattr(app_api.usage, "get", lambda: {})
+    status, body = app_api.get("/api/threads", {})
+    assert (status, body["mode"], [t["title"] for t in body["threads"]]) == (200, "Quiet", ["Plumber"])
+
+
 def test_the_bottom_bar_layout_round_trips_and_refuses_junk():
     from concierge.web import app_api
     assert app_api.get("/api/settings/appbar", {}) == (200, {})

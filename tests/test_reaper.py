@@ -369,7 +369,7 @@ def test_cpu_samples_carry_across_ticks(tmp_path, monkeypatch):
     assert tmux.killed == []
 
     monkeypatch.setattr(reaper, "cpu_ticks", lambda pid: 900 + int(0.82 * 300))
-    second = reaper.run(
+    reaper.run(
         now=NOW + timedelta(seconds=300),
         registry_path=state,
         cpu_path=cpu,
