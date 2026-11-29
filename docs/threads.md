@@ -85,3 +85,14 @@ A thread turned down never alerts above FYI. Modes (Settings) hold back what the
 don't let through; `ensure-up`'s threads tick releases it as one alert when the mode
 ends, and asks about threads quiet for 3 days. If the dashboard has to be started two
 ticks running, the notifications chat on Telegram is told the app is down.
+
+## Starting a job from somewhere else
+
+- **Claude button:** any page on your tailnet can start a job seeded with what
+  it shows. Load `/claude/claude.js` and call `claudeAsk({title, cwd, context})`.
+  [Spec](superpowers/specs/2026-10-30-claude-button-design.md).
+- **Screen recordings:** POST an mp4 to `/claude/api/recording` and it becomes a
+  job with a frame a second and a timestamped transcript.
+
+Some panes (TickTick tasks, interview practice, a morning brief) are wired to the
+author's own tools. Read them as examples rather than features.

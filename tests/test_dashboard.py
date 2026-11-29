@@ -96,3 +96,14 @@ def test_the_measured_idle_and_working_rates_sit_either_side_of_the_threshold():
         assert idle < sessions.BUSY_TICKS_PER_SECOND
     for working in (2.85, 3.14, 4.53, 7.32):
         assert working > sessions.BUSY_TICKS_PER_SECOND
+
+
+def test_app_taps_from_own_base_url_are_accepted(monkeypatch):
+    # Anyone whose base_url isn't the author's tailnet had every tap refused as cross-site.
+    import dataclasses
+    from concierge import config
+    monkeypatch.setattr(config, "SETTINGS", dataclasses.replace(
+        config.SETTINGS, app=dataclasses.replace(config.SETTINGS.app, base_url="https://box.example.ts.net/claude")))
+    json_post = {"Content-Type": "application/json"}
+    assert dashboard._read_post(json_post | {"Origin": "https://box.example.ts.net"}, b"{}") == {}
+    assert dashboard._read_post(json_post | {"Origin": "https://evil.example"}, b"{}")[0] == 403

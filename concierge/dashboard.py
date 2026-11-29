@@ -166,6 +166,14 @@ TRUST_PROMPT = "Is this a project you created or one you trust"
 # rebinding, where another site's hostname resolves here and the request looks same-origin.
 SPAWN_ORIGINS = {"https://bos-desktop.fish-grouper.ts.net", "https://bos-desktop.fish-grouper.ts.net:18787",
                  "http://127.0.0.1:8787", "http://localhost:8787"}
+
+
+def _origins() -> set[str]:
+    """SPAWN_ORIGINS plus the origin of [app] base_url, so your own app's taps are never refused."""
+    u = urllib.parse.urlsplit(config.SETTINGS.app.base_url or "")
+    return SPAWN_ORIGINS | ({f"{u.scheme}://{u.netloc}"} if u.netloc else set())
+
+
 MAX_BODY = 64_000
 SPAWN_LIMITS = {"title": 120, "cwd": 300, "context": 30_000, "note": 4_000, "page": 500}
 # allocate_id and upsert read the registry then rewrite it. Two taps at once, or a tap
@@ -188,7 +196,7 @@ def _read_post(headers, raw: bytes) -> tuple[int, dict] | dict:
     """The body of a page's POST, or (status, error) to send back."""
     # A page on another site could otherwise start sessions through his browser.
     origin = headers.get("Origin")
-    if (headers.get("Sec-Fetch-Site") or "") == "cross-site" or (origin and origin not in SPAWN_ORIGINS):
+    if (headers.get("Sec-Fetch-Site") or "") == "cross-site" or (origin and origin not in _origins()):
         return 403, {"ok": False, "error": "cross-site request refused"}
     if not (headers.get("Content-Type") or "").startswith("application/json"):
         return 400, {"ok": False, "error": "send JSON"}
@@ -532,8 +540,8 @@ def handler_for(sampler: Sampler):
                 self.end_headers()
                 self.wfile.write(body)
                 return
-            if self._route() == "/search.js":
-                self._send(200, TASKS_HTML.with_name("search.js").read_bytes(), "text/javascript; charset=utf-8")
+            if self._route() in ("/search.js", "/cards.js"):
+                self._send(200, TASKS_HTML.with_name(self._route()[1:]).read_bytes(), "text/javascript; charset=utf-8")
                 return
             if self._route() in ("/api/tt/all", "/api/tt/task"):
                 self._json(*ticktick_get(self._route(), urllib.parse.parse_qs(urllib.parse.urlsplit(self.path).query)))

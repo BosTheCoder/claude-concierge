@@ -3,6 +3,18 @@
 What changed in each release, newest first. Versions before 0.5.0 were tagged
 afterwards, on the commit where each stage was complete.
 
+## Unreleased
+
+- **Card gallery:** [docs/cards.md](docs/cards.md) shows every kind of card
+  with the command that makes it. All of them are drawn by one file,
+  `concierge/cards.js`.
+- `just demo` now has a thread for every card: photos, email, chat message,
+  Open the browser, the close check and the usage bars. The email and chat
+  cards are made up, and Send does nothing.
+- README cut down to the pitch, the quick start and links. Commands moved to
+  [docs/commands.md](docs/commands.md); setup and permissions to
+  [docs/installation.md](docs/installation.md).
+
 ## 0.5.0 (2026-11-29): Photos, cards and a proper front door
 
 **Upgrading:** `ticktick-core` is no longer a dependency. A fresh clone now

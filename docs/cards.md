@@ -1,0 +1,106 @@
+# Cards
+
+A card is anything a job puts in front of you in a thread. There are nine kinds.
+Each one is made by a `concierge` command the job runs, and all of them are drawn
+by one file, [`concierge/cards.js`](../concierge/cards.js). To add a kind, add a
+renderer there.
+
+`just demo` serves a thread for every card below, so you can tap through them live.
+
+## Decision
+
+A question with a button per option. Claude's pick is starred; *Context* and
+*Why Claude picks* open under it. *Ask about this* and *Not now* take it off your
+list without answering.
+
+```bash
+concierge ask "Offer of £280 from a buyer with 140 positive reviews." \
+  --option "Accept £280" --option "Counter at £315" --option "Decline" \
+  --recommend "Counter at £315" --context "..." --why "..."
+```
+
+<img src="screenshots/cards/decision.png" width="320" alt="Decision card">
+
+## Choice cards
+
+One card per thing being chosen between: quotes, listings, hotels. Swipe the
+deck under the question, tap one for full screen with its photos and a Pick button.
+
+```bash
+concierge ask "Three quotes in." --option "Flowline Heating" --option "R. Patel Gas" ... \
+  --card flowline.md --card patel.md --card northside.md
+```
+
+Each file's first line is the title, and must match an option label exactly so
+the card gets a Pick button. The rest is the details, with photos as `![](photo.jpg)`.
+
+<img src="screenshots/cards/choice-cards.png" width="320" alt="Choice cards under a decision">
+<img src="screenshots/cards/choice-cards-open.png" width="320" alt="One choice card opened full screen">
+
+## Photos
+
+A swipeable strip on any message or decision, full screen on tap.
+
+```bash
+concierge post "Listed. Photos and description are up." --image bike-1.jpg --image bike-2.jpg
+```
+
+<img src="screenshots/cards/photos.png" width="320" alt="Photos on a message">
+
+## Email
+
+A Gmail draft the job wrote, editable in place: From (any of your Send As
+aliases), To, Cc, Subject, text. You send it; the job never does.
+
+```bash
+concierge draft <gmail-draft-id>
+```
+
+<img src="screenshots/cards/email.png" width="320" alt="Email card">
+
+## Message
+
+A chat message for WhatsApp or anything else on Beeper, shown under the last few
+messages in that chat. Edit and send.
+
+```bash
+concierge message '!chatid:beeper.local' "yeahh I'm in, might be 10 mins late"
+```
+
+<img src="screenshots/cards/message.png" width="320" alt="Message card">
+
+## Open the browser
+
+For a sign-in or a payment the job can't do. The button opens the job's tab in
+the shared browser.
+
+```bash
+concierge ask "It's waiting at the card step for you." --option Paid --option "Not now" \
+  --browser passport.service.gov.uk   # part of the tab's URL
+```
+
+<img src="screenshots/cards/sign-in.png" width="320" alt="Decision with an Open the browser button">
+
+## Close check
+
+Not made by a job. When a thread has gone quiet, the reaper asks whether
+anything is left before it closes the job.
+
+<img src="screenshots/cards/close-check.png" width="320" alt="Close check">
+
+## Facts
+
+The same rows on every thread: Next, Waiting on, Due, Money, Who, Decided, Link.
+
+```bash
+concierge facts "Next=Answer the £280 offer" "Money=£280 offered, £340 listed"
+```
+
+<img src="screenshots/cards/facts.png" width="320" alt="Facts card">
+
+## Usage
+
+Your Claude usage for the session and the week, at the top of the thread list.
+The tick marks how much of the window has gone. Automatic.
+
+<img src="screenshots/cards/usage.png" width="320" alt="Usage card">

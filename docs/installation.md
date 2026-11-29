@@ -14,7 +14,19 @@ $EDITOR concierge.toml
 ```
 
 At minimum, `concierge.toml` needs one `[[repos]]` entry pointing at a real
-directory. See [configuration.md](configuration.md).
+directory. It's a whitelist: a job asked to run anywhere else is refused.
+
+```toml
+[[repos]]
+name = "notes"
+path = "~/notes"
+github = "https://github.com/you/notes"
+topics = "anything that isn't the app: research, errands, one-off questions"
+default = true
+```
+
+`topics` is pasted into the concierge's prompt, so write it the way you'd
+explain the split to a new assistant. Every key: [configuration.md](configuration.md).
 
 ```bash
 just test          # 238 tests, no network, no tmux
@@ -154,12 +166,36 @@ loginctl enable-linger "$USER"     # so it runs when you aren't logged in
 @reboot     /home/you/projects/claude-concierge/bin/concierge ensure-up
 ```
 
-## 6. Optional: the Remote Control server
+## 6. The app on your phone
+
+`ensure-up` also starts the app's server on port 8787. Put that port on your
+tailnet (`tailscale serve`), set `[app] base_url` in `concierge.toml` to that
+address, open `<base_url>/app` on your phone and add it to the home screen.
+More: [threads.md](threads.md).
+
+## 7. Optional: the Remote Control server
 
 Separate from everything above, and only if you want to start ad-hoc sessions
 on this machine from the Claude app. It gets its own pair of tasks running
 `bin/concierge rc-server` — deliberately not part of `ensure-up`, so neither
 service can take the other down. See [remote-control.md](remote-control.md).
+
+## Permissions
+
+Jobs run with `--permission-mode bypassPermissions`. Decide about this yourself.
+
+The first version relayed each permission prompt to the phone. One ordinary job
+produced more prompts than anyone would answer, and an unanswered prompt is a
+hung job. Bypass is what makes it usable from a phone; it also means a job can
+do anything you can.
+
+Two things limit the blast radius. Jobs only run in the repos listed in
+`concierge.toml`. And the job prompt tells them to stop and ask before anything
+outward or irreversible the brief didn't call for: sending mail, writing to your
+accounts, force pushes, deletions.
+
+If that's not a trade you want, `CONCIERGE_PERMISSION_MODE=auto` steps back to
+classifier-gated prompts.
 
 ## Environment variables
 

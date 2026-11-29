@@ -1,0 +1,30 @@
+# Commands
+
+What a job runs to talk to you. The thread is found from `CONCIERGE_JOB_ID`, so
+a job never passes an id. What each one looks like in the app: [cards.md](cards.md).
+
+| | |
+|---|---|
+| `concierge post "<text>" [--urgency fyi\|needs\|urgent\|critical]` | a message in the job's thread (`--image`, `--card`) |
+| `concierge ask "<question>" --option A --option B --recommend A` | a decision as buttons (`--context`, `--why`, `--card`, `--image`, `--browser`) |
+| `concierge revise <id>` / `withdraw <id> "<why>"` / `decisions` | keep open decisions current |
+| `concierge summary "<text>"` | what you read first when you open the thread |
+| `concierge facts "Money=£400" "Due=Fri"` | the facts card |
+| `concierge draft <gmail-draft-id>` | an email card |
+| `concierge message '<chat-id>' "<text>"` | a chat message card |
+| `concierge close --note "<outcome>"` | done |
+
+What you (or the concierge) run:
+
+| | |
+|---|---|
+| `concierge jobs` | active jobs, one line each |
+| `concierge spawn <title> <brief> <cwd> <chat>` | start a job |
+| `concierge later <when> <title> <brief>` | start a job at a set time |
+| `concierge send <job> <text>` | type a message into a running job, verified |
+| `concierge respawn A3` / `kill A3` | restart a job from its brief / close it |
+| `concierge ensure-up` | the supervision tick |
+| `concierge dash` | the server behind the app and the sessions dashboard |
+| `just demo` | the app with made-up threads |
+
+`concierge --help` and `concierge <command> --help` list every flag.

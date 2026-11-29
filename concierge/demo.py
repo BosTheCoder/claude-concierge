@@ -12,7 +12,9 @@ import tempfile
 from datetime import timedelta
 from pathlib import Path
 
-from concierge import config, threads
+from concierge import app_api, chatdraft, config, emaildraft, threads, usage
+
+PHOTOS = Path(__file__).resolve().parent.parent / "docs" / "demo"
 
 SAMPLES = [
     # (title, minutes ago, summary, facts, messages); a message is (author, text, extra)
@@ -20,7 +22,8 @@ SAMPLES = [
      "Listed on eBay at £340. Two watchers, one offer of £280 this morning. Similar bikes went for £300 to £330 "
      "in the last month, so there's room to counter.",
      {"Next": "Answer the £280 offer", "Waiting on": "You", "Money": "£280 offered, £340 listed", "Who": "eBay buyer"},
-     [("job", "Listed: Trek Domane AL 2, 56cm, £340 or best offer. Photos and description are up.", {}),
+     [("job", "Listed: Trek Domane AL 2, 56cm, £340 or best offer. Photos and description are up.",
+       {"photos": ["bike-1.jpg", "bike-2.jpg"]}),
       ("job", "Offer of £280 from a buyer with 140 positive reviews.",
        {"options": ["Accept £280", "Counter at £315", "Decline"], "recommend": "Counter at £315",
         "urgency": "needs", "context": "The offer expires in 47 hours. Three sold listings for the same model went "
@@ -49,7 +52,8 @@ SAMPLES = [
      "The form is filled in and the photo passed the checker. Paying the £88.50 fee is the last step.",
      {"Next": "Pay the fee", "Waiting on": "You", "Money": "£88.50", "Due": "Before the Feb trip"},
      [("job", "Form's done and the photo passed. It's waiting at the card step in the browser for you.",
-       {"options": ["Paid", "Not now"], "recommend": "Paid", "urgency": "needs"})]),
+       {"options": ["Paid", "Not now"], "recommend": "Paid", "urgency": "needs",
+        "context": "Browser: http://127.0.0.1:8765/vault/?tab=passport"})]),
     ("Dinner for Saturday", 300,
      "Booked a table for four at 19:30. Confirmation is in your inbox.",
      {"Decided": "Saturday 19:30, 4 people", "Who": "Ottolenghi Spitalfields"},
@@ -57,20 +61,34 @@ SAMPLES = [
     ("Weekly grocery order", 1440,
      "Same as last week plus oat milk and coffee. Delivery Monday 18:00 to 19:00.",
      {"Decided": "Monday 18:00 delivery", "Money": "£64.20"},
-     [("job", "Order placed. £64.20, arriving Monday between 18:00 and 19:00.", {})]),
+     [("job", "Order placed. £64.20, arriving Monday between 18:00 and 19:00.", {}),
+      ("app", "Quiet for 3 days. Close it?", {"options": ["Close", "Keep open"], "recommend": "Close",
+                                               "kind": "close?"})]),
+    ("Appeal the parking charge", 25,
+     "The photos show the bay markings were worn away. Drafted an appeal to the council; it goes from your email.",
+     {"Next": "Send the appeal", "Due": "Within 28 days of 20 Nov", "Money": "£65 charge"},
+     [("job", "Email to parking.appeals@example.gov.uk: Appeal PCN AB12345678",
+       {"kind": "draft", "ref": "demo-draft", "options": ["Send"], "urgency": "needs"})]),
+    ("Five-a-side on Thursday", 50,
+     "Sam asked if you're in for Thursday. Your calendar is free after 18:30.",
+     {"Next": "Reply to Sam", "Who": "Sam"},
+     [("job", "Message to Sam (WhatsApp)",
+       {"kind": "chat", "ref": "!demo:beeper.local", "options": ["Send"], "urgency": "needs",
+        "body": "yeahh I'm in, might be 10 mins late from work"})]),
 ]
 
 
-def seed(db) -> None:
+def seed(db, media: Path) -> None:
     now = threads.now()
     for i, (title, ago, summary, facts, msgs) in enumerate(SAMPLES):
         th = threads.find_or_create(db, job=f"D{i}", title=title, pane=f"demo-none:D{i}")
         threads.set_summary(db, th["id"], summary)
         threads.set_facts(db, th["id"], facts)
         for author, text, x in msgs:
+            text += "".join("\n" + app_api.store_media(PHOTOS / f, root=media) for f in x.get("photos", []))
             threads.post(db, th, text, author=author, urgency=x.get("urgency", "fyi"), options=x.get("options"),
                          recommend=x.get("recommend"), context=x.get("context"), why=x.get("why"),
-                         cards=x.get("cards"))
+                         cards=x.get("cards"), kind=x.get("kind", "msg"), ref=x.get("ref"), body=x.get("body"))
         # Backdate, so the list reads like a real day.
         at = threads._iso(now - timedelta(minutes=ago))
         db.execute("UPDATE threads SET created=?, updated=? WHERE id=?", (at, at, th["id"]))
@@ -80,16 +98,42 @@ def seed(db) -> None:
     threads.close(db, done["id"])
 
 
+def _soon(hours: int) -> str:
+    return (threads.now() + timedelta(hours=hours)).isoformat()
+
+
+EMAIL = {
+    "id": "demo-draft", "from": "you@example.com", "to": "parking.appeals@example.gov.uk", "cc": "",
+    "subject": "Appeal PCN AB12345678",
+    "html": "<p>Hello,</p><p>I'd like to appeal PCN AB12345678, issued on 20 November on Mill Lane. The bay "
+            "markings there have worn away, so there was no way to tell it was a permit bay. Photos of the bay "
+            "are attached.</p><p>Thanks,<br>Alex</p>",
+    "aliases": [{"email": "you@example.com", "name": "Alex"}, {"email": "alex@work.example.com", "name": "Alex"}],
+    "reply": False, "attachments": ["bay-1.jpg", "bay-2.jpg"], "thread": [], "gmail": "https://mail.google.com/"}
+CHAT = {
+    "chat_id": "!demo:beeper.local", "title": "Sam", "network": "whatsapp", "inbox": "#",
+    "messages": [{"from": "Sam", "mine": False, "ts": 1764370800000, "text": "you about thursday? pitch is booked for 7"},
+                 {"from": "Sam", "mine": False, "ts": 1764371100000, "text": "need a 10th or we're playing 4 v 5 again"}]}
+
+
 def run(port: int = 8765) -> None:
     # No base_url: raise_alarm stores nothing and sends nothing. No brief_runs: no real Morning Brief.
     config.SETTINGS = dataclasses.replace(
         config.SETTINGS, app=dataclasses.replace(config.SETTINGS.app, base_url="", brief_runs=""))
     # The sample jobs have no sessions: say the checkout fix is mid-turn and the rest are waiting.
     threads.mark_working = lambda rows, **_: [t | {"working": t["job"] == "D2", "alive": True} for t in rows]
-    threads.DB_FILE = Path(tempfile.mkdtemp(prefix="concierge-demo-")) / "threads.db"
+    tmp = Path(tempfile.mkdtemp(prefix="concierge-demo-"))
+    threads.DB_FILE, app_api.MEDIA = tmp / "threads.db", tmp / "media"
+    # Made-up Claude usage, Gmail draft and chat: nothing is read from your accounts, and Send does nothing.
+    usage.get = lambda: {"bars": [{"name": "Session", "pct": 34, "resets": _soon(3), "elapsed": 40},
+                                  {"name": "Week", "pct": 58, "resets": _soon(72), "elapsed": 55}]}
+    emaildraft.load, emaildraft.send = (lambda *_a, **_k: EMAIL), (lambda *_a, **_k: None)
+    chatdraft.load, chatdraft.send = (lambda *_a, **_k: CHAT), (lambda *_a, **_k: None)
     with threads.connect() as db:
-        seed(db)
+        seed(db, app_api.MEDIA)
     from concierge import dashboard
+
+    dashboard.SPAWN_ORIGINS |= {f"http://127.0.0.1:{port}", f"http://localhost:{port}"}
 
     print(f"demo app: http://127.0.0.1:{port}/app  (made-up data in {threads.DB_FILE})")
     dashboard.serve(port=port, exposed=False)
