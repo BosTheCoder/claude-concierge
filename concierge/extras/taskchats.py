@@ -60,10 +60,10 @@ def brief(task: dict, list_name: str, note: str) -> str:
     url = f"https://ticktick.com/webapp/#p/{task.get('projectId')}/tasks/{task.get('id')}"
     body = {k: task.get(k) for k in ("title", "content", "desc", "dueDate", "priority", "tags", "items") if task.get(k)}
     return (
-        "Started from his TickTick tasks page by Kelvin. This chat is the home of one TickTick task: "
-        "each time he taps it on the page he comes back here, so keep the task's state in the chat and the task.\n\n"
+        f"Started from their TickTick tasks page by {config.SETTINGS.app.owner}. This chat is the home of one TickTick task: "
+        "each time they tap it on the page they come back here, so keep the task's state in the chat and the task.\n\n"
         f"Task: {task.get('title')} (list: {list_name})\n{url}\n\n"
-        f"His note: {note or 'none. Read the task, then tell him in a few lines where it stands and the next step.'}\n\n"
+        f"Their note: {note or 'none. Read the task, then tell them in a few lines where it stands and the next step.'}\n\n"
         "First, add `- Claude session: [here](<link>)` to the task's Useful Info (link from "
         "`ccl $CLAUDE_CODE_SESSION_ID`), per the ai-toolkit:ticktick-tasks conventions. "
         "Use a task folder only if this repo's CLAUDE.md asks for one.\n\n"
@@ -92,7 +92,7 @@ def open_chat(task_id: str, list_name: str, note: str, chat_id: str, *, state_pa
         return {"id": job["id"], "rc_url": entry.get("rc_url") or job.get("rc_url"), "started": False}
 
     task = (fetch or ticktick.call)("get_task_by_id", {"task_id": task_id})
-    cwd = repo_for(list_name)  # his rules: property lists start in the property repo
+    cwd = repo_for(list_name)  # ticktick-core's rules: property lists start in the property repo
     job = spawn.spawn_job(
         title=(task.get("title") or "TickTick task")[:120], brief=brief(task, list_name, note), cwd=cwd,
         chat_id=chat_id, ticktick_task_id=task_id, state_path=state_path, tmux=tmux, poller=lambda _w: None)

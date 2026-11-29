@@ -13,7 +13,7 @@ from http.server import ThreadingHTTPServer
 
 import pytest
 
-from concierge.web import dashboard
+from concierge.web import dashboard, endpoints
 from concierge.core import registry
 from concierge.jobs import spawn
 
@@ -29,7 +29,7 @@ def server(monkeypatch):
         return {"id": "A7", "rc_url": None}
 
     monkeypatch.setattr(spawn, "spawn_job", fake_spawn)
-    monkeypatch.setattr(dashboard, "finish_start", lambda job_id, cwd: None)
+    monkeypatch.setattr(endpoints, "finish_start", lambda job_id, cwd: None)
     monkeypatch.setattr(registry, "last_chat", lambda path=None: "123")
     httpd = ThreadingHTTPServer(("127.0.0.1", 0), dashboard.handler_for(dashboard.Sampler()))
     threading.Thread(target=httpd.serve_forever, daemon=True).start()
@@ -94,7 +94,7 @@ def test_the_widget_is_served_under_the_prefix(server):
 def test_the_reply_does_not_wait_for_the_chat_url(server, monkeypatch):
     base, _ = server
     release = threading.Event()
-    monkeypatch.setattr(dashboard, "finish_start", lambda job_id, cwd: release.wait(10))
+    monkeypatch.setattr(endpoints, "finish_start", lambda job_id, cwd: release.wait(10))
     import time
     t0 = time.monotonic()
     try:
@@ -116,25 +116,25 @@ def tmux_fakes(monkeypatch):
 
 
 def test_finishing_a_start_records_the_chat_url(tmux_fakes):
-    dashboard.finish_start("A8", "~/r", poller=lambda w: "https://claude.ai/code/session_x")
+    endpoints.finish_start("A8", "~/r", poller=lambda w: "https://claude.ai/code/session_x")
     assert tmux_fakes["marked"] == [("A8", {"rc_url": "https://claude.ai/code/session_x"})]
 
 
 def test_a_job_stuck_on_the_trust_prompt_is_closed_and_marked_failed(tmux_fakes):
-    tmux_fakes["pane"] = "Quick safety check: " + dashboard.TRUST_PROMPT + "?"
-    dashboard.finish_start("A8", "~/r", poller=lambda w: None)
+    tmux_fakes["pane"] = "Quick safety check: " + endpoints.TRUST_PROMPT + "?"
+    endpoints.finish_start("A8", "~/r", poller=lambda w: None)
     (job_id, fields), = tmux_fakes["marked"]
     assert tmux_fakes["closed"] == ["A8"] and fields["status"] == "failed" and "trust" in fields["error"]
 
 
 def test_a_window_that_died_on_startup_is_marked_failed(tmux_fakes):
     tmux_fakes["windows"] = []
-    dashboard.finish_start("A8", "~/r", poller=lambda w: None)
+    endpoints.finish_start("A8", "~/r", poller=lambda w: None)
     assert tmux_fakes["marked"][0][1]["status"] == "failed"
 
 
 def test_a_slow_start_is_left_running(tmux_fakes):
-    dashboard.finish_start("A8", "~/r", poller=lambda w: None)
+    endpoints.finish_start("A8", "~/r", poller=lambda w: None)
     assert tmux_fakes["marked"] == [] and tmux_fakes["closed"] == []
 
 
@@ -166,9 +166,9 @@ def test_a_bad_body_length_gets_an_answer_not_a_hang(server):
 
 def test_tray_x_hides_a_chat_and_stop_also_closes_its_window(server, monkeypatch, tmp_path):
     base, _ = server
-    monkeypatch.setattr(dashboard.config, "STATE_FILE", tmp_path / "jobs.json")
+    monkeypatch.setattr(endpoints.config, "STATE_FILE", tmp_path / "jobs.json")
     killed = []
-    monkeypatch.setattr(dashboard.tmuxctl, "kill_window", lambda s, w: killed.append(w))
+    monkeypatch.setattr(endpoints.tmuxctl, "kill_window", lambda s, w: killed.append(w))
     now = "2099-01-01T00:00:00+00:00"
     for jid in ("A1", "B2"):
         registry.upsert(jid, status="running", tmux_window=f"w{jid}", title=jid, opened_at=now)
@@ -176,7 +176,7 @@ def test_tray_x_hides_a_chat_and_stop_also_closes_its_window(server, monkeypatch
     assert post(base + "/claude/api/jobs/remove", {"id": "A1"})[0] == 200
     assert post(base + "/claude/api/jobs/remove", {"id": "B2", "stop": True})[0] == 200
 
-    assert dashboard.recent_jobs() == []
+    assert endpoints.recent_jobs() == []
     jobs = registry.load()
     assert killed == ["wB2"]
     assert jobs["A1"]["status"] == "running" and jobs["B2"]["status"] == "killed"

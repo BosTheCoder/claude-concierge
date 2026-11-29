@@ -4,7 +4,7 @@ A rate this gets wrong in the low direction puts a Reap button under a session
 that is mid-turn. Every test here is a way that could happen.
 """
 
-from concierge.web import dashboard
+from concierge.web import dashboard, endpoints
 from concierge.claude import sessions
 
 
@@ -106,5 +106,5 @@ def test_app_taps_from_own_base_url_are_accepted(monkeypatch):
     monkeypatch.setattr(config, "SETTINGS", dataclasses.replace(
         config.SETTINGS, app=dataclasses.replace(config.SETTINGS.app, base_url="https://box.example.ts.net/claude")))
     json_post = {"Content-Type": "application/json"}
-    assert dashboard._read_post(json_post | {"Origin": "https://box.example.ts.net"}, b"{}") == {}
-    assert dashboard._read_post(json_post | {"Origin": "https://evil.example"}, b"{}")[0] == 403
+    assert endpoints.read_post(json_post | {"Origin": "https://box.example.ts.net"}, b"{}") == {}
+    assert endpoints.read_post(json_post | {"Origin": "https://evil.example"}, b"{}")[0] == 403

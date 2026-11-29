@@ -15,7 +15,7 @@ import urllib.parse
 import urllib.request
 
 INBOX = os.environ.get("CONCIERGE_INBOX_API", "http://127.0.0.1:8790")
-INBOX_PAGE = "https://bos-desktop.fish-grouper.ts.net/inbox/#to="
+INBOX_PAGE = "/inbox/#to="  # the Beeper inbox page, on the same host as the app
 SHOWN = 20  # recent messages on the card
 
 

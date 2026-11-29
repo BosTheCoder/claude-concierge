@@ -53,7 +53,7 @@ TICK_MINUTES = 5
 
 # Every server start mints a fresh session about ten seconds later — measured
 # 2026-08-17, server up at 03:19:34 and cse_013ubZ2uJAa2vxwETaD43kmj at 03:19:44
-# — and each of those shows up in the Claude app as an empty "Bos-Desktop" chat.
+# — and each of those shows up in the Claude app as an empty chat named after the machine.
 # So the restart rate IS the empty-chat rate, and until now nothing recorded it:
 # ensure_up runs 288 times a day, returns a string the wst task discards, and
 # only speaks on the four-strike path. When the app filled with empty chats the

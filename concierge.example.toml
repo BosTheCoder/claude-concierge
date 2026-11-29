@@ -164,3 +164,12 @@ spawn_mode = "same-dir"
 base_url = "https://your-machine.your-tailnet.ts.net/claude"  # in the app's scope, so alert links open the installed app
 alarm_account = "you@gmail.com"
 mirror_to_telegram = true
+# What jobs call you in what they're told: "Alex says: ...". Default "the owner".
+owner = "Alex"
+# Other origins whose pages may POST to the app (base_url's is always allowed).
+# extra_origins = ["https://your-machine.your-tailnet.ts.net:18787"]
+# Optional: local services shown inside the app. Leave out to switch the route off.
+# brief_upstream = "http://127.0.0.1:8804"   # served at /brief
+# vault_upstream = "127.0.0.1:16180"         # a noVNC browser viewer, served at /vault
+# Extra long-press shortcuts on the installed app's icon, as [name, url] pairs:
+# shortcuts = [["Browser controls", "https://your-machine.your-tailnet.ts.net:16081/"]]

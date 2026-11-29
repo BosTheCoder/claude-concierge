@@ -299,7 +299,7 @@ def publish_and_link(path: str, cwd: Path | None = None, publisher=None) -> str:
 @app.command("context")
 def context_cmd(
     message_id: str,
-    chat: str = typer.Option(None, help="Defaults to the chat he last used"),
+    chat: str = typer.Option(None, help="Defaults to the chat they last used"),
 ):
     """What a Telegram message was: its text, who sent it, their task folder,
     and whether that session is still running. Start here for any reply."""
@@ -679,10 +679,10 @@ def _open_thread(db, thread: str | None):
     return threads.find_or_create(db, job=t["job"], title=t["title"], pane=t["pane"], thread_id=t["thread_id"])
 
 
-IMAGE_HELP = "A photo to show him, repeat for each: a swipeable strip in the app (one per photo, not a contact sheet)"
-CARD_HELP = ("One thing he's choosing between (a house, a listing, a profile), repeat per card: a markdown file, "
+IMAGE_HELP = "A photo to show them, repeat for each: a swipeable strip in the app (one per photo, not a contact sheet)"
+CARD_HELP = ("One thing they're choosing between (a house, a listing, a profile), repeat per card: a markdown file, "
              "first line the title (the option label, so the card gets a Pick button), then the details, photos as "
-             "![](photo.jpg) relative to the file. He swipes the cards and taps one open full screen")
+             "![](photo.jpg) relative to the file. They swipe the cards and tap one open full screen")
 
 
 def _vault(tab: str | None) -> str:
@@ -759,7 +759,7 @@ def ask_cmd(
     replaces: list[int] = typer.Option(None, "--replaces", help="Decision id(s) this one overtakes: withdrawn"),
     image: list[str] = typer.Option(None, "--image", help=IMAGE_HELP),
     card: list[str] = typer.Option(None, "--card", help=CARD_HELP),
-    browser: str = typer.Option(None, "--browser", help="He signs in or acts in the vault browser: part of your tab's URL "
+    browser: str = typer.Option(None, "--browser", help="They sign in or act in the vault browser: part of your tab's URL "
                                 "(hmrc.gov.uk/business). The card gets a button straight to that tab"),
 ):
     """A decision for him: buttons in the app. His tap comes back to you as a message.
@@ -775,11 +775,11 @@ def ask_cmd(
                            context=context, why=why, cards=_cards(card))
         for old in replaces or []:
             threads.withdraw(db, old, f"replaced by decision {mid}")
-    typer.echo(f"asked in thread {th['id']} (decision {mid}); his answer arrives as a message")
+    typer.echo(f"asked in thread {th['id']} (decision {mid}); their answer arrives as a message")
     with threads.connect() as db:
         others = [r for r in threads.open_decisions(db, th["id"]) if r["id"] != mid]
     if others:
-        typer.echo(f"Also open in this thread: {', '.join(str(r['id']) for r in others)}. He goes through every one: "
+        typer.echo(f"Also open in this thread: {', '.join(str(r['id']) for r in others)}. They go through every one: "
                    "`concierge withdraw <id> \"<why>\"` any this one or events have overtaken, `concierge revise <id>` any "
                    "that changed (`concierge decisions` lists them).")
     _nudge_summary(th)
@@ -809,7 +809,7 @@ def draft_cmd(
         for old in [*stale, *(replaces or [])]:
             if old != mid:
                 threads.withdraw(db, old, f"replaced by the edited email (decision {mid})")
-    typer.echo(f"draft card in thread {th['id']} (decision {mid}); you'll hear when he sends it. "
+    typer.echo(f"draft card in thread {th['id']} (decision {mid}); you'll hear when they send it. "
                "To change it, edit the Gmail draft, then run this again: the card is replaced.")
     _nudge_summary(th)
 
@@ -817,7 +817,7 @@ def draft_cmd(
 @app.command("message")
 def message_cmd(
     chat_id: str = typer.Argument(..., help="Beeper chat id, matrix form: !xxxx:beeper.local"),
-    text: str = typer.Argument(..., help="Your draft, finished: in his voice and scrubbed"),
+    text: str = typer.Argument(..., help="Your draft, finished: in their voice and scrubbed"),
     thread: str = typer.Option(None),
     urgency: str = typer.Option("needs"),
 ):
@@ -837,7 +837,7 @@ def message_cmd(
         for r in threads.open_decisions(db, th["id"]):
             if r["kind"] == "chat" and r["ref"] == chat_id and r["id"] != mid:
                 threads.withdraw(db, r["id"], f"replaced by a new draft (decision {mid})")
-    typer.echo(f"message card in thread {th['id']} (decision {mid}); you'll hear when he sends it.")
+    typer.echo(f"message card in thread {th['id']} (decision {mid}); you'll hear when they send it.")
     _nudge_summary(th)
 
 
@@ -857,8 +857,8 @@ def decisions_cmd(thread: str = typer.Option(None)):
     if not rows:
         typer.echo("no open decisions")
     for r in parked:
-        typer.echo(f"{r['id']}  off his list ({r['answer'].lower()}): {r['text']}\n"
-                   f"      still needs his call? `concierge revise {r['id']}` brings it back; settled? leave it")
+        typer.echo(f"{r['id']}  off their list ({r['answer'].lower()}): {r['text']}\n"
+                   f"      still needs their call? `concierge revise {r['id']}` brings it back; settled? leave it")
 
 
 @app.command("revise")
@@ -930,8 +930,8 @@ def summary_cmd(text: str, thread: str = typer.Option(None)):
 
 def _nudge_summary(th) -> None:
     if not th["summary"]:
-        typer.echo("This thread has no summary yet. He reads the summary first and the history only if he "
-                   "wants it: set one with `concierge summary \"<what this is, where it stands, what's next>\"`.")
+        typer.echo("This thread has no summary yet. They read the summary first and the history only if they "
+                   "want it: set one with `concierge summary \"<what this is, where it stands, what's next>\"`.")
 
 
 @app.command("close")
@@ -964,7 +964,7 @@ def rules_cmd(thread: str = typer.Option(None)):
 def decided_cmd(
     question: str,
     choice: str,
-    rule: str = typer.Option(..., help="The rule in his spec you relied on"),
+    rule: str = typer.Option(..., help="The rule in their spec you relied on"),
     kind: str = typer.Option(None, help="The kind of decision, if the delegation names one"),
     thread: str = typer.Option(None),
 ):
@@ -978,7 +978,7 @@ def decided_cmd(
         except (PermissionError, ValueError) as exc:
             typer.echo(str(exc), err=True)
             raise typer.Exit(1)
-    typer.echo(f"recorded in thread {th['id']}; he can undo it")
+    typer.echo(f"recorded in thread {th['id']}; they can undo it")
 
 
 @app.command("threads-tick")

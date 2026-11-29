@@ -3,7 +3,7 @@
 WHY THIS EXISTS
 ---------------
 `reaper.py` answers one narrow question well: may the concierge close the tmux
-window of a job it started? It reads `state/jobs.json`, so a session Bosire
+window of a job it started? It reads `state/jobs.json`, so a session you
 opened by hand in a terminal is invisible to it, and always will be.
 
 The RAM is not. On 2026-09-04 the box was holding four hand-started sessions
@@ -123,7 +123,7 @@ def slug_for(cwd: str | None) -> str | None:
     """The transcript directory name Claude Code derives from a cwd.
 
     Every separator becomes a dash, leading slash included — so
-    /home/bosire/projects/personal/tasks is -home-bosire-projects-personal-tasks.
+    /home/alex/projects/tasks is -home-alex-projects-tasks.
     """
     if not cwd:
         return None

@@ -1,5 +1,5 @@
 // What the cards he sends himself share: an email (kind "draft") or a chat message (kind "chat").
-// Loaded once per visit; his edits live here, so a redraw while he types keeps them.
+// Loaded once per visit; your edits live here, so a redraw while you type keeps them.
 const mails = {}, mailLoading = new Set();
 const when = v => { const t = new Date(v); return isNaN(t) ? esc(v) : t.toLocaleString([], {weekday:"short", day:"numeric", month:"short", hour:"2-digit", minute:"2-digit"}); };
 // One message of what he's replying to; long ones clipped behind "Show all".

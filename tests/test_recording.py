@@ -13,7 +13,7 @@ from http.server import ThreadingHTTPServer
 
 import pytest
 
-from concierge.web import dashboard
+from concierge.web import dashboard, endpoints
 from concierge.app import recording
 from concierge.core import registry
 from concierge.jobs import spawn
@@ -28,7 +28,7 @@ def server(monkeypatch, tmp_path):
     fake.chmod(0o755)
     monkeypatch.setattr(recording, "TRANSCRIBE", fake)
     monkeypatch.setattr(spawn, "spawn_job", lambda **kw: calls.append(kw) or {"id": "A9"})
-    monkeypatch.setattr(dashboard, "finish_start", lambda job_id, cwd: None)
+    monkeypatch.setattr(endpoints, "finish_start", lambda job_id, cwd: None)
     monkeypatch.setattr(registry, "last_chat", lambda path=None: "123")
     monkeypatch.setattr(recording, "start_in_background", lambda folder, note, **kw: recording.start(folder, note, **kw))
     httpd = ThreadingHTTPServer(("127.0.0.1", 0), dashboard.handler_for(dashboard.Sampler()))

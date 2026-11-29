@@ -33,14 +33,15 @@ LIMITS = {"text": 8000, "spec": 4000, "rules": 8000, "note": 2000, "to": 2000, "
 
 
 def manifest(prefix: str = "") -> str:
-    """His one phone app. On the tailnet's main address (prefix /claude) its scope is the whole
+    """The one phone app. On the tailnet's main address (prefix /claude) its scope is the whole
     address, so every productivity page there (Tasks, Brief, Money, Inbox) is a pane of it, joined by
-    appbar.js. Served bare on :18787 it is the older install, kept working until he moves."""
+    appbar.js. Served bare on :18787 it is the older install, kept working until it is reinstalled."""
     shortcuts = [{"name": "New thread", "url": f"{prefix}/app#new"}]
     if prefix:  # long-press the icon: straight to a pane
+        app = config.SETTINGS.app
         shortcuts += [{"name": n, "url": u} for n, u in
-                      (("Tasks", "/claude/tasks"), ("Brief", "/brief/"),
-                       ("Browser controls", "https://bos-desktop.fish-grouper.ts.net:16081/"))]
+                      (("Tasks", "/claude/tasks"), *((("Brief", "/brief/"),) if app.brief_upstream else ()),
+                       *app.shortcuts)]
     return json.dumps({
         "id": f"{prefix}/app", "name": "Concierge", "short_name": "Concierge", "start_url": f"{prefix}/app", "scope": "/",
         "display": "standalone", "background_color": "#0e1116", "theme_color": "#0e1116",
@@ -225,9 +226,9 @@ def start_thread(db, text: str, *, files: list[Path] = (), spawner=None, lock=No
     """Quick capture: a job and its thread, back as soon as the window exists."""
     title = " ".join(text.split())[:60] or "New thread"
     attached = threads.attached(files) + "\n" if files else ""
-    brief_text = (f"Started from Kelvin's Concierge app. His message:\n<<<\n{text}\n>>>{skills.hint(text)}\n\n{attached}"
-                  "Talk to him only through your thread: `concierge post`, `concierge ask` for decisions, "
-                  "`concierge summary` for what he reads first, `concierge facts` for the key facts, `concierge close` when it's done.")
+    brief_text = (f"Started from {config.SETTINGS.app.owner}'s Concierge app. Their message:\n<<<\n{text}\n>>>{skills.hint(text)}\n\n{attached}"
+                  "Talk to them only through your thread: `concierge post`, `concierge ask` for decisions, "
+                  "`concierge summary` for what they read first, `concierge facts` for the key facts, `concierge close` when it's done.")
     chat = registry.last_chat() or ""
     with lock or threading.Lock():
         job = (spawner or spawn.spawn_job)(title=title, brief=brief_text, cwd=str(config.SETTINGS.default_repo.path),
@@ -312,7 +313,7 @@ def post(path: str, body: dict, *, lock=None, finish=None) -> tuple[int, dict]:
                     db.execute("UPDATE messages SET body=? WHERE id=?", (text, msg["id"]))  # what went
                     edited = text != (msg["body"] or "").strip()
                     answer = "Sent"
-                    told = (f'Kelvin sent the message to {msg["text"].removeprefix("Message to ")}'
+                    told = (f'{config.SETTINGS.app.owner} sent the message to {msg["text"].removeprefix("Message to ")}'
                             f'{", after editing it, as: " + text if edited else ", as you drafted it."}')
                 else:
                     html = body.get("html")
@@ -322,7 +323,7 @@ def post(path: str, body: dict, *, lock=None, finish=None) -> tuple[int, dict]:
                     emaildraft.send(msg["ref"], sender=sender, to=to, cc=_text(body, "cc", required=False),
                                     subject=_text(body, "subject", required=False), html=html)
                     answer = f"Sent from {sender}"
-                    told = (f'Kelvin sent the email "{msg["text"]}" (Gmail draft {msg["ref"]}) from {sender} to {to}'
+                    told = (f'{config.SETTINGS.app.owner} sent the email "{msg["text"]}" (Gmail draft {msg["ref"]}) from {sender} to {to}'
                             f'{", after editing it." if html is not None else ", as you drafted it."}')
             except RuntimeError as exc:
                 return 502, {"ok": False, "error": str(exc)}

@@ -1,6 +1,6 @@
 """The skills a job can run, for the app's "/" autocomplete, and the hint that makes a job run one.
 
-A job gets his message as `[thread N] Kelvin says: /x ...`, not at the start of its input box, so Claude
+A job gets the owner's message as `[thread N] <owner> says: /x ...`, not at the start of its input box, so Claude
 Code never treats it as a slash command. Instead the job is told to run the skill with the Skill tool.
 Skills marked `disable-model-invocation` can't be run that way, so they are left out.
 """
@@ -91,8 +91,8 @@ def hint(text: str, known: list[dict] | None = None) -> str:
     name = m and resolve(m.group(1), available() if known is None else known)
     if not name:
         return ""
-    return (f"\n(He started it with /{m.group(1)}: run the `{name}` skill with the Skill tool, "
-            f"with the rest of his message as its args.)")
+    return (f"\n(They started it with /{m.group(1)}: run the `{name}` skill with the Skill tool, "
+            f"with the rest of their message as its args.)")
 
 
 if __name__ == "__main__":

@@ -186,7 +186,16 @@
 <header><button class="icon" id="back" hidden>←</button><h1 id="title">Concierge</h1><span class="pill" id="mode" hidden></span>
   <button class="icon" id="gear" title="Settings">⚙</button></header>
 <main id="main"></main>
-<script src="/claude/cards.js"></script>
+<script src="/claude/cards/index.js"></script>
+<script src="/claude/cards/photos.js"></script>
+<script src="/claude/cards/choice.js"></script>
+<script src="/claude/cards/decision.js"></script>
+<script src="/claude/cards/browser.js"></script>
+<script src="/claude/cards/facts.js"></script>
+<script src="/claude/cards/usage.js"></script>
+<script src="/claude/cards/sendable.js"></script>
+<script src="/claude/cards/email.js"></script>
+<script src="/claude/cards/message.js"></script>
 <script>
 const $ = (s, el=document) => el.querySelector(s);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -307,7 +316,6 @@ async function thread(id, quiet) {
   if (!current || current.id !== t.id) { histOpen = false; aboutId = null; }
   lastSig = sig; current = t;
   head(t.title, true);
-  const rows = facts => Object.entries(facts || {}).map(([k, v]) => `<div><b>${esc(k)}</b><span>${linkify(v)}</span></div>`).join("");
   const draft = $("#say") ? $("#say").value : "";
   // What he reads first: the summary (or, until a job writes one, its latest word) and what's waiting on him.
   // The rest is history, folded away.
@@ -330,17 +338,17 @@ async function thread(id, quiet) {
   const top = (t.job ? `<p class="muted">Claude chat: ${t.chat_url ? `<a href="${esc(t.chat_url)}" target="_blank" rel="noopener">${esc(t.job)} ↗</a>` : esc(t.job)}${t.status === "closed" ? "" : t.working ? ` · <span class="working">Working now</span>` : t.alive ? " · Waiting, session open" : ` · <b>Not running</b>`}</p>` : "")
     + (t.summary ? `<div class="summary"><div class="who">Summary</div>${linkify(t.summary)}${gal(t.summary)}</div>` : "")
     + (latest ? `<div class="summary"><div class="who">Latest from Claude · ${age(latest.created)}</div>${linkify(latest.text)}${gal(latest.text)}${deck(latest)}</div>` : "");
-  const other = rows(t.other_facts);
+  const other = factsCard(t.other_facts);
   $("#main").innerHTML = `
     ${top}
     ${open.filter(m => m.kind !== "close?").length > 1 ? `<div class="askrow"><button class="btn ghost" id="asideall">Not now on all ${open.filter(m => m.kind !== "close?").length}</button></div>` : ""}
     ${open.map(card).join("")}
     ${recent.map(msg).join("")}
-    ${Object.keys(t.facts || {}).length ? `<div class="facts">${rows(t.facts)}</div>` : ""}
+    ${factsCard(t.facts)}
     ${mine.map(msg).join("")}
     ${t.status === "closed" ? `<p class="muted">Closed. Reopen to carry on.</p>` : ""}
     ${past.length || other ? `<details class="hist" id="hist" ${histOpen ? "open" : ""}><summary>History · ${past.length} message${past.length === 1 ? "" : "s"}</summary>
-      ${other ? `<div class="facts">${other}</div>` : ""}${past.map(msg).join("")}</details>` : ""}
+      ${other}${past.map(msg).join("")}</details>` : ""}
     <div class="menu">
       <button class="btn ghost" id="floor">${t.floor ? "Turn back up" : "Turn down to FYI"}</button>
       <button class="btn ghost" id="openclose">${t.status === "closed" ? "Reopen" : "Close"}</button>
@@ -476,8 +484,8 @@ function delegForm(t) {
     const v = k => $("#d_" + k).value.trim();
     if (!v("may")) return toast("Say what Claude may decide");
     const spec = [`May decide: ${v("may")}`, v("never") && `Off limits: ${v("never")}`,
-      `Money: ${v("money") ? "up to £" + v("money") + " per decision" : "none, any spend goes to Kelvin"}`,
-      v("ask") && `Ask Kelvin when: ${v("ask")}`, v("lean") && `When unsure, prefer: ${v("lean")}`].filter(Boolean).join("\n");
+      `Money: ${v("money") ? "up to £" + v("money") + " per decision" : "none, any spend goes to me"}`,
+      v("ask") && `Ask me when: ${v("ask")}`, v("lean") && `When unsure, prefer: ${v("lean")}`].filter(Boolean).join("\n");
     const until = v("until") ? new Date(v("until")).toISOString() : "";
     try { await api(`threads/${t.id}/delegate`, {spec, scope:v("scope"), kind:v("kind"), until}); lastSig = ""; thread(t.id); }
     catch (e) { toast(e.message); }

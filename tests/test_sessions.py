@@ -16,7 +16,7 @@ from concierge.claude import sessions
 def proc(pid=100, ppid=1, argv=("claude",), rss_kb=1000, ticks=0, starttime=42):
     return sessions.Proc(
         pid=pid, ppid=ppid, argv=tuple(argv), rss_kb=rss_kb, ticks=ticks,
-        starttime=starttime, cwd="/home/bosire/projects/personal/tasks",
+        starttime=starttime, cwd="/home/alex/projects/tasks",
     )
 
 
@@ -256,14 +256,14 @@ def test_a_pane_that_is_gone_says_nothing():
 
 def test_slug_matches_claude_codes_own_transcript_folder():
     assert (
-        sessions.slug_for("/home/bosire/projects/personal/tasks")
-        == "-home-bosire-projects-personal-tasks"
+        sessions.slug_for("/home/alex/projects/tasks")
+        == "-home-alex-projects-tasks"
     )
 
 
 def test_short_path_does_not_double_the_root_slash():
     assert sessions._short_path("/tmp") == "tmp"
-    assert sessions._short_path("/home/bosire/projects/personal/tasks") == "personal/tasks"
+    assert sessions._short_path("/home/alex/projects/tasks") == "projects/tasks"
 
 
 # --- the guards on the way out ------------------------------------------------

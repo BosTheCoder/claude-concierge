@@ -307,7 +307,8 @@ def test_a_tap_that_failed_to_reach_the_job_goes_with_its_next_delivery_once_and
 
     typed = []
     threads.say(db, th["id"], "what happened here?", submitter=lambda pane, text: typed.append(text))
-    assert [t.split("] ", 1)[1][:12] for t in typed] == ["Decision on ", "Decision on ", "Kelvin says:"]
+    said = [t.split("] ", 1)[1] for t in typed]
+    assert [s.startswith("Decision on ") for s in said] == [True, True, False] and " says:" in said[2]
     assert 'chose "All sessions"' in typed[0] and 'chose "Both"' in typed[1]
     states = {m["id"]: m["state"] for m in threads.detail(db, th["id"])["messages"]}
     assert states[first] == states[second] == "picked"  # no more "not delivered" in the app

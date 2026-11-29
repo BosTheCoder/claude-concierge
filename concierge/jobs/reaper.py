@@ -304,7 +304,7 @@ def decide(
         # asked (see WRAPUP_TEMPLATE) and closed + archived only on CLOSE.
         verdict = job.get("wrapup") or ""
         if verdict == "close":
-            return Decision(job_id, "close", "wrap-up: nothing left for him")
+            return Decision(job_id, "close", "wrap-up: nothing left for them")
         if verdict:
             return Decision(job_id, "spare", f"wrap-up said {verdict}")
         asked = age_hours(job.get("wrapup_sent_at"), now)
@@ -355,12 +355,12 @@ WRAPUP_DIR = config.REPO / "state" / "wrapup"
 
 WRAPUP_TEMPLATE = (
     "[Concierge wrap-up] This chat has been idle since it finished. Before it is "
-    "closed and archived, decide whether anything from it is still on Kelvin's side.\n"
-    "1. If something is left for him, a TickTick task must track it AND be up to "
+    "closed and archived, decide whether anything from it is still on {owner}'s side.\n"
+    "1. If something is left for them, a TickTick task must track it AND be up to "
     "date: read the task now, tick off what this chat has since done, add any next "
     "step this chat left open, fix the title and due date. Create one, linked to "
     "this chat, if none exists. A task that exists but is stale does not count.\n"
-    "2. Only if he must answer something inside this chat itself does it stay open.\n"
+    "2. Only if they must answer something inside this chat itself does it stay open.\n"
     "Then write exactly `CLOSE`, or `KEEP: <one-line reason>`, to {path} and stop."
 )
 
@@ -432,7 +432,7 @@ NUDGE_TEMPLATE = (
 def _default_nudger(job: dict, text: str) -> None:
     """Re-send a blocked job's question, into the job's own conversation.
 
-    Deliberately NOT the notifications channel: this is the job asking Bosire
+    Deliberately NOT the notifications channel: this is the job asking you
     something, which is the one class of traffic the split exists to keep in
     the main chat.
     """
@@ -589,7 +589,7 @@ def run(
             wrapup_dir.mkdir(parents=True, exist_ok=True)
             problem = tmux.submit(
                 f"{config.TMUX_SESSION}:{window}",
-                WRAPUP_TEMPLATE.format(path=wrapup_dir / f"{job_id}.txt"),
+                WRAPUP_TEMPLATE.format(owner=config.SETTINGS.app.owner, path=wrapup_dir / f"{job_id}.txt"),
             )
             if problem:
                 notable.append(f"  spare {job_id}: wrap-up not delivered ({problem})")

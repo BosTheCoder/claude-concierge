@@ -5,7 +5,7 @@ it answers (and, with the plugin patched, a copy of its text), and that is
 useless unless something wrote down at send time which session sent it and
 what it was working on. This file is that record.
 
-Why it exists, 2026-09-14: a session Bosire had started by hand sent him an
+Why it exists, 2026-09-14: a session started by hand sent the owner an
 ethernet-cable shortlist through the bot. He replied to it, "is it not better
 to get 40m", and the concierge had no way to see what he was replying to. It
 searched the jobs and the recent folders for lengths, found nothing, and had to
@@ -163,7 +163,7 @@ def _when(ts: str | None) -> str:
 def describe(row: dict, jobs: dict, live: dict, rows: list[dict]) -> list[str]:
     """Everything known about one logged message, as lines for the concierge."""
     lines = [
-        f"message {row.get('message_id')} · {'from him' if row.get('dir') == 'in' else 'sent by the bot'}"
+        f"message {row.get('message_id')} · {'from them' if row.get('dir') == 'in' else 'sent by the bot'}"
         f" · {_when(row.get('ts'))} UTC"
         + (f" · replying to {row['reply_to']}" if row.get("reply_to") else ""),
         f'  "{_quote(row.get("text"))}"',
@@ -269,7 +269,7 @@ def recent(
     out = ["recent messages (newest last):"]
     folder_cache: dict[str, str] = {}
     for row in load(path)[-limit:]:
-        who = "him" if row.get("dir") == "in" else (
+        who = "them" if row.get("dir") == "in" else (
             f"[{row['job']}]" if row.get("job")
             else "concierge" if row.get("via") == "plugin"
             else f"session {str(row.get('session'))[:8]}"

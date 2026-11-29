@@ -11,7 +11,7 @@ Spec: tasks/2026-11-22-duolingo-style-question-review/spec.md
   for a page on that question created since the first try, before writing again.
 - Grading on request reuses drill.py's own packet/judge/render (the /drill skill), loaded as a module with
   its Notion calls pointed at ours. drill's save_best is not used: it edits the previous best answer.
-- The reminder rides ensure-up (every 5 min, wst \\Bosire\\concierge\\Watchdog): one a day at his time, never
+- The reminder rides ensure-up (every 5 min, a scheduled task): one a day at your time, never
   21:00-08:00 or in the Sabbath, never once today's review is done.
 """
 

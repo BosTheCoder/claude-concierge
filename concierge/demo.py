@@ -133,9 +133,9 @@ def run(port: int = 8765) -> None:
     chatdraft.load, chatdraft.send = (lambda *_a, **_k: CHAT), (lambda *_a, **_k: None)
     with threads.connect() as db:
         seed(db, app_api.MEDIA)
-    from concierge.web import dashboard
+    from concierge.web import dashboard, endpoints
 
-    dashboard.SPAWN_ORIGINS |= {f"http://127.0.0.1:{port}", f"http://localhost:{port}"}
+    endpoints.SPAWN_ORIGINS |= {f"http://127.0.0.1:{port}", f"http://localhost:{port}"}
 
     print(f"demo app: http://127.0.0.1:{port}/app  (made-up data in {threads.DB_FILE})")
     dashboard.serve(port=port, exposed=False)

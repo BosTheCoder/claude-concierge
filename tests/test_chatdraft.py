@@ -18,7 +18,7 @@ def inbox(monkeypatch):
         if path.startswith("/api/chat/"):
             return {"chat_id": CHAT, "title": "Gideon", "network": "whatsapp", "messages": [
                 {"sender": "Gideon", "is_me": False, "text": "When do the keys go north?", "timestamp_ms": 1},
-                {"sender": "kbnyakundi", "is_me": True, "text": "", "kind": "image", "file_name": "keys.jpg", "timestamp_ms": 2}]}
+                {"sender": "alex", "is_me": True, "text": "", "kind": "image", "file_name": "keys.jpg", "timestamp_ms": 2}]}
         if path == "/api/outreach/send":
             if state["dry_run"]:
                 return {"sent": True, "dry_run": True}

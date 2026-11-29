@@ -72,8 +72,7 @@ class Telegram:
 
     One Telegram DM used to carry everything: a job answering a question, a
     job handing over a finished report, and the machine complaining about
-    itself. The third kind drowns the first two — Bosire's word for it was
-    "spam" — so ops traffic gets its own chat, the way a team keeps #alerts
+    itself. The third kind drowns the first two, so ops traffic gets its own chat, the way a team keeps #alerts
     out of its main channel.
 
     Empty means "not set up yet", and every ops message falls back to the
@@ -128,6 +127,16 @@ class App:
     mirror_to_telegram: bool = True
     brief_runs: str = ""
     brief_url: str = ""
+    # What jobs call you: "Alex says: ...", "Alex chose ...".
+    owner: str = "the owner"
+    # Origins besides base_url's whose pages may POST here (an older install's port).
+    extra_origins: tuple[str, ...] = ()
+    # Optional local services the app proxies so they open inside it: a Morning Brief
+    # server at /brief and a noVNC browser viewer at /vault. Empty = route off.
+    brief_upstream: str = ""
+    vault_upstream: str = ""
+    # More long-press shortcuts on the installed app's icon, as (name, url) pairs.
+    shortcuts: tuple[tuple[str, str], ...] = ()
 
 
 @dataclass(frozen=True)
@@ -272,6 +281,11 @@ def load(path: Path | None = None) -> Settings:
             mirror_to_telegram=bool(ap.get("mirror_to_telegram", True)),
             brief_runs=str(ap.get("brief_runs") or ""),
             brief_url=str(ap.get("brief_url") or ""),
+            owner=str(ap.get("owner") or "the owner").strip(),
+            extra_origins=tuple(str(o).rstrip("/") for o in ap.get("extra_origins") or ()),
+            brief_upstream=str(ap.get("brief_upstream") or "").rstrip("/"),
+            shortcuts=tuple((str(n), str(u)) for n, u in ap.get("shortcuts") or ()),
+            vault_upstream=str(ap.get("vault_upstream") or ""),
         ),
         source=source,
         is_example=is_example,
@@ -337,7 +351,7 @@ def notifications_block(settings: Settings) -> str:
         "\n"
         "It is outbound-only — the bot posts and ignores anything said in it —\n"
         "so nothing ever arrives from it and every reply of yours goes here. If\n"
-        "he asks about an alert he saw \"in notifications\", that is the group,\n"
+        "they ask about an alert they saw \"in notifications\", that is the group,\n"
         "and its noise is deliberately kept out of this thread."
     )
 
@@ -354,6 +368,7 @@ def render_prompt(name: str, settings: Settings | None = None) -> Path:
         template.replace("{{REPO_ROUTING}}", routing_block(settings))
         .replace("{{NOTIFICATIONS}}", notifications_block(settings))
         .replace("{{CONCIERGE_BIN}}", str(REPO_ROOT / "bin" / "concierge"))
+        .replace("{{OWNER}}", settings.app.owner)
     )
     RENDERED_DIR.mkdir(parents=True, exist_ok=True)
     out = RENDERED_DIR / f"{name}.rendered.md"
