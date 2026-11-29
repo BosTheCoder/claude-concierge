@@ -75,7 +75,7 @@ job, the decision stays on your list.
 
 ## Closing quiet threads in bulk
 
-The home list's "Nothing needed" row closes every open thread that needs nothing from him, at any age or only those quiet 1, 3, 7 or 14 days; a second tap confirms. A thread whose Claude is mid-turn stays open, and a job that posts later reopens its thread.
+The home list's "Nothing needed" row closes every open thread that needs nothing from you, at any age or only those quiet 1, 3, 7 or 14 days; a second tap confirms. A thread whose Claude is mid-turn stays open, and a job that posts later reopens its thread.
 
 ## Alerts
 

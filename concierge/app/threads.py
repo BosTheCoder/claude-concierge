@@ -569,7 +569,7 @@ def home(db, *, q: str = "", closed: bool = False) -> list[dict]:
 
 
 def close_quiet(db, days: float) -> int:
-    """Close every open thread that needs nothing from him and has been quiet `days` or more.
+    """Close every open thread that needs nothing from the owner and has been quiet `days` or more.
     A thread whose Claude is mid-turn stays open. A job that posts later reopens its thread."""
     cutoff = _iso(now() - timedelta(days=max(0.0, days)))
     rows = mark_working(home(db))

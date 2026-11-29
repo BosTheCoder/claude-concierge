@@ -345,7 +345,7 @@ def test_a_note_on_an_answered_decision_reaches_the_job_with_what_he_chose(db, c
 
 
 def test_close_quiet_closes_only_idle_threads_that_need_nothing(db, clock, monkeypatch, tmp_path):
-    from concierge import app_api
+    from concierge.web import app_api
     monkeypatch.setattr(threads, "DB_FILE", tmp_path / "t.db")
     monkeypatch.setattr(threads, "mark_working", lambda rows: [t | {"working": t["title"] == "Busy"} for t in rows])
     old = {}

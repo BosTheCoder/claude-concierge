@@ -208,7 +208,7 @@ const LV = ["fyi","needs","urgent","critical"], LVNAME = {fyi:"FYI", needs:"Need
 const NEED = {decision:"Decision needed", reply:"Reply needed", nothing:"Nothing needed"};
 const DAYS = ["Mon","Tue","Wed","Thu","Fri","Sat","Sun"];
 let timer = null, filter = {need:"all", urg:"all"}, homeQ = "", showClosed = false;
-// "Close quiet threads": the open ones that need nothing from him, quiet for sweepDays or more.
+// "Close quiet threads": the open ones that need nothing from you, quiet for sweepDays or more.
 // Same test as threads.close_quiet; a second tap within 4s does it (closed threads reopen when the job posts).
 let sweepDays = 3, sweepArmed = 0;
 const quietRows = ts => ts.filter(t => t.status !== "closed" && t.needs === "nothing" && !t.working
