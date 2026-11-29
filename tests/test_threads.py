@@ -322,3 +322,19 @@ def test_a_note_on_an_answered_decision_reaches_the_job_with_what_he_chose(db, c
     threads.say(db, th["id"], "too much travel content", about=mid, submitter=lambda pane, text: typed.append(text))
     assert '"Skip"' in typed[0] and "too much travel content" in typed[0]
     assert threads.detail(db, th["id"])["messages"][0]["answer"] == "Skip"  # a note doesn't reopen or park it
+
+
+def test_close_quiet_closes_only_idle_threads_that_need_nothing(db, clock, monkeypatch, tmp_path):
+    from concierge import app_api
+    monkeypatch.setattr(threads, "DB_FILE", tmp_path / "t.db")
+    monkeypatch.setattr(threads, "mark_working", lambda rows: [t | {"working": t["title"] == "Busy"} for t in rows])
+    old = {}
+    for title in ("Done", "Busy", "Asks", "Recent"):
+        old[title] = threads.find_or_create(db, job=title, title=title, pane="p")
+        threads.post(db, old[title], "ok", options=["A", "B"] if title == "Asks" else None, sender=lambda *_: None)
+        if title == "Done":
+            clock["now"] += timedelta(days=5)   # everything after this is newer
+    assert app_api.post("/api/threads/close-quiet", {"days": 3}) == (200, {"ok": True, "closed": 1})
+    status = {t["title"]: t["status"] for t in threads.home(db) + threads.home(db, closed=True)}
+    assert status == {"Done": "closed", "Busy": "open", "Asks": "open", "Recent": "open"}
+    assert app_api.post("/api/threads/close-quiet", {"days": 0})[1]["closed"] == 1   # Recent; Busy and Asks stay

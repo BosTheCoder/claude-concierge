@@ -246,6 +246,8 @@ def post(path: str, body: dict, *, lock=None, finish=None) -> tuple[int, dict]:
                 threading.Thread(target=finish, args=(started["job"], str(config.SETTINGS.default_repo.path)),
                                  daemon=True).start()
             return 200, {"ok": True, **started}
+        if path == "/api/threads/close-quiet":  # the home list's "Close quiet threads"
+            return 200, {"ok": True, "closed": threads.close_quiet(db, float(body.get("days") or 0))}
         if path == "/api/settings/rules":
             threads._set_kv(db, "rules", _text(body, "rules", required=False))
             return 200, {"ok": True}

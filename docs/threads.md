@@ -73,6 +73,10 @@ Asking about an email or chat card doesn't park it (the job replaces it), but No
 When he types a reply in a thread that has open decisions, the job's copy lists them and tells it to withdraw or revise any his message settles, so a reply that changes course clears its own cards. If the question never reached the
 job, the decision stays on his list.
 
+## Closing quiet threads in bulk
+
+The home list's "Nothing needed" row closes every open thread that needs nothing from him, at any age or only those quiet 1, 3, 7 or 14 days; a second tap confirms. A thread whose Claude is mid-turn stays open, and a job that posts later reopens its thread.
+
 ## Alerts
 
 `raise_alarm` stores the alarm and posts its URL (`/api/alarms/<id>`) to ntfy.sh on

@@ -662,6 +662,17 @@ def home(db, *, q: str = "", closed: bool = False) -> list[dict]:
     return out
 
 
+def close_quiet(db, days: float) -> int:
+    """Close every open thread that needs nothing from him and has been quiet `days` or more.
+    A thread whose Claude is mid-turn stays open. A job that posts later reopens its thread."""
+    cutoff = _iso(now() - timedelta(days=max(0.0, days)))
+    rows = mark_working(home(db))
+    ids = [t["id"] for t in rows if t["needs"] == "nothing" and not t["working"] and t["updated"] <= cutoff]
+    for i in ids:
+        close(db, i)
+    return len(ids)
+
+
 def mark_working(rows: list[dict], *, live_panes=None, read=None) -> list[dict]:
     """Set `working` on each thread whose Claude is mid-turn, and `alive` while its session
     exists at all, so the app can say working / waiting / not running.

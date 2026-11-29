@@ -63,6 +63,9 @@
   .summary .who, .ask .who { font-size:12px; color:var(--dim); margin-bottom:4px; }
   .ask { border:1px solid var(--amber); border-radius:10px; padding:10px 12px; margin-bottom:10px; white-space:pre-wrap; overflow-wrap:anywhere; }
   .askrow { display:flex; gap:6px; margin-top:8px; } .askrow button { flex:1; }
+  .sweep span { white-space:nowrap; } .sweep { display:flex; gap:6px; align-items:center; padding:0 0 8px; font-size:14px; color:var(--dim); }
+  .sweep select { background:var(--card); border:1px solid var(--line); border-radius:8px; padding:5px 6px; }
+  .sweep button { margin-left:auto; white-space:nowrap; }
   .ask.mail { white-space:normal; }
   .ask.mail label { display:block; font-size:12px; color:var(--dim); margin:8px 0 2px; }
   .ask.mail input, .ask.mail select { width:100%; background:var(--bg); border:1px solid var(--line); border-radius:8px; padding:8px 10px; }
@@ -196,6 +199,11 @@ const LV = ["fyi","needs","urgent","critical"], LVNAME = {fyi:"FYI", needs:"Need
 const NEED = {decision:"Decision needed", reply:"Reply needed", nothing:"Nothing needed"};
 const DAYS = ["Mon","Tue","Wed","Thu","Fri","Sat","Sun"];
 let timer = null, filter = {need:"all", urg:"all"}, homeQ = "", showClosed = false;
+// "Close quiet threads": the open ones that need nothing from him, quiet for sweepDays or more.
+// Same test as threads.close_quiet; a second tap within 4s does it (closed threads reopen when the job posts).
+let sweepDays = 3, sweepArmed = 0;
+const quietRows = ts => ts.filter(t => t.status !== "closed" && t.needs === "nothing" && !t.working
+  && Date.now() - new Date(t.updated) >= sweepDays * 864e5);
 
 async function api(path, body, label) {  // label: what sw.js's outbox calls it if it has to wait for signal
   const r = await fetch("api/" + path, body === undefined ? {} :
@@ -258,7 +266,10 @@ async function home(quiet) {
   $("#main").innerHTML = `
     <div class="side"><input class="search" id="q" placeholder="Search threads, open and closed" value="${esc(homeQ)}">
     <div class="chips">${chips("need", ["all","decision","reply","nothing"], {decision:"Decision", reply:"Reply", nothing:"FYI"})}</div>
-    <div class="chips">${chips("urg", ["all","critical","urgent","needs","fyi"], LVNAME)}</div></div>
+    <div class="chips">${chips("urg", ["all","critical","urgent","needs","fyi"], LVNAME)}</div>
+    ${!homeQ && !showClosed && d.threads.some(t => t.needs === "nothing") ? `<div class="sweep"><span>Nothing needed</span>
+      <select id="swd">${[[0,"any age"],[1,"quiet 1d+"],[3,"quiet 3d+"],[7,"quiet 7d+"],[14,"quiet 14d+"]].map(([v, n]) => `<option value="${v}" ${v === sweepDays ? "selected" : ""}>${n}</option>`).join("")}</select>
+      <button class="btn ghost" id="sweep" ${quietRows(d.threads).length ? "" : "disabled"}>${Date.now() < sweepArmed ? "Sure? Close" : "Close"} ${quietRows(d.threads).length}</button></div>` : ""}</div>
     <div class="list">${!homeQ && !showClosed ? usageCard(d.usage) : ""}${d.brief && !homeQ && !showClosed ? `<a class="brief" href="${esc(d.brief.url)}"><b>Morning Brief</b> · ${esc(d.brief.date || "")}${d.brief.red ? ` · ${d.brief.red} red` : ""}<br><span class="muted">${esc(d.brief.headline)}</span></a>` : ""}
     ${rows.map(t => `<a class="row ${t.urgency}${t.working ? " working" : ""}" href="#t=${t.id}">
         <div class="t">${t.working ? `<i class="live" title="Claude is working on this"></i>` : ""}<span>${esc(t.title)}</span><span class="age">${age(t.updated)}</span></div>
@@ -268,6 +279,16 @@ async function home(quiet) {
     <button class="fab" id="fab" title="New thread">+</button>`;
   $("#main").querySelectorAll("[data-f]").forEach(b => b.onclick = () => { filter[b.dataset.f] = b.dataset.v; home(); });
   $("#closed").onclick = () => { showClosed = !showClosed; home(); };
+  if ($("#swd")) {
+    $("#swd").onchange = e => { sweepDays = +e.target.value; sweepArmed = 0; home(); };
+    $("#sweep").onclick = async () => {
+      if (Date.now() >= sweepArmed) { sweepArmed = Date.now() + 4000; setTimeout(() => home(true), 4100); return home(); }
+      sweepArmed = 0;
+      try { const r = await api("threads/close-quiet", {days: sweepDays}); toast(`Closed ${r.closed}. They're under Closed threads.`); }
+      catch (e) { toast(e.message); }
+      home();
+    };
+  }
   $("#fab").onclick = () => location.hash = "new";
   let deb; $("#q").oninput = e => { clearTimeout(deb); deb = setTimeout(() => { homeQ = e.target.value; home(); setTimeout(() => { const q = $("#q"); q.focus(); q.setSelectionRange(q.value.length, q.value.length); }); }, 300); };
   poll(home, 10000);
