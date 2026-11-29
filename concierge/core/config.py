@@ -66,11 +66,11 @@ CONCIERGE_SETTINGS = json.dumps(
     {"enabledPlugins": {TELEGRAM_PLUGIN: True}}, separators=(",", ":")
 )
 
-# --- the session dashboard (dashboard.py) -----------------------------------
+# --- the session dashboard (web/dashboard.py) -----------------------------------
 # The page that lists every Claude process on the box. It lives in its own tmux
 # window in the concierge session, started by ensure-up, because the case it is
 # for is "no terminal is open". Published on the tailnet by a Docker-side
-# proxy — see dashboard.expose for why that hop is necessary.
+# proxy — see web/tailnet.expose for why that hop is necessary.
 DASHBOARD_WINDOW = "dash"
 DASHBOARD_PORT = int(os.environ.get("CONCIERGE_DASHBOARD_PORT", "8787"))
 

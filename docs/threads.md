@@ -6,7 +6,7 @@ key-facts card with the same rows everywhere (Next, Waiting on, Due, Money, Who,
 Decided, Link); the message history is folded below. Alerts by urgency.
 Spec: https://claude.ai/artifact/5rUz9w4esiwr1D6eddcmLT
 
-## How a session talks to him
+## How a session talks to you
 
 ```
 concierge post "<text>" [--urgency fyi|needs|urgent|critical] [--thread <id|title>] [--file f]
@@ -14,12 +14,12 @@ concierge ask "<question>" --option A --option B [--recommend A]
 concierge summary "<what this is, where it stands, what's next>"
 concierge facts "Money=£400" "Who=Drury's"   # rows: threads.FACT_KEYS
 concierge close --note "<outcome>"
-concierge rules                     # his global rules + delegations in force
+concierge rules                     # your global rules + delegations in force
 concierge decided "<q>" "<choice>" --rule "<rule>"   # refused without a delegation
 ```
 
 `post` and `ask` take `--image <path>`, repeated per photo, and `--card <file.md>`, repeated per thing
-he's choosing between (title line, details, `![](photo)` refs). Photos are copied into
+you're choosing between (title line, details, `![](photo)` refs). Photos are copied into
 `~/.local/share/concierge/media/<day>/` (not pushed), served by `/api/media`, and a day folder older
 than 60 days is deleted the next time a photo is stored. The app draws photos as a swipeable strip and
 cards as a swipeable deck, full screen on tap, with Pick on a card whose title is an option. Older
@@ -27,51 +27,51 @@ messages that link images on GitHub still draw: `/api/img` serves those from the
 
 A concierge job's thread comes from `CONCIERGE_JOB_ID`. Any other session sets
 `CONCIERGE_THREAD_JOB` and `CONCIERGE_THREAD_PANE` (its tmux target) and names its
-threads with `--thread`; see 13 Edward's `kelvin.sh`. `notify` still works and lands
+threads with `--thread`; for example a long-running job's own wrapper script. `notify` still works and lands
 in the job's thread; `--status done` closes it.
 
-His messages and taps are typed into the session's pane with `tmuxctl.submit`, as
-`[thread N: title] Kelvin says: ...` or `... Decision on "...": Kelvin chose "..."`.
+Your messages and taps are typed into the session's pane with `tmuxctl.submit`, as
+`[thread N: title] Alex says: ...` or `... Decision on "...": Alex chose "..."`.
 The row records sent → picked up (left the box) → acted on (the job's next post),
 or failed with the reason.
 
 ## Skills from the app
 
 Typing `/` at the start of a message (or a New thread) lists the skills a job can run
-(`/api/skills`, from `concierge/skills.py`: enabled plugins, live folder for a directory
-marketplace, plus ~/.claude/skills), filtered as he types. His message reaches the job inside
-`[thread N] Kelvin says: ...`, so Claude Code never sees it as a slash command; `skills.hint`
+(`/api/skills`, from `concierge/jobs/skills.py`: enabled plugins, live folder for a directory
+marketplace, plus ~/.claude/skills), filtered as you type. Your message reaches the job inside
+`[thread N] Alex says: ...`, so Claude Code never sees it as a slash command; `skills.hint`
 adds a line telling the job to run that skill with the Skill tool. Skills marked
 `disable-model-invocation` are left out, since the Skill tool can't run them.
 
 ## Why decisions can't be answered by accident
 
-A decision is a row in `state/threads.db`, answered only by his tap (`answer`) or by
+A decision is a row in `state/threads.db`, answered only by your tap (`answer`) or by
 `decided` under a live delegation. Jobs run with `--disallowedTools AskUserQuestion`:
 that menu is what a typed Enter answered on 30 Oct (a £450 quote accepted).
 
 ## Undo
 
-Every answered decision has an Undo. His tap waits `UNDO_SECONDS` (10s) before it is
+Every answered decision has an Undo. Your tap waits `UNDO_SECONDS` (10s) before it is
 typed to the job: Undo in that window just reopens the question. After it, Undo reopens
-it and tells the job he took it back, to reverse what it can and wait for a new answer.
+it and tells the job you took it back, to reverse what it can and wait for a new answer.
 An answer whose worker died in the window is sent by the next threads tick.
 Claude's own delegated decisions keep their Undo as before.
 An answer tapped with no signal sits in sw.js's outbox: Undo (or Take back on the
 outbox pill) deletes it there, so it never leaves the phone. Undo on a "Close it?"
 answer reopens the question, and the thread if it closed it.
 
-## Off his list: asked about, or Not now
+## Off your list: asked about, or Not now
 
-A decision he asks about (Ask about this, Explain) leaves his list while the job
+A decision you ask about (Ask about this, Explain) leaves your list while the job
 answers, so it doesn't sit there stale; the job is told to `revise N` if it still
-needs his call, which puts it back with an alert. Not now sets it aside the same way
+needs your call, which puts it back with an alert. Not now sets it aside the same way
 and tells the job to carry on without it. Either way the row is `answered_by='parked'`,
 not answerable until it's back; Bring back in the app reopens it and tells the job.
 Asking about an email or chat card doesn't park it (the job replaces it), but Not now does, and the job is told not to send it. "Close it?" never parks. With two or more open, Not now on all clears them in one tap.
 
-When he types a reply in a thread that has open decisions, the job's copy lists them and tells it to withdraw or revise any his message settles, so a reply that changes course clears its own cards. If the question never reached the
-job, the decision stays on his list.
+When you type a reply in a thread that has open decisions, the job's copy lists them and tells it to withdraw or revise any your message settles, so a reply that changes course clears its own cards. If the question never reached the
+job, the decision stays on your list.
 
 ## Closing quiet threads in bulk
 

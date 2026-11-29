@@ -2,7 +2,7 @@
 # concierge-transcribe [--timestamps] <audio-or-video-file> — print a transcript.
 #
 # --timestamps starts each sentence with [mm:ss], to line speech up with the
-# frames of a screen recording (concierge/recording.py).
+# frames of a screen recording (concierge/app/recording.py).
 #
 # Telegram delivers voice messages as opus .oga with no transcript. There is no
 # local whisper on this box, so this converts to mp3 and sends it to Gemini via
@@ -11,7 +11,7 @@ set -euo pipefail
 
 # Before parsing: it re-execs this script with "$@", so a shift would be lost.
 # shellcheck disable=SC1091
-source "$HOME/.claude/lib/load-secrets.sh"
+[ -f "$HOME/.claude/lib/load-secrets.sh" ] && source "$HOME/.claude/lib/load-secrets.sh"
 
 PROMPT="Transcribe this voice note verbatim. Output only the transcript text, nothing else."
 MODEL="google/gemini-2.5-flash"

@@ -2,15 +2,15 @@
 
 Telegram's Bot API has no history. A bot can't read back what it sent, and a
 reply arrives carrying only the id of the message it answers. With several
-senders sharing one bot (jobs, the concierge, sessions Bosire starts himself,
+senders sharing one bot (jobs, the concierge, sessions you start yourself,
 the machine's own alerts), that id means nothing unless something wrote down,
 at the moment of sending, what the message said and who sent it.
 
 ## What went wrong, 2026-09-14
 
-A session he had started by hand researched an ethernet cable and sent him a
+A session the owner had started by hand researched an ethernet cable and sent them a
 shortlist through the bot. It had no job id, so it couldn't use `notify`, and
-called `telegram.send(registry.last_chat(), …)` directly. At 09:14 he replied
+called `telegram.send(registry.last_chat(), …)` directly. At 09:14 they replied
 to that message: "Is it not better to get 40m just to be safe". Two problems
 stacked up:
 
@@ -20,7 +20,7 @@ stacked up:
    sent it.
 
 The concierge searched its jobs and the recent folders for "40m", found
-nothing, and asked him. The folder had been there the whole time.
+nothing, and asked them. The folder had been there the whole time.
 
 ## How it works now
 

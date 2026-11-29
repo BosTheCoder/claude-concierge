@@ -19,28 +19,20 @@ its brief after a reboot killed it mid-flight.
 
 ## Modules
 
-| | |
+One package per concern. A package only imports from the ones above it in this
+table, so `core` knows nothing about jobs and the web layer is the only thing
+that knows about HTTP.
+
+| Package | What it owns |
 |---|---|
-| `settings.py` | Loads `concierge.toml`; renders the prompt templates |
-| `config.py` | Constants, and the settings other modules read |
-| `cli.py` | Every command. Jobs and the concierge call this, never the API |
-| `spawn.py` | One job: one tmux window, one session, one registry row |
-| `registry.py` | `state/jobs.json` — atomic writes, id allocation |
-| `supervisor.py` | `ensure-up`: liveness, orphan reconciliation, the prune |
-| `telegram.py` | Outbound only. Inbound is the channel plugin's job |
-| `tmuxctl.py` | Thin injectable wrapper over the tmux commands used |
-| `links.py` | Repo path → GitHub blob URL; age humanising |
-| `publish.py` | Commits and pushes the one file a message links, before it sends |
-| `rc.py` | Sweeps sessions that fell off Remote Control, types `/rc` |
-| `rcserver.py` | Keeps `claude remote-control` (server mode) up |
-| `heartbeat.py` | Watches scheduled work elsewhere for absence |
-| `lanes.py` | Runs minute-latency external commands on the tick |
-| `reaper.py` | Closes a stopped job's window, on rules that never touch a live one |
-| `sessions.py` | Every Claude process on the box, and whether it is still working |
-| `dashboard.py` | Serves that as a page, and keeps itself and its tailnet proxy up |
-| `messages.py` | The log of every message in and out, and `context`/`recent` over it |
-| `plugin_patch.py` | Re-applies the reply-context patch to the Telegram plugin after updates |
-| `threads.py`, `app_api.py`, `app.html` | The Concierge app: threads, decisions, alerts via glance (docs/threads.md) |
+| `core/` | `settings` loads `concierge.toml` and renders the prompts; `config` holds the paths and settings other modules read; `registry` is `state/jobs.json` (atomic writes, id allocation); `tmuxctl` wraps the tmux commands used |
+| `claude/` | Claude Code itself: `procfs` reads /proc, `transcripts` finds a session's transcript, `sessions` says what every Claude process is doing, `rc` and `rcserver` keep Remote Control up |
+| `jobs/` | A job's life: `spawn` (one window, one session, one row), `supervisor` (`ensure-up`), `reaper`, `later`, `lanes`, `heartbeat`, `skills`, and `links`/`publish` for the files a message links |
+| `app/` | The Concierge app's data: `threads` (threads, messages, decisions), `alerts` (rings and notification modes), `emaildraft`, `chatdraft`, `usage`, `recording` |
+| `telegram/` | Outbound Telegram, the message log (`messages`), and the plugin patch |
+| `web/` | HTTP: `dashboard` serves everything, `app_api` and `endpoints` are the routes, `proxies` passes optional local services through, `sampler` and `tailnet` keep the sessions page fed and reachable. `static/` holds the pages, and `static/cards/` one file per [card](cards.md) |
+| `cli/` | Every command, split by who calls it: `thread` (what a job says in its thread), `messaging` (notify, send, links), `operate` (running the machine). Jobs and the concierge call this, never the API |
+| `extras/` | Panes for one person's own tools (TickTick, interview practice, the Plannotator Inbox). Each is optional and off unless its tool is there |
 
 `prompts/concierge.md` and `prompts/job.md` are the two system prompts. They're
 templates: `{{REPO_ROUTING}}` and `{{CONCIERGE_BIN}}` are substituted from
@@ -118,7 +110,7 @@ matters most.
 
 ## Testing
 
-238 tests, no network, no real tmux. An autouse fixture makes any unstubbed call
+About 450 tests, no network, no real tmux. An autouse fixture makes any unstubbed call
 into `tmuxctl._run` an immediate failure. Not hypothetical caution: adding the
 rc sweep to `ensure-up` once opened a path into the real `tmux send-keys`, and
 running the suite typed `/rc` into a live concierge and left a dialog open on it.

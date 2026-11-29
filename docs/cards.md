@@ -1,9 +1,9 @@
 # Cards
 
 A card is anything a job puts in front of you in a thread. There are nine kinds.
-Each one is made by a `concierge` command the job runs, and all of them are drawn
-by one file, [`concierge/cards.js`](../concierge/cards.js). To add a kind, add a
-renderer there.
+Each one is made by a `concierge` command the job runs, and each is drawn by its
+own file in [`concierge/web/static/cards/`](../concierge/web/static/cards/). To add
+a kind, add a file there, list it in `index.js`, and load it in `app.html`.
 
 `just demo` serves a thread for every card below, so you can tap through them live.
 

@@ -1,9 +1,48 @@
 # Installation
 
-Four things to set up: the code, a Telegram bot, the channel plugin, and
-something that calls `ensure-up` every five minutes.
+Nine steps, about half an hour. Each one says how to check it worked before you
+move on.
 
-## 1. The code
+| You need | Step |
+|---|---|
+| Claude Code, signed in with a Claude subscription | [1](#1-claude-code) |
+| tmux, uv, bun and git (just optional) | [2](#2-tmux-uv-bun-and-git) |
+| This repo and a `concierge.toml` | [3](#3-the-code) |
+| A Telegram bot | [4](#4-a-telegram-bot) |
+| Claude Code's Telegram channel plugin | [5](#5-the-channel-plugin) |
+| | [6. Start it](#6-start-it) |
+| Something that runs `concierge ensure-up` every five minutes | [7](#7-keep-it-up) |
+| Tailscale, to reach the app from your phone | [8](#8-the-app-on-your-phone) |
+| Optional: glance (alerts that ring), the Remote Control server, ffmpeg | [9](#9-optional-extras) |
+
+Developed on WSL2. Any Linux with tmux should work; macOS is untested.
+
+## 1. Claude Code
+
+Install it ([setup guide](https://docs.anthropic.com/en/docs/claude-code/setup)),
+run `claude` once and sign in with your Claude account. Remote Control and
+channels need a claude.ai login, so an API key on its own won't do.
+
+Check: `claude --version` prints a version, and `claude` opens without asking
+you to log in.
+
+## 2. tmux, uv, bun and git
+
+| | Why | Install |
+|---|---|---|
+| tmux | Every job is a tmux window | `sudo apt install tmux` or `brew install tmux` |
+| [uv](https://docs.astral.sh/uv/getting-started/installation/) | Runs the Python. It downloads Python 3.14 itself if you don't have it | see link |
+| [bun](https://bun.sh) | The Telegram plugin's server runs on it | see link |
+| git | Jobs push the files they link you to | usually there already |
+| [just](https://github.com/casey/just) | Optional. Short names for the commands below (`just test` is `uv run pytest -q`) | `brew install just` |
+
+Check: `tmux -V`, `uv --version`, `bun --version`.
+
+Scheduled tasks run without your shell's `PATH`, so `bin/concierge` sets its own.
+It already covers `~/.local/bin`, Homebrew and `~/.bun/bin`. If any of these
+live somewhere else, add that folder there.
+
+## 3. The code
 
 ```bash
 git clone https://github.com/BosTheCoder/claude-concierge
@@ -23,39 +62,41 @@ path = "~/notes"
 github = "https://github.com/you/notes"
 topics = "anything that isn't the app: research, errands, one-off questions"
 default = true
+
+[app]
+owner = "Alex"     # what jobs call you
 ```
 
 `topics` is pasted into the concierge's prompt, so write it the way you'd
 explain the split to a new assistant. Every key: [configuration.md](configuration.md).
 
-```bash
-just test          # 238 tests, no network, no tmux
-```
-
 `bin/concierge` finds its own checkout, so you can symlink it onto your `PATH`
-or call it by absolute path — both work.
+or call it by absolute path.
 
-## 2. A Telegram bot
+Check: `just test` passes (no network, no tmux), and `just demo` serves the app
+with made-up threads at http://127.0.0.1:8765/app.
+
+## 4. A Telegram bot
 
 Message [@BotFather](https://t.me/botfather), send `/newbot`, and keep the
 token. Then start a chat with your new bot and send it anything, so it has a
 chat to reply to.
 
 Nothing in this repo stores the token. It lives in
-`~/.claude/channels/telegram/.env`, written by the plugin, and is read from
-there at send time.
+`~/.claude/channels/telegram/.env`, written by the plugin in the next step, and
+is read from there at send time.
 
-## 3. The channel plugin
+## 5. The channel plugin
 
 The concierge receives messages through Claude Code's Telegram channel plugin,
-`telegram@claude-plugins-official`. Install it and configure the token:
+`telegram@claude-plugins-official`. In a `claude` session:
 
 ```
 /plugin install telegram@claude-plugins-official
 /telegram:configure <your-bot-token>
 ```
 
-### The Telegram plugin must stay off at user scope
+**Then turn it off at user scope.**
 
 This is the one step that fails silently, so it's worth understanding rather
 than just copying.
@@ -81,12 +122,15 @@ Make sure it is **disabled** in `~/.claude/settings.json`:
 
 The concierge turns it on for its own session only, by passing
 `--settings '{"enabledPlugins":{"telegram@claude-plugins-official":true}}'` at
-startup. That's `CONCIERGE_SETTINGS` in `concierge/config.py`.
+startup. That's `CONCIERGE_SETTINGS` in `concierge/core/config.py`.
 
 If you script your plugin installs, force it back off after installing —
 installers tend to enable what they install.
 
-## 4. Start it
+Check: `~/.claude/channels/telegram/.env` exists, and `enabledPlugins` in
+`~/.claude/settings.json` has the plugin set to `false`.
+
+## 6. Start it
 
 ```bash
 just up          # == concierge ensure-up
@@ -94,10 +138,11 @@ tmux attach -t concierge
 ```
 
 `ensure-up` is idempotent and silent when the concierge is already alive, so
-you can run it as often as you like. Send your bot a message; you should get a
-👀 reaction and a reply.
+you can run it as often as you like.
 
-## 5. Keep it up
+Check: send your bot a message. You get a 👀 reaction and a reply.
+
+## 7. Keep it up
 
 A logon trigger alone covers almost nothing. What actually breaks a
 long-running tmux session is reboots, crashes, `wsl --shutdown`, Claude Code
@@ -105,7 +150,7 @@ updates, and network outages long enough to time Remote Control out. The
 five-minute watchdog is the real guarantee; the logon trigger just makes
 startup prompt.
 
-### Windows / WSL
+#### Windows / WSL
 
 Use Task Scheduler, not systemd inside WSL. After `wsl --shutdown` there is no
 WSL left for a systemd timer to run in, so the trigger has to come from the
@@ -129,7 +174,7 @@ Two details that matter:
 - **Run the timed task hidden.** Otherwise a console window flashes on the
   desktop every five minutes, forever.
 
-### systemd (native Linux)
+#### systemd (native Linux)
 
 ```ini
 # ~/.config/systemd/user/concierge.service
@@ -159,26 +204,45 @@ systemctl --user enable --now concierge.timer
 loginctl enable-linger "$USER"     # so it runs when you aren't logged in
 ```
 
-### cron
+#### cron
 
 ```cron
 */5 * * * * /home/you/projects/claude-concierge/bin/concierge ensure-up
 @reboot     /home/you/projects/claude-concierge/bin/concierge ensure-up
 ```
 
-## 6. The app on your phone
+Check: `tmux kill-session -t concierge`, wait five minutes, and
+`tmux ls` shows it back.
 
-`ensure-up` also starts the app's server on port 8787. Put that port on your
-tailnet (`tailscale serve`), set `[app] base_url` in `concierge.toml` to that
-address, open `<base_url>/app` on your phone and add it to the home screen.
-More: [threads.md](threads.md).
+## 8. The app on your phone
 
-## 7. Optional: the Remote Control server
+`ensure-up` also starts the app's server on port 8787. Install
+[Tailscale](https://tailscale.com/download) on this machine and your phone,
+then put the port on your tailnet:
 
-Separate from everything above, and only if you want to start ad-hoc sessions
-on this machine from the Claude app. It gets its own pair of tasks running
-`bin/concierge rc-server` — deliberately not part of `ensure-up`, so neither
-service can take the other down. See [remote-control.md](remote-control.md).
+```bash
+tailscale serve --bg --set-path /claude http://127.0.0.1:8787
+```
+
+Set `[app] base_url` in `concierge.toml` to that address
+(`https://<machine>.<tailnet>.ts.net/claude`), open `<base_url>/app` on your
+phone and add it to the home screen. More: [threads.md](threads.md).
+
+Check: the app opens on your phone and lists your threads.
+
+## 9. Optional extras
+
+- **Alerts that ring.** The app's urgent and critical alerts go to
+  [glance](https://github.com/BosTheCoder/glance), an Android app, through an
+  ntfy topic derived from `[app] alarm_account`. Without it, alerts still show
+  in the app and on Telegram.
+- **The Remote Control server**, to start ad-hoc sessions on this machine from
+  the Claude app. It gets its own pair of scheduled tasks running
+  `bin/concierge rc-server`, deliberately not part of `ensure-up`, so neither
+  can take the other down. See [remote-control.md](remote-control.md).
+- **Screen recordings and voice notes.** Recordings need `ffmpeg` for the
+  frames. Transcripts (`bin/concierge-transcribe`) go to Gemini through
+  OpenRouter, so they need `OPENROUTER_API_KEY` set.
 
 ## Permissions
 
@@ -215,9 +279,3 @@ failure is otherwise invisible:
 `CLAUDE_CODE_OAUTH_TOKEN`, `ANTHROPIC_API_KEY`, `ANTHROPIC_BASE_URL`,
 `DISABLE_TELEMETRY`, `DO_NOT_TRACK`,
 `CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC`, `DISABLE_GROWTHBOOK`.
-
-Note that `bin/concierge` deliberately sets its own `PATH`. Scheduled tasks run
-no login shell, so `uv`, `claude` and `bun` are otherwise not on it. Everything
-the concierge starts inherits that environment — tmux, and through it `claude`
-and the plugin's `bun server.ts` — so it's the one place worth fixing. Add
-whatever your tools need there.

@@ -15,7 +15,7 @@ http://<tailnet-ip>:8787/     on the phone
 it and always will be — but its ~350 MB is not, and neither are the MCP servers
 beside it, which roughly double that.
 
-The case that prompted this is Bosire on his phone with no terminal open,
+The case that prompted this is the owner on their phone with no terminal open,
 wanting to know what is holding the box's memory and to get some of it back.
 Measured 2026-09-04: four hand-started sessions and two finished jobs, 5.8 GB
 of Claude across the process trees, 4.0 GB free on a 14 GB VM.

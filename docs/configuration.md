@@ -182,3 +182,34 @@ you rather than finished. It is never closed on the timer above. After
 
 Values shown are the defaults. Omit the section to accept them; `enabled = false`
 turns the sweep off entirely and leaves the 7-day prune as the only cleanup.
+
+---
+
+## `[app]`
+
+The Concierge app. See [threads.md](threads.md).
+
+```toml
+[app]
+base_url = "https://your-machine.your-tailnet.ts.net/claude"
+alarm_account = "you@gmail.com"
+owner = "Alex"
+```
+
+| key | default | |
+|---|---|---|
+| `base_url` | none | The HTTPS address the phone opens. Alert links point here, and its origin may POST to the app. Empty means no alerts at all |
+| `alarm_account` | none | The account glance rings for alerts. Its ntfy topic is derived from this |
+| `mirror_to_telegram` | `true` | Job messages also go to Telegram |
+| `owner` | `the owner` | What jobs call you: "Alex says: ...", "Alex chose ..." |
+| `timezone` | `Europe/London` | Your clock, for notification modes and quiet hours |
+| `location` | `[51.5, 0.0]` | Latitude and longitude, for a mode that starts or ends at sunset |
+| `extra_origins` | none | Other origins whose pages may POST to the app |
+| `brief_upstream` | none | A Morning Brief server to show at `/brief` |
+| `vault_upstream` | none | A noVNC browser viewer (`host:port`) to show at `/vault` |
+| `shortcuts` | none | More long-press shortcuts on the app's icon, as `[name, url]` pairs |
+| `brief_runs`, `brief_url` | none | Where the Morning Brief's runs are read from, for its card on the home page |
+
+Notification modes (Settings → Modes in the app) hold back everything but the
+levels they allow, for a window like "Friday sunset to Saturday sunset". A new
+install has none.

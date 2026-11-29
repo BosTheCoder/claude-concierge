@@ -5,7 +5,7 @@ question, a job handing over a finished report, "the nightly sync has not run in
 30 hours", "concierge failed to start", and a Healthchecks alert for every
 scheduled task that missed its window.
 
-Bosire's description, 2026-08-29:
+The owner's description, 2026-08-29:
 
 > a lot of them, it's like spam. It feels like spam, like "oh, team session,
 > blahdy blahdy blah" or "job didn't run" and I feel like, no, it's too much.
@@ -20,7 +20,7 @@ sitting in the same thread as the work.
 
 ## What goes where
 
-**Conversation** — the DM. Anything about Bosire's actual work.
+**Conversation** — the DM. Anything about your actual work.
 
 | Source | Example |
 |---|---|
@@ -30,7 +30,7 @@ sitting in the same thread as the work.
 | the reaper's nudge for a blocked job | `[T7] still waiting on you since…` |
 
 The reaper's nudge is deliberately in this list. It is a job re-asking a
-question Bosire has not answered, which is exactly what the split exists to keep
+question you have not answered, which is exactly what the split exists to keep
 visible.
 
 **Notifications** — the second chat. Anything the machine says about itself,
@@ -73,7 +73,7 @@ Healthchecks is outside the concierge and is re-pointed separately — see below
 ## Setting it up
 
 The bot cannot create a group or invite itself, so these four steps are
-Bosire's:
+yours:
 
 1. **Telegram → New Group.** Call it something like `Bos ops`. Add the same bot
    the concierge uses as a member.
@@ -123,7 +123,7 @@ the ops group does not strand the `respawn R0` reply — typing that in the
 conversation works exactly as it did.
 
 Granting the group inbound access is a separate, deliberate step
-(`/telegram:access`) and is Bosire's to take if he ever wants it.
+(`/telegram:access`) and is yours to take if you ever want it.
 
 ## 2026-10-03: the DM was still full of machine noise
 

@@ -434,7 +434,7 @@ def snapshot(
 ) -> dict:
     """Everything the dashboard shows, in one pass.
 
-    `rates` comes from the sampler in dashboard.py — this module never sleeps,
+    `rates` comes from the sampler in web/sampler.py — this module never sleeps,
     so a caller that has not been sampling gets `unknown` rows rather than a
     guess.
     """

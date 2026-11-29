@@ -8,7 +8,7 @@ On 2026-08-29 four finished jobs had been sitting like that, the oldest for 30
 hours. Closing them by hand took Claude processes from 6.8 GB to 3.5 GB and free
 memory from 1.0 GB to 2.6 GB on a 13 GB machine.
 
-`concierge/reaper.py` closes them. It rides `ensure-up`, so it runs every five
+`concierge/jobs/reaper.py` closes them. It rides `ensure-up`, so it runs every five
 minutes on the same tick as the Remote Control sweep, the heartbeat and the fast
 lanes, wrapped in the same total `try/except`: a bug in the reaper must never
 stop the concierge coming up, and this is the one of the four that sends
@@ -64,19 +64,19 @@ down.
 
 What 15 minutes gives up is the leisurely follow-up. Reply within the quarter
 hour and the message still lands in the job's own window; reply an hour later
-and it lands nowhere, and you respawn instead. Bosire took that trade
+and it lands nowhere, and you respawn instead. The owner took that trade
 explicitly. Lengthen it if you follow up more often than you run out of RAM.
 
 ### Why `waiting` is separate
 
-T7 sat blocked for 29 hours legitimately waiting for Bosire to answer a
+T7 sat blocked for 29 hours legitimately waiting for the owner to answer a
 question. Reaping that on the finished timer silently loses the question.
 
 So a `waiting` job gets `waiting_nudge_hours` (24h) before anything happens, then
 **re-sends its question** — quoting the text of its last message, which `notify`
 records on the row for exactly this — and only closes `waiting_grace_hours` (6h)
 after that if it is still unanswered. The nudge goes to the job's own
-conversation, never to the notifications channel: a job asking Bosire something
+conversation, never to the notifications channel: a job asking you something
 is the one class of traffic the channel split exists to protect.
 
 If the nudge fails to send, the job is not closed.
@@ -143,7 +143,7 @@ a line every five minutes for its whole grace period.
 
 ## Verified
 
-2026-08-29, driven by the real `\Bosire\concierge\Watchdog` scheduled task, not
+2026-08-29, driven by the real `\<user>\concierge\Watchdog` scheduled task, not
 by hand:
 
 ```

@@ -47,11 +47,16 @@ just demo          # then open http://127.0.0.1:8765/app at phone width
 
 ## Set it up
 
-You need Claude Code with a subscription, `tmux`, [`uv`](https://docs.astral.sh/uv/),
-Python 3.14+, a Telegram bot, a way to reach the machine from your phone
-([Tailscale](https://tailscale.com/)), and something that runs
-`concierge ensure-up` every five minutes. Step by step:
-**[docs/installation.md](docs/installation.md)**.
+You need:
+
+1. [Claude Code](https://docs.anthropic.com/en/docs/claude-code/setup), signed in with a Claude subscription ([step 1](docs/installation.md#1-claude-code))
+2. tmux, [uv](https://docs.astral.sh/uv/), [bun](https://bun.sh) and git ([step 2](docs/installation.md#2-tmux-uv-bun-and-git))
+3. This repo and a `concierge.toml` ([step 3](docs/installation.md#3-the-code))
+4. A Telegram bot and Claude Code's Telegram plugin ([steps 4 and 5](docs/installation.md#4-a-telegram-bot))
+5. Something that runs `concierge ensure-up` every five minutes ([step 7](docs/installation.md#7-keep-it-up))
+6. [Tailscale](https://tailscale.com/), to open the app on your phone ([step 8](docs/installation.md#8-the-app-on-your-phone))
+
+The full guide, with a check after each step: **[docs/installation.md](docs/installation.md)**.
 
 Jobs run with permission prompts bypassed. Read [why, and how to turn it off](docs/installation.md#permissions)
 before you start.

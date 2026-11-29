@@ -5,15 +5,30 @@ afterwards, on the commit where each stage was complete.
 
 ## Unreleased
 
+**Upgrading:** set `[app] owner` in `concierge.toml` to your name; jobs use it
+("Alex says: ..."). New installs no longer get a Sabbath notification mode;
+an existing one is kept.
+
 - **Card gallery:** [docs/cards.md](docs/cards.md) shows every kind of card
-  with the command that makes it. All of them are drawn by one file,
-  `concierge/cards.js`.
+  with the command that makes it. Each is drawn by its own file in
+  `concierge/web/static/cards/`.
 - `just demo` now has a thread for every card: photos, email, chat message,
   Open the browser, the close check and the usage bars. The email and chat
   cards are made up, and Send does nothing.
-- README cut down to the pitch, the quick start and links. Commands moved to
-  [docs/commands.md](docs/commands.md); setup and permissions to
-  [docs/installation.md](docs/installation.md).
+- **Step-by-step install guide** with a check after each step; the README lists
+  what you need and links to each step.
+- **Nothing personal is hard-coded any more.** Your name, timezone, location
+  (for sunset), extra icon shortcuts, allowed origins and the optional
+  `/brief` and `/vault` services are all `[app]` settings. See
+  [docs/configuration.md](docs/configuration.md#app).
+- **Code reorganised into packages** (`core`, `claude`, `jobs`, `app`,
+  `telegram`, `web`, `cli`, `extras`), and the largest files split up: the
+  dashboard, the CLI, sessions and threads. See
+  [docs/architecture.md](docs/architecture.md#modules).
+- Fixed: `concierge reap --dry-run` crashed on a job that had answered the
+  "anything left?" check.
+- Fixed: `concierge-transcribe` no longer needs a private secrets loader;
+  `OPENROUTER_API_KEY` in the environment is enough.
 
 ## 0.5.0 (2026-11-29): Photos, cards and a proper front door
 

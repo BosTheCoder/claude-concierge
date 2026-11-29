@@ -1,16 +1,16 @@
 # Links, not paths
 
-Bosire reads all of this on a phone, in Telegram. A message ending
+You read all of this on a phone, in Telegram. A message ending
 `2026-08-28-brefo-wedding-taxi/train-route.md` is a dead end there — there is no
-filesystem to open it from. GitHub renders markdown natively and he is signed
+filesystem to open it from. GitHub renders markdown natively and you are signed
 in, so a blob URL just works.
 
-So: **every file a job or the concierge points him at goes out as a GitHub URL.**
+So: **every file a job or the concierge points you at goes out as a GitHub URL.**
 
 ## The ordering, which is the whole problem
 
 A link to a file that has not been pushed yet is worse than the path it
-replaced: he taps it and gets a 404, and now he has neither the file nor the
+replaced: you tap it and get a 404, and now you have neither the file nor the
 path. So the push has to have already happened when the message arrives.
 
 It is tempting to leave that to the `Stop` hook — `~/.claude/hooks/claude-wip.sh`
@@ -24,7 +24,7 @@ sometimes loses, it is a race that loses every single time, by construction.
 
     write the file  →  git add <that file>  →  git commit  →  git push  →  send
 
-`concierge.publish.publish()` is that middle span. `tests/test_cli.py::
+`concierge.jobs.publish.publish()` is that middle span. `tests/test_cli.py::
 test_the_file_is_pushed_before_the_message_is_sent` pins the order.
 
 ## Deliberately narrow
@@ -71,7 +71,7 @@ push that fails offline or on auth, and any unexpected exception from git.
 
 ## What this does not do
 
-A link carries the detail; it does not replace the answer. If he has to act on
+A link carries the detail; it does not replace the answer. If you have to act on
 something, the thing to act on stays in the message and the link holds
 everything behind it. Both prompts say so. A reply that is nothing but a URL is
 a regression, not a feature.
