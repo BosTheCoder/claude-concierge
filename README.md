@@ -1,128 +1,144 @@
-# claude-concierge
+<div align="center">
 
-Message Claude Code from your phone. It triages what you asked for, spawns a
-real Claude Code session to do the work, and messages you back when it needs a
-decision or when it's done.
+# Claude Concierge
 
-The chat is a dispatcher, not a worker. Anything substantial becomes its own
-session in its own tmux window with its own Remote Control link, so a long job
-never blocks the next message and you can watch any of them live by tapping the
-link.
+**Hand Claude Code a job from your phone. It does the work in its own session and taps you only when it needs a decision.**
 
-```
-you  ▸ the calibre epubs have duplicate covers, can you sort it out
-bot  ▸ 👀
-bot  ▸ two questions: (1) dedupe by ISBN or by title+author? (2) delete the
-       losers or move them to a review folder?
-you  ▸ isbn, move them
-bot  ▸ on it — spawning a job
-bot  ▸ [A3] on it ▸ https://claude.ai/code/session_01ABC — tap it to watch
-       …
-bot  ▸ [A3] done — 27 books, 4 duplicates moved to review/
-       https://github.com/you/notes/blob/main/2026-08-05-calibre/report.md
-```
+[![Release](https://img.shields.io/github/v/release/BosTheCoder/claude-concierge?sort=semver)](https://github.com/BosTheCoder/claude-concierge/releases)
+[![Licence: MIT](https://img.shields.io/badge/licence-MIT-blue.svg)](LICENSE)
+![Python 3.14+](https://img.shields.io/badge/python-3.14%2B-3776ab.svg)
+![Claude Code](https://img.shields.io/badge/built%20for-Claude%20Code-d97757.svg)
 
-## Why it works this way
+<img src="docs/screenshots/home.png" width="240" alt="Thread list: jobs needing a decision float to the top">&nbsp;&nbsp;
+<img src="docs/screenshots/decision.png" width="240" alt="A decision: buttons for each option, Claude's pick starred, context and reasoning one tap away">&nbsp;&nbsp;
+<img src="docs/screenshots/cards.png" width="240" alt="Choosing between three quotes as a swipeable deck of cards">
 
-Three decisions carry most of the design.
+</div>
 
-**The chat session never does the work.** Channel events queue into one session
-in order, so a single long task there would block every other message you send.
-The concierge's whole job is to ask the clarifying questions, write the brief,
-and hand off.
+You send a message like *"sell my old road bike"* or *"find out why the checkout
+test is flaky"*. The concierge spawns a real Claude Code session for it, in its
+own tmux window, on your machine, with your repos and tools. Each job gets a
+thread in a phone app. You see a summary of where it stands, the key facts, and
+any decision it needs from you as buttons. Tap one and the job carries on.
 
-**A job's identity lives in an environment variable.** `CONCIERGE_JOB_ID` is set
-on the process at spawn. A system prompt does not survive context compaction and
-neither does the session name; an env var does. That's what lets a job that has
-been running for an hour still report to the right chat.
+Several jobs run at once, and none of them blocks the next message you send.
 
-**Jobs never see a chat id.** `concierge notify "done"` looks the destination up
-from the job id in the registry. There is no argument a confused model could get
-wrong, so a job structurally cannot message the wrong person.
+## What you get
 
-## How it fits together
+- **One thread per job.** Summary first, history folded away. A fixed facts card
+  on every thread: Next, Waiting on, Due, Money, Who, Decided, Link.
+- **Decisions are buttons.** Claude stars its pick and says why. *Ask about this*
+  and *Not now* take a question off your list without answering it. Every
+  answer has Undo.
+- **Cards for choices.** Three quotes, five listings, two hotels: each one a
+  swipeable card with photos, and a Pick button.
+- **Emails and chat messages it drafts for you** show up as editable cards. You
+  send them, it never does.
+- **Alerts by urgency.** FYI is silent, Needs me is a notification, Urgent rings
+  through Do Not Disturb, Critical is a full-screen alarm. Quiet-hours modes hold
+  everything below the level you allow.
+- **Works offline.** Replies and taps made with no signal wait in an outbox and
+  send when you're back.
+- **Live status.** A green dot when a job's Claude is mid-turn, and your Claude
+  usage for the session and the week at the top of the list.
+- **Attach anything.** Photos, files, screen recordings, or the phone's share
+  sheet straight into a new thread.
+- **It stays up.** A five-minute supervision tick restarts the concierge after a
+  reboot, reconnects sessions that dropped off Remote Control, and closes jobs
+  that have finished.
 
-```
-   Telegram
-      │
-      │  channel plugin (one getUpdates consumer per bot token)
-      ▼
-┌─────────────────────────────────────────────────────────┐
-│ tmux session "concierge"                                │
-│                                                         │
-│  window 0    the concierge — triage, questions, spawn   │
-│  window A3   job: claude --remote-control "[A3] title"  │
-│  window K7   job: claude --remote-control "[K7] title"  │
-└─────────────────────────────────────────────────────────┘
-      │                              ▲
-      │ notify (chat looked up       │ ensure-up, every 5 minutes
-      │ from the job id)             │ from your scheduler
-      ▼                              │
-   Telegram                    ┌─────┴──────────────────────┐
-                               │ supervisor  is it alive?   │
-                               │ rc sweep    still bridged? │
-                               │ heartbeat   did cron run?  │
-                               │ lanes       urgent work    │
-                               └────────────────────────────┘
-```
+<p align="center"><img src="docs/screenshots/working.png" width="240" alt="A job mid-turn: Working now, its latest message and the facts card"></p>
 
-`ensure-up` is the only thing your scheduler needs to call. It is idempotent and
-silent when healthy, so running it every five minutes costs nothing and is the
-actual guarantee that the concierge comes back after a reboot, a crash, or a
-Claude Code update. It carries four passengers, each wrapped so that a failure
-in one cannot stop the concierge from starting:
+## Try it in one minute
 
-- **[rc sweep](docs/remote-control.md):** sessions drop off Remote Control
-  silently. This finds them and reconnects them.
-- **[reaper](docs/reaping.md):** a finished job leaves its REPL open, holding
-  most of a gigabyte. This closes the window once the job has gone quiet — and
-  never closes one that is still working, or one blocked waiting on you.
-- **[heartbeat](docs/heartbeat.md):** watches scheduled work *elsewhere* and
-  tells you when a run didn't happen. A service's own dashboard cannot report
-  this, because the dashboard is inside the thing that stopped.
-- **[fast lanes](docs/fast-lanes.md):** work that has to happen within minutes
-  rather than at the next cron boundary.
-- **Scheduled jobs:** `concierge later <when> <title> <brief>` queues a brief; `ensure-up` spawns it as a normal job once it is due (UK time unless the time has an offset), reporting to the same chat. Fires once, never retried. Queue: `state/later.json`.
-- **Screen recordings:** the Screen to Claude phone app (BosTheCoder/screen-to-claude) POSTs an mp4 to `/claude/api/recording`; `concierge/recording.py` saves it under `~/.local/share/concierge/recordings/`, pulls a frame a second and a `[mm:ss]` transcript, and starts a "Screen rec: …" job in the default repo.
-- **Claude button:** any page on the tailnet host can start a job seeded with what it shows: load `/claude/claude.js`, call `claudeAsk({title, cwd, context})` from a ✦ button. Served by the dashboard; Tailscale Serve maps `/claude` to it. The `cwd` must be a repo in `concierge.toml`, opened in `claude` once so the folder is trusted. [Spec](docs/superpowers/specs/2026-10-30-claude-button-design.md).
-- **Task chats:** `/claude/tasks` shows his TickTick **Today** filter, **Next** (#next / #doing), TickFind-style search over every open task, and a pasted TickTick link opens that task. An open task shows its notes as Markdown (editable) and lets him triage it: due Today / Tomorrow / +1 week / a date / none, priority, Done, Won't do (`POST /api/tt/update`; refused with the latest copy if the task changed in TickTick since the page read it, by etag). Each task gets one Claude Code chat: the first tap starts it (session id chosen up front, `--session-id`); later taps open the same claude.ai link and resume the session if the reaper closed it. The task → session map is `state/task-chats.json` (job rows are pruned after 7 days). TickTick access, the shared cache of open tasks and his rules (which lists to hide, what Today and Next mean, where a task's chat starts) come from [ticktick-core](https://github.com/BosTheCoder/ticktick-core), shared with ticktick-triage and calmask; change a view in its `rules.toml`. Search is `search.js`, a port of Tickfind's that passes `tickfind/tests/search-cases.json` like both Tickfind apps do (`tests/test_search_js.py`). The page answers from the shared copy and refreshes it behind the reply when it's over 10 minutes old.
-- **Practice:** `/claude/practice` asks five interview questions at a time from his Notion bank (written rounds only: no Coding, Skip or Full run), Review Queue order then New. He reveals his saved answer and rates himself; the attempt is logged exactly as `/drill` logs one, and on a typed CV Defence answer he can ask drill's grader instead. Works with no signal: the deck lives in localStorage, the page is served cache-first, ratings wait in the outbox, and `state/practice.db` makes each one land once. Streak and reminder rules (Sabbath, 21:00–08:00, one a day via Telegram, riding `ensure-up`) are in `practice.py`. Spec: tasks/2026-11-22-duolingo-style-question-review.
-- **Offline:** `sw.js` (registered by `appbar.js`, scope `/`) gives every pane its last copy with no signal (network first, cached copy after 4 s). Tasks edits and thread answers/messages made offline wait in the `outbox` cache and send when the network is back; a pill above the bar shows what's waiting, refused, or sent in the last day (tap it for the list, each edit named), and a notification says when they go, once he taps 🔔 in that list. Starting or opening a Claude chat, Browser, Apps and Review (another origin) need the desktop. Panes on this address must not delete other apps' caches: they share Cache Storage.
-- **[dashboard](docs/dashboard.md):** the reaper only knows about jobs. This is
-  a page listing *every* Claude process on the machine — hand-started sessions
-  included — with what state each is in and a button to close the idle ones.
-  Reachable from a phone; the concierge's own session can never be closed
-  from it.
-
-The sweep, the reaper and the dashboard are on by default; the heartbeat and
-the lanes are no-ops with nothing configured.
-
-## Requirements
-
-- [Claude Code](https://claude.com/claude-code) with an active subscription
-- `tmux`
-- [`uv`](https://docs.astral.sh/uv/) and Python 3.14+
-- A Telegram bot token from [@BotFather](https://t.me/botfather)
-- Something that runs a command every five minutes: Task Scheduler, systemd
-  timers, cron
-
-Developed on WSL2; anything Linux-shaped with tmux should work. macOS is
-untested.
-
-## Install
+The demo serves the app with made-up threads. Nothing is spawned and no alert is sent.
 
 ```bash
 git clone https://github.com/BosTheCoder/claude-concierge
 cd claude-concierge
 uv sync
 cp concierge.example.toml concierge.toml
-$EDITOR concierge.toml          # at minimum, one [[repos]] entry
+just demo          # then open http://127.0.0.1:8765/app
 ```
 
-Then follow **[docs/installation.md](docs/installation.md)** for the Telegram
-bot, the channel plugin, and the scheduled tasks. Read the plugin section
-before you start it. There's one trap that fails completely silently, covered
-below.
+Make the browser window phone-sized: it's built for a phone.
+
+## How it works
+
+```
+ phone app  ──────────┐            ┌──────────────  Telegram
+ (threads, decisions) │            │
+                      ▼            ▼
+┌──────────────────────────────────────────────────────────┐
+│ tmux session "concierge"                                 │
+│                                                          │
+│  window 0    the concierge: triage, questions, spawn     │
+│  window A3   job: claude --remote-control "[A3] title"   │
+│  window K7   job: claude --remote-control "[K7] title"   │
+└──────────────────────────────────────────────────────────┘
+        │  jobs report with `concierge post / ask / summary`
+        ▼
+   state/threads.db ──▶ the app, and an alert at the right urgency
+```
+
+Three decisions carry most of the design.
+
+**The chat session never does the work.** Messages queue into one session in
+order, so a single long task there would block everything after it. The
+concierge asks the clarifying questions, writes a brief, and hands off.
+
+**A job's identity lives in an environment variable.** `CONCIERGE_JOB_ID` is set
+on the process at spawn. A system prompt doesn't survive context compaction and
+neither does the session name; an env var does. That's what lets a job that has
+been running for an hour still report to the right thread.
+
+**Jobs never see where their messages go.** `concierge post "done"` looks the
+thread up from the job id. There's no argument a confused model could get wrong,
+so a job can't message the wrong place. Decisions can only be answered by your
+tap (or by a delegation you set up), never by the job typing into its own
+question.
+
+## Set it up for real
+
+You need:
+
+- [Claude Code](https://claude.com/claude-code) with a subscription
+- `tmux`, [`uv`](https://docs.astral.sh/uv/) and Python 3.14+
+- Something that runs a command every five minutes (Task Scheduler, systemd timer, cron)
+- A way to reach the machine from your phone. It's developed against [Tailscale](https://tailscale.com/)
+- A Telegram bot from [@BotFather](https://t.me/botfather): the concierge's own chat runs over it
+
+Then:
+
+1. **Configure.** In `concierge.toml`, list the repos a job may run in. This is
+   a whitelist: a job asked to run anywhere else is refused.
+
+   ```toml
+   [[repos]]
+   name = "notes"
+   path = "~/notes"
+   github = "https://github.com/you/notes"
+   topics = "anything that isn't the app: research, errands, one-off questions"
+   default = true
+   ```
+
+   `topics` is pasted into the concierge's prompt, so write it the way you'd
+   explain the split to a new assistant. Every key: [docs/configuration.md](docs/configuration.md).
+
+2. **Schedule the tick.** Run `concierge ensure-up` every five minutes. It's
+   idempotent and silent when healthy, and it's the actual guarantee the
+   concierge comes back after a reboot or a crash. It also starts the app's
+   server on port 8787.
+
+3. **Open the app.** Put port 8787 on your tailnet (`tailscale serve`), set
+   `[app] base_url` in `concierge.toml` to that address, open `<base_url>/app`
+   on your phone and add it to the home screen.
+
+4. **Telegram.** The app's *New thread* starts a job directly; the Telegram bot
+   is how you chat with the concierge itself. Follow [docs/installation.md](docs/installation.md).
+   Read [the plugin section](docs/installation.md#the-telegram-plugin-must-stay-off-at-user-scope)
+   first: if the Telegram plugin is enabled at user scope, the next ordinary
+   `claude` session you open silently steals the bot from the concierge.
 
 Check it:
 
@@ -132,109 +148,88 @@ just up          # start the concierge; safe to run repeatedly
 just jobs
 ```
 
-## Configuration
-
-Everything installation-specific lives in `concierge.toml`, which is gitignored.
-`concierge.example.toml` is the annotated template. The essential part is the
-list of repos a job may run in:
-
-```toml
-[[repos]]
-name = "notes"
-path = "~/notes"
-github = "https://github.com/you/notes"
-topics = "anything that isn't the app — research, errands, one-off questions"
-default = true
-
-[[repos]]
-name = "app"
-path = "~/projects/app"
-github = "https://github.com/you/app"
-topics = "the web app — bugs, deploys, the database, anything about its users"
-```
-
-This is a whitelist, not a hint: a `cwd` that isn't listed is refused at spawn
-time. `topics` is prose because it's pasted into the concierge's system prompt,
-so write it the way you'd explain the split to a new assistant.
-
-Full reference: **[docs/configuration.md](docs/configuration.md)**.
-
 ## Commands
+
+What a job runs to talk to you:
+
+| | |
+|---|---|
+| `concierge post "<text>" [--urgency fyi\|needs\|urgent\|critical]` | a message in the job's thread |
+| `concierge ask "<question>" --option A --option B --recommend A` | a decision as buttons (`--context`, `--why`, `--card`, `--image`) |
+| `concierge summary "<text>"` | what you read first when you open the thread |
+| `concierge facts "Money=£400" "Due=Fri"` | the facts card |
+| `concierge close --note "<outcome>"` | done |
+
+What you (or the concierge) run:
 
 | | |
 |---|---|
 | `concierge jobs` | active jobs, one line each |
-| `concierge status A3` | one job and its Remote Control link |
-| `concierge spawn <title> <brief> <cwd> <chat>` | start a job (the concierge calls this) |
-| `concierge notify <text> [--file f] [--status s]` | report back (a job calls this; with no job id, a hand-started session) |
-| `concierge context <message_id>` | what a Telegram message was, who sent it, and their task folder |
-| `concierge recent` | recent messages with senders, recent jobs, recent task folders |
-| `concierge send <job id or session uuid> <text>` | pass a message to a running job or tmux session, verified |
-| `concierge respawn A3` | restart a job the reboot interrupted, from its stored brief |
-| `concierge kill A3` | close a job's window |
-| `concierge ensure-up` | the whole supervision tick — what your scheduler runs |
-| `concierge sessions` | which sessions have dropped off Remote Control |
-| `concierge rc` | put them back |
-| `concierge rc-server` | keep this machine in the Claude app's device list |
-
-From chat, `/jobs`, `/status A3`, `/kill A3`, `respawn A3` and `/sessions` do
-the same things.
-
-## The trap that costs an afternoon
-
-**Telegram allows exactly one `getUpdates` consumer per bot token**, and the
-channel plugin starts a poller in *every* Claude Code session that loads it. If
-you enable the plugin at user scope, the next ordinary `claude` session you open
-at your desk will SIGTERM the concierge's poller and take the bot over, with no
-error in either session. Messages get the 👀 reaction and no reply, or nothing
-at all.
-
-So the plugin must stay **disabled** at user scope. The concierge switches it on
-for its own session only, with `--settings '{"enabledPlugins":{...}}'`. See
-[docs/installation.md](docs/installation.md#the-telegram-plugin-must-stay-off-at-user-scope).
+| `concierge spawn <title> <brief> <cwd> <chat>` | start a job |
+| `concierge later <when> <title> <brief>` | start a job at a set time |
+| `concierge send <job> <text>` | type a message into a running job, verified |
+| `concierge respawn A3` / `kill A3` | restart a job from its brief / close it |
+| `concierge ensure-up` | the supervision tick |
+| `concierge dash` | the server behind the app and the sessions dashboard |
 
 ## Permissions
 
-Both the concierge and its jobs run with `--permission-mode bypassPermissions`.
-This is a deliberate trade and you should decide about it yourself.
+Jobs run with `--permission-mode bypassPermissions`. Decide about this yourself.
 
-The original design relayed each permission prompt to the phone. In practice one
-ordinary job produced more prompts than a chat window can carry, and a prompt
-nobody answers is a hung job. Bypass is what makes the thing usable from a
-phone; it also means a job can do anything you can do.
+The first version relayed each permission prompt to the phone. One ordinary job
+produced more prompts than anyone would answer, and an unanswered prompt is a
+hung job. Bypass is what makes it usable from a phone; it also means a job can
+do anything you can.
 
-Two things reduce the blast radius. Jobs may only run in the repos listed in
-`concierge.toml`. And the job system prompt tells them to stop and ask, rather
-than act, for anything outward or irreversible the brief didn't call for:
-sending mail, writes to your accounts, force pushes, deletions.
+Two things limit the blast radius. Jobs only run in the repos listed in
+`concierge.toml`. And the job prompt tells them to stop and ask before anything
+outward or irreversible the brief didn't call for: sending mail, writing to your
+accounts, force pushes, deletions.
 
 If that's not a trade you want, `CONCIERGE_PERMISSION_MODE=auto` steps back to
-classifier-gated prompts, which only interrupt on genuinely risky calls.
+classifier-gated prompts.
+
+## More
+
+On the same five-minute tick, each isolated so one failing can't stop the rest:
+
+- **[Remote Control sweep](docs/remote-control.md):** finds sessions that silently dropped off Remote Control and reconnects them.
+- **[Reaper](docs/reaping.md):** closes a finished job's window (each holds most of a gigabyte), never one that's working or waiting on you.
+- **[Heartbeat](docs/heartbeat.md):** tells you when scheduled work elsewhere didn't run.
+- **[Fast lanes](docs/fast-lanes.md):** work that has to happen within minutes, not at the next cron boundary.
+
+And beside the app:
+
+- **[Sessions dashboard](docs/dashboard.md):** every Claude process on the machine, what state it's in, and a button to close the idle ones.
+- **Claude button:** any page on your tailnet can start a job seeded with what it shows. Load `/claude/claude.js` and call `claudeAsk({title, cwd, context})`. [Spec](docs/superpowers/specs/2026-10-30-claude-button-design.md).
+- **Screen recordings:** POST an mp4 to `/claude/api/recording` and it becomes a job with a frame a second and a timestamped transcript.
+
+Some panes (TickTick tasks, interview practice, a morning brief) are wired to the
+author's own tools. Read them as examples rather than features.
 
 ## Docs
 
-- [Installation](docs/installation.md) — bot, plugin, scheduled tasks
-- [Configuration](docs/configuration.md) — every key in `concierge.toml`
-- [Architecture](docs/architecture.md) — what each module does and why
-- [Remote Control](docs/remote-control.md) — the three things called "remote control"
-- [Heartbeat](docs/heartbeat.md) — watching scheduled work from outside
-- [Fast lanes](docs/fast-lanes.md) — minute-latency work on the supervision tick
-- [Reaping](docs/reaping.md) — closing a job's window when it has stopped working
-- [Dashboard](docs/dashboard.md) — every Claude process on the box, and how it
-  decides whether one is still working
-- [Links](docs/links.md) — why every file arrives as a GitHub URL, and the
-  ordering that keeps it from 404ing
-- [Notifications](docs/notifications.md) — keeping the machine's own noise out of
-  the conversation
-- [Message log](docs/message-log.md) — how a reply is traced back to the session
-  and folder behind the message it answers
+[Installation](docs/installation.md) ·
+[Configuration](docs/configuration.md) ·
+[Architecture](docs/architecture.md) ·
+[The app](docs/threads.md) ·
+[Remote Control](docs/remote-control.md) ·
+[Reaping](docs/reaping.md) ·
+[Dashboard](docs/dashboard.md) ·
+[Heartbeat](docs/heartbeat.md) ·
+[Fast lanes](docs/fast-lanes.md) ·
+[Links](docs/links.md) ·
+[Notifications](docs/notifications.md) ·
+[Message log](docs/message-log.md)
 
 ## Status
 
-This runs a single-user setup daily and has since August 2026. It is not
-packaged, versioned or supported, and it assumes one person with one bot on one
-machine. Issues and pull requests are welcome; treat it as something to read and
-adapt rather than something to depend on.
+Runs a single-user setup every day, and has since August 2026. Developed on
+WSL2; anything Linux with tmux should work, macOS is untested. Some of the
+wording in prompts and docs still assumes the author is the one reading.
+What changed in each release is in [CHANGELOG.md](CHANGELOG.md).
+
+Issues and pull requests are welcome.
 
 ## Licence
 

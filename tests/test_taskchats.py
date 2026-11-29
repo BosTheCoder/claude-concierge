@@ -2,6 +2,10 @@
 
 from pathlib import Path
 
+import pytest
+
+pytest.importorskip("ticktick_core")  # unpublished; see bin/concierge
+
 from concierge import registry, spawn, taskchats
 
 

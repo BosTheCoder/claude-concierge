@@ -14,4 +14,9 @@ REPO="$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/.." && pwd)"
 # node) and bun.
 export PATH="$HOME/.local/bin:/home/linuxbrew/.linuxbrew/bin:/opt/homebrew/bin:$HOME/.bun/bin:$PATH"
 
-exec uv run --project "$REPO" python -m concierge.cli "$@"
+# The Tasks pane needs ticktick-core, which isn't published: used when it's checked
+# out beside this repo, and everything else runs without it.
+WITH=()
+[ -d "$REPO/../ticktick-core" ] && WITH=(--with-editable "$REPO/../ticktick-core")
+
+exec uv run --project "$REPO" "${WITH[@]}" python -m concierge.cli "$@"

@@ -1,0 +1,108 @@
+# Changelog
+
+What changed in each release, newest first. Versions before 0.5.0 were tagged
+afterwards, on the commit where each stage was complete.
+
+## 0.5.0 (2026-11-29): Photos, cards and a proper front door
+
+**Upgrading:** `ticktick-core` is no longer a dependency. A fresh clone now
+installs with a plain `uv sync`. If you use the Tasks pane, keep `ticktick-core`
+checked out beside this repo and `bin/concierge` picks it up.
+
+### New
+- **Try it without setting anything up:** `just demo` serves the app with
+  made-up threads. Nothing is spawned and no alert is sent.
+- **Cards for choices.** `concierge ask --card <file.md>` per thing being
+  chosen between: a swipeable deck under the question, full screen on tap, with
+  photos and a Pick button.
+- **Photos in threads.** `post` and `ask` take `--image`, shown as a swipeable
+  strip with a full-screen gallery.
+- **Attach any file** to a reply or a new thread: pick, paste or drop.
+- **Share sheet:** share photos or files from the phone straight into a new
+  thread, or send them to an open one.
+- **Skills from the app:** type `/` at the start of a message to pick one of
+  your Claude Code skills; the job is told to run it.
+- **Claude usage card** at the top of the list: session and week bars with a
+  marker for how much of the window has gone, and a Needs-me alert the first
+  time either passes 80%.
+- **Working indicator:** a thread whose Claude is mid-turn shows a pulsing green
+  dot; the thread page says working, waiting, or not running.
+- **Notes on decisions:** add a note to any answered decision. An option like
+  "No, here's why" opens the note box straight after the tap.
+- **Ask about this / Not now** take a decision off your list until the job
+  revises it back. *Bring back* reopens it.
+- A sign-in that's waiting on you gets an *Open the browser* button.
+
+### Fixed
+- A reply to a job whose window has closed resumes its session first, instead
+  of failing with "no input box".
+- A tap or message that didn't reach its job is sent again with the next
+  delivery to that thread, and on respawn.
+- Respawning a job keeps its thread instead of starting a new one.
+- Coming back from the file picker no longer wipes the attachment and text.
+- Alarms say they're from Concierge, so they can be told apart from calendar
+  alerts.
+
+### Docs
+- README rewritten around the app, with screenshots and a quick start.
+
+## 0.4.0 (2026-11-20): The Concierge app
+
+The phone app replaces Telegram as the main way to talk to jobs.
+
+- **Threads:** one per job. Opens on a summary and what's waiting on you;
+  history folded; a facts card with the same rows on every thread.
+- **Decisions only by your tap** (or a delegation you set). Jobs run without
+  Claude Code's question menu, so a stray Enter can't answer one.
+- Decisions carry their own context and reasoning; jobs revise, replace or
+  withdraw them as things change. *Explain* and *Ask about this*.
+- **Undo** on every answer: a 10-second hold before it reaches the job, and
+  after that Undo reopens it and tells the job to reverse what it can.
+- **Alerts by urgency** (FYI, Needs me, Urgent, Critical) and quiet-hours modes.
+- **Email cards** and **chat cards:** a job's Gmail draft or WhatsApp/Beeper
+  message shows in its thread, editable, and you send it.
+- **Offline:** every pane opens from its last copy; replies and edits wait in an
+  outbox and send when you're back online.
+- **Screen recordings:** POST an mp4 (or a zip of screenshots) and it becomes a
+  job, with a frame a second and a timestamped transcript.
+- Installable as one phone app, with a bottom bar for the other panes and a
+  desktop layout at 1100px and up.
+- The reaper asks a finished job whether anything is left, then closes it;
+  archiving a thread closes its job.
+- Ctrl/Cmd+Enter sends on every pane.
+
+## 0.3.0 (2026-11-10): Claude button and scheduled jobs
+
+- **Claude button:** any page on your tailnet can start a job seeded with what
+  it shows, via `/claude/claude.js` and `POST /api/spawn`.
+- **`concierge later <when> <title> <brief>`** queues a job to start at a set
+  time, run by the supervision tick.
+- The Remote Control server never restarts on a pane it can't read.
+
+## 0.2.0 (2026-10-03): Dashboard and reaper
+
+- **Sessions dashboard:** every Claude process on the machine, what state it's
+  in, and a button to close the idle ones. Installable on a phone.
+- **Reaper:** closes a job's window once it has stopped working, never one
+  that's busy or waiting on you.
+- The machine's own noise goes to its own Telegram chat, away from the
+  conversation.
+- Links are pushed before they're sent, so a GitHub link never 404s.
+- Messages to jobs are submitted reliably and checked to have left the input
+  box; a starting job's input box is waited for.
+- A Telegram reply is traced back to the session and folder that sent the
+  message it answers.
+- Voice-note transcription; the concierge spawns by default instead of asking.
+
+## 0.1.0 (2026-08-18): First public version
+
+- Message Claude Code from Telegram. The concierge triages, asks clarifying
+  questions, and spawns each job as its own Claude Code session in tmux, with
+  its own Remote Control link.
+- Job identity in `CONCIERGE_JOB_ID`, so it survives compaction; jobs report
+  with `concierge notify` and never see a chat id.
+- `ensure-up`: an idempotent supervision tick that restarts the concierge,
+  reconciles orphans and respawns jobs a reboot killed.
+- Remote Control sweep and server keeper; heartbeat for scheduled work
+  elsewhere; fast lanes for minute-latency work.
+- Config in `concierge.toml`, with a repo whitelist; MIT licence.

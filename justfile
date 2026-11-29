@@ -17,3 +17,7 @@ rc-server:
 # The session dashboard — every Claude process on the box, in a page.
 dash:
     uv run python -m concierge.cli dash
+
+# The app with made-up threads, to try it or take screenshots. Spawns nothing, sends no alerts.
+demo port="8765":
+    uv run python -m concierge.demo {{port}}

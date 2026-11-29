@@ -2,7 +2,7 @@
 
 import pytest
 
-import ticktick_core
+ticktick_core = pytest.importorskip("ticktick_core")
 
 from concierge import ticktick
 

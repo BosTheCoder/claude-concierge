@@ -10,8 +10,11 @@ from __future__ import annotations
 import threading
 import time
 
-import ticktick_core as core
-from ticktick_core import call  # noqa: F401 - taskchats uses ticktick.call
+try:
+    import ticktick_core as core
+    from ticktick_core import call  # noqa: F401 - taskchats uses ticktick.call
+except ImportError:  # optional, unpublished: only the Tasks pane needs it (see bin/concierge)
+    core = call = None
 
 CACHE_SECONDS = 600
 _state: dict = {"error": None, "failed_at": 0.0}

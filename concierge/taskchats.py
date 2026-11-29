@@ -12,7 +12,10 @@ import json
 from datetime import datetime, timezone
 from pathlib import Path
 
-from ticktick_core.rules import repo_for
+try:
+    from ticktick_core.rules import repo_for
+except ImportError:  # optional, unpublished: only the Tasks pane needs it (see bin/concierge)
+    repo_for = None
 
 from concierge import config, registry, spawn, ticktick, tmuxctl
 
