@@ -13,7 +13,7 @@ function fold(m, key, label) {
 function opts(m) {
   if (!m.options) return "";
   if (m.answer !== null && m.answer !== undefined)
-    return m.kind === "draft" || m.kind === "chat" ? `<div class="answered${m.answered_by === "withdrawn" ? " withdrawn" : ""}">${esc(m.answer)}</div>`
+    return m.kind === "draft" || m.kind === "chat" || m.kind === "basket" ? `<div class="answered${m.answered_by === "withdrawn" ? " withdrawn" : ""}">${esc(m.answer)}</div>`
       : m.answered_by === "withdrawn" ? `<div class="answered withdrawn">Withdrawn: ${esc(m.answer)}</div>`
       : m.answered_by === "parked" ? `<div class="answered withdrawn">${m.answer === "Set aside" ? "Set aside: Claude carries on without it" : "Off your list while Claude answers"}${m.state === "failed" ? ` · ⚠ not delivered: ${esc(m.error || "")}` : ""} <button class="btn ghost" data-back="${m.id}">Bring back</button></div>`
       : m.answered_by === "claude"

@@ -30,7 +30,7 @@ from concierge.jobs import skills
 DB_FILE = config.REPO / "state" / "threads.db"
 LEVELS = ("fyi", "needs", "urgent", "critical")
 QUIET_DAYS = 3
-CARDS = ("draft", "chat")  # an email / a chat message they edit and send themselves
+CARDS = ("draft", "chat", "basket")  # an email / a chat message they edit and send themselves / a basket they pay for
 UNDO_SECONDS = 10  # their answer waits this long before it goes to the job, so Undo can take it back quietly
 # The facts card has the same rows on every thread, in this order. A job that wants
 # another row is told these; anything else belongs in the summary.
@@ -361,6 +361,37 @@ def card_sent(db, msg_id: int, *, answer: str, told: str, submitter=None) -> str
     db.execute("UPDATE messages SET answer=?, answered_by='me', answered_at=?, state='picked' WHERE id=?",
                (answer, _iso(now()), msg_id))
     return _tell(db, thread, msg_id, told + " It is sent: log it, don't send it again.", submitter=submitter)
+
+
+def basket_total(b: dict) -> float:
+    return round(sum(i["price"] * i["qty"] for i in b["items"]) + sum(x["amount"] for x in b.get("extras", [])), 2)
+
+
+def basket_answer(db, msg_id: int, qty: dict, *, pay: bool, submitter=None) -> str | None:
+    """Their Pay or Update on a basket card, with the quantities they set. The basket keeps their
+    quantities, and the job gets the whole list: what to change in the shop's basket, and whether to pay."""
+    msg, thread = _decision(db, msg_id)
+    if msg["kind"] != "basket":
+        raise ValueError("not a basket")
+    b = json.loads(msg["body"])
+    was = {str(i["id"]): i["qty"] for i in b["items"]}
+    for i in b["items"]:
+        n = qty.get(str(i["id"]), i["qty"])
+        if not isinstance(n, int) or not 0 <= n <= 99:
+            raise ValueError(f"bad quantity for {i['name']}")
+        i["qty"] = n
+    c, total = b.get("currency", "£"), basket_total(b)
+    changes = [f"{i['name']} [{i['id']}]: {was[str(i['id'])]} -> {i['qty']}" for i in b["items"] if i["qty"] != was[str(i["id"])]]
+    answer = f"Pay {c}{total:.2f}" if pay else "Update the basket"
+    db.execute("UPDATE messages SET body=?, answer=?, answered_by='me', answered_at=?, state='picked' WHERE id=?",
+               (json.dumps(b), answer, _iso(now()), msg_id))
+    owner = config.SETTINGS.app.owner
+    told = (f'Basket "{msg["text"]}": {owner} chose "{answer}". '
+            + (f"Changes first: {'; '.join(changes)}. " if changes else "No changes to the items. ")
+            + ("Make the shop's basket match, then pay if its total is within a pound of "
+               f"{c}{total:.2f} and no new charge appeared; otherwise send the basket again." if pay else
+               "Make the shop's basket match, then send the basket again with the shop's real prices and total."))
+    return _tell(db, thread, msg_id, told, submitter=submitter)
 
 
 def park(db, msg_id: int, why: str, *, cards: bool = False) -> bool:

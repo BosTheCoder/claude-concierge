@@ -69,6 +69,22 @@ concierge message '!chatid:beeper.local' "yeahh I'm in, might be 10 mins late"
 
 <img src="screenshots/cards/message.png" width="320" alt="Message card">
 
+## Basket
+
+Something to pay for: each item with its photo, price and − / + to change how
+many, and the total as you go. Tap a photo or name for the product page and its
+other photos. Pay takes two taps; the job gets the quantities back, makes the
+shop's basket match, then pays.
+
+```bash
+concierge basket basket.json --question "ASDA, Wed 2 Dec 6-7pm"
+```
+
+The file: `{"currency": "£", "items": [{"id", "name", "price", "qty", "image", "url"}], "extras": [{"label": "Delivery", "amount": 3.25}]}`.
+`image` is a path or a URL.
+
+<img src="screenshots/cards/basket.png" width="320" alt="Basket card">
+
 ## Open the browser
 
 For a sign-in or a payment the job can't do. The button opens the job's tab in

@@ -7,6 +7,7 @@ nothing reaches Telegram, and no job is spawned or typed to.
 from __future__ import annotations
 
 import dataclasses
+import json
 import tempfile
 from datetime import timedelta
 from pathlib import Path
@@ -70,6 +71,16 @@ SAMPLES = [
      {"Next": "Send the appeal", "Due": "Within 28 days of 20 Nov", "Money": "£65 charge"},
      [("job", "Email to parking.appeals@example.gov.uk: Appeal PCN AB12345678",
        {"kind": "draft", "ref": "demo-draft", "options": ["Send"], "urgency": "needs"})]),
+    ("Weekly shop", 15,
+     "Basket filled from your list.",
+     {"Next": "Pay", "Waiting on": "You", "Money": "£24.38"},
+     [("job", "Tesco, Monday 18:00 to 19:00",
+       {"kind": "basket", "options": ["Pay", "Update the basket"], "urgency": "needs",
+        "body": json.dumps({"currency": "£", "extras": [{"label": "Delivery", "amount": 3.5}], "items": [
+            {"id": "1", "name": "Oat milk 1L", "price": 1.6, "qty": 4, "image": None, "url": "#"},
+            {"id": "2", "name": "Ground coffee 227g", "price": 4.25, "qty": 2, "image": None, "url": "#"},
+            {"id": "3", "name": "Bananas, loose", "price": 0.19, "qty": 6, "image": None, "url": "#"},
+            {"id": "4", "name": "Chickpeas 400g", "price": 0.41, "qty": 6, "image": None, "url": "#"}]})})]),
     ("Five-a-side on Thursday", 50,
      "Sam asked if you're in for Thursday. Your calendar is free after 18:30.",
      {"Next": "Reply to Sam", "Who": "Sam"},

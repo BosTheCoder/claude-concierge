@@ -208,6 +208,60 @@ def message_cmd(
     _nudge_summary(th)
 
 
+def _photo(ref: str, base: Path) -> str:
+    """A basket item's photo, copied into the app's store: a path (relative to the basket file) or a URL."""
+    if not re.match(r"https?://", ref):
+        return _media(base / ref)
+    import tempfile
+    import urllib.request
+
+    req = urllib.request.Request(ref, headers={"User-Agent": "Mozilla/5.0"})
+    with urllib.request.urlopen(req, timeout=20) as r:
+        data, kind = r.read(), r.headers.get_content_subtype()
+    ext = {"jpeg": ".jpg", "png": ".png", "webp": ".webp", "gif": ".gif"}.get(kind, Path(ref.split("?")[0]).suffix or ".jpg")
+    with tempfile.TemporaryDirectory() as d:
+        f = Path(d) / f"photo{ext}"
+        f.write_bytes(data)
+        return _media(f)
+
+
+@app.command("basket")
+def basket_cmd(
+    file: str = typer.Argument(..., help='A JSON file: {"currency": "£", "items": [{"id", "name", "price" (each), "qty", '
+                               '"image" (path or URL), "url" (the product page)}], "extras": [{"label": "Delivery", "amount": 3.25}]}'),
+    question: str = typer.Option(..., help="One line: what it is, where it goes, when (\"ASDA, Wed 2 Dec 6-7pm\")"),
+    context: str = typer.Option(None, help="Anything else they need: a minimum spend, what you left out and why"),
+    thread: str = typer.Option(None),
+    urgency: str = typer.Option("needs"),
+    replaces: list[int] = typer.Option(None, "--replaces", help="Decision id(s) this basket overtakes: withdrawn"),
+):
+    """A basket for them to pay for: each item with its photo (tap opens the product page) and - / + to
+    change how many. They tap Pay or Update the basket, and you get the quantities back as a message.
+    Running it again replaces the open basket in this thread."""
+    from concierge.app import threads
+
+    f = Path(file).expanduser().resolve()
+    try:
+        b = json.loads(f.read_text())
+        for i in b["items"]:
+            i["id"], i["price"], i["qty"] = str(i["id"]), float(i["price"]), int(i["qty"])
+            i["image"] = _photo(i["image"], f.parent) if i.get("image") else None
+        b["extras"] = [{"label": x["label"], "amount": float(x["amount"])} for x in b.get("extras", [])]
+    except (OSError, ValueError, KeyError, TypeError) as exc:
+        raise typer.BadParameter(f"bad basket file {file}: {exc}") from None
+    with threads.connect() as db:
+        th = _open_thread(db, thread)
+        mid = threads.post(db, th, question, urgency=urgency, kind="basket", options=["Pay", "Update the basket"],
+                           context=context, body=json.dumps(b))
+        stale = [r["id"] for r in threads.open_decisions(db, th["id"]) if r["kind"] == "basket" and r["id"] != mid]
+        for old in [*stale, *(replaces or [])]:
+            threads.withdraw(db, old, f"replaced by decision {mid}")
+    c = b.get("currency", "£")
+    typer.echo(f"basket card in thread {th['id']} (decision {mid}), {c}{threads.basket_total(b):.2f}; "
+               "their Pay or Update arrives as a message with the quantities.")
+    _nudge_summary(th)
+
+
 @app.command("decisions")
 def decisions_cmd(thread: str = typer.Option(None)):
     """Your open decisions, oldest first: check none is stale before you ask another."""

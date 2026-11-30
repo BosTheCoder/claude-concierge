@@ -329,6 +329,11 @@ def post(path: str, body: dict, *, lock=None, finish=None) -> tuple[int, dict]:
             except RuntimeError as exc:
                 return 502, {"ok": False, "error": str(exc)}
             _bg(threads.card_sent, msg["id"], answer=answer, told=told)
+        elif action == "basket":
+            msg, _ = threads._decision(db, int(body["msg"]))
+            if msg["kind"] != "basket" or msg["thread"] != tid or not isinstance(body.get("qty"), dict):
+                return 400, {"ok": False, "error": "not a basket in this thread"}
+            _bg(threads.basket_answer, msg["id"], body["qty"], pay=bool(body.get("pay")))
         elif action == "undo":
             _bg(threads.undo, int(body["msg"]))
         elif action == "setaside":
