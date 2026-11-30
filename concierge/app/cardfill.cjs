@@ -18,10 +18,13 @@ const FIELDS = {
   year: ['[autocomplete="cc-exp-year"]', 'select[name*="year" i]', 'input[name*="year" i]', 'select[id*="year" i]', 'input[id*="year" i]'],
   cvc: ['[autocomplete="cc-csc"]', '[data-elements-stable-field-name="cardCvc"]', 'input[name*="cvc" i]', 'input[name*="cvv" i]',
         'input[name*="csc" i]', 'input[name*="securitycode" i]', 'input[name*="security_code" i]', 'input[id*="cvc" i]', 'input[id*="cvv" i]',
-        'input[id*="securitycode" i]', 'input[id*="security-code" i]', 'input[aria-label*="security code" i]', 'input[placeholder*="CVC" i]', 'input[placeholder*="CVV" i]'],
+        'input[id*="securitycode" i]', 'input[name*="securitynumber" i]', 'input[id*="securitynumber" i]', 'input[id*="security-code" i]', 'input[aria-label*="security code" i]', 'input[placeholder*="CVC" i]', 'input[placeholder*="CVV" i]'],
   name: ['[autocomplete="cc-name"]', 'input[name*="cardholder" i]', 'input[name*="nameoncard" i]', 'input[name*="name_on_card" i]',
          'input[id*="cardholder" i]', 'input[id*="nameoncard" i]', 'input[placeholder*="name on card" i]', 'input[aria-label*="name on card" i]'],
 };
+// When no selector hits, the field's visible label: "Card Number*", "Security Number (CVV2)*" (Ticketmaster UK).
+// Inputs only, so "End Date" on a month <select> can't be taken for a whole-expiry box.
+const LABELS = {number: /card\s*(number|no)/i, cvc: /security\s*(code|number)|cvv|cvc|csc/i, name: /card\s*holder|name\s*on\s*card/i};
 const say = o => process.stdout.write(JSON.stringify(o) + "\n");
 const fail = error => { say({ok: false, error}); process.exit(0); };
 
@@ -32,6 +35,11 @@ async function find(page, kind) {
       const n = await all.count().catch(() => 0);
       for (let i = 0; i < n; i++)
         if (await all.nth(i).isVisible().catch(() => false)) return all.nth(i);
+    }
+  if (LABELS[kind])
+    for (const frame of page.frames()) {
+      const el = frame.locator("input").and(frame.getByLabel(LABELS[kind])).first();
+      if (await el.isVisible().catch(() => false)) return el;
     }
   return null;
 }
@@ -64,10 +72,17 @@ async function main() {
   if (!text.replace(/,/g, "").includes(job.amount)) fail(`The checkout doesn't show ${job.amount}. Claude needs to send a new Pay card.`);
 
   const number = await find(page, "number"), cvc = await find(page, "cvc");
-  if (!number || !cvc) fail("Couldn't find where the card number goes on this checkout. Pay in the browser instead.");
+  if (!number) fail("Couldn't find where the card number goes on this checkout. Pay in the browser instead.");
+  if (!cvc) fail("Couldn't find where the security code goes on this checkout. Pay in the browser instead.");
   const exp = await find(page, "exp"), month = exp ? null : await find(page, "month"), year = exp ? null : await find(page, "year");
   if (!exp && !(month && year)) fail("Couldn't find where the expiry date goes on this checkout. Pay in the browser instead.");
   const name = card.name ? await find(page, "name") : null;
+  // Some checkouts (Ticketmaster UK) want the card type picked from a list first.
+  const brand = /^4/.test(card.number) ? "Visa" : /^(5[1-5]|2[2-7])/.test(card.number) ? "Mastercard" : /^3[47]/.test(card.number) ? "American Express" : null;
+  for (const frame of page.frames()) {
+    const kind = frame.locator("select").and(frame.getByLabel(/card\s*type/i)).first();
+    if (brand && await kind.isVisible().catch(() => false)) { await kind.selectOption({label: brand}).catch(() => {}); break; }
+  }
   try {
     await type(number, card.number);
     // "08/28": masked fields skip the slash they add themselves; a plain 4-character field gets digits only.
