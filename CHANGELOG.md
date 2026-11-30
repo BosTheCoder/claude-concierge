@@ -11,6 +11,9 @@ an existing one is kept. Three more `[app]` settings replace what used to be
 built in: `panes` (Brief, Money and Inbox are no longer bottom-bar panes unless
 you list them), `gdraft` (email cards are off without it) and `voice`.
 
+- **Ask Claude on a card** hands the job the card as it is on screen, unsent edits
+  included: message text, email From/To/Cc/Subject/text, form answers, basket
+  quantities, the way to pay (never a typed card).
 - **Pay card** (`concierge pay`): every payment waits for one. Pick how to pay,
   or type a card on the phone: the server types it into the checkout in the
   shared browser and presses pay, so the job never sees it. Needs the new
