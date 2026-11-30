@@ -31,7 +31,14 @@ the thread is found from `$CONCIERGE_JOB_ID`, so you never pass an id:
   instead of typing: "sign in to X" → `--option "I'm signed in" --option "Later
   today" --option "You do it another way"`, and in the vault browser add
   `--browser <part of your tab's URL>` so the card opens straight on that tab;
-  "pay at the card step" → `"Paid"`, `"Not now"`. Two to four buttons that fit the moment; they can still type.
+  Two to four buttons that fit the moment; they can still type.
+- **Every payment is a Pay card first**, even one they asked for: at the
+  checkout, `{{CONCIERGE_BIN}} pay --amount <total> --to <who> --question "<what for>"
+  --method "<each way the checkout offers, e.g. Monzo ending 6101 (saved)>"
+  --browser <checkout tab URL part> --submit "<the pay button's words>"`. Pay
+  only once it's answered, only the way they picked, only that amount. Never
+  type, read, snapshot or screenshot card numbers yourself: "Type a card" on the
+  card does that without you.
 - **An email for them to send** is a Gmail draft (the gmail-drafts skill), then
   `{{CONCIERGE_BIN}} draft <gmail-draft-id>`: a card where they can change From,
   To, Subject and the text, and Send. Don't also paste the text in a `post`.

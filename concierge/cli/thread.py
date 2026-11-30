@@ -245,7 +245,8 @@ def basket_cmd(
     replaces: list[int] = typer.Option(None, "--replaces", help="Decision id(s) this basket overtakes: withdrawn"),
 ):
     """A basket for them to pay for: each item with its photo (tap opens the product page) and - / + to
-    change how many. They tap Pay or Update the basket, and you get the quantities back as a message.
+    change how many. They tap Checkout or Update the basket, and you get the quantities back as a message.
+    Checkout isn't payment: at the checkout you send a Pay card (concierge pay) and pay only once it's answered.
     Running it again replaces the open basket in this thread."""
     from concierge.app import threads
 
@@ -266,7 +267,7 @@ def basket_cmd(
         _overtake(db, [*stale, *(replaces or [])], f"replaced by decision {mid}")
     c = b.get("currency", "£")
     typer.echo(f"basket card in thread {th['id']} (decision {mid}), {c}{threads.basket_total(b):.2f}; "
-               "their Pay or Update arrives as a message with the quantities.")
+               "their Checkout or Update arrives as a message with the quantities.")
     _nudge_summary(th)
 
 
@@ -303,6 +304,50 @@ def form_cmd(
             threads.withdraw(db, old, f"replaced by decision {mid}")
     typer.echo(f"form card in thread {th['id']} (decision {mid}), {len(fields)} fields; "
                "their Save arrives as a message with every field's final answer.")
+    _nudge_summary(th)
+
+
+@app.command("pay")
+def pay_cmd(
+    amount: float = typer.Option(..., help="What they'll be charged, all in: 24.38"),
+    to: str = typer.Option(..., help="Who gets the money: the shop or the person"),
+    question: str = typer.Option(..., help='One line: what it is for ("ASDA groceries, Wed 2 Dec 6-7pm")'),
+    method: list[str] = typer.Option(None, "--method", help='A way to pay the checkout offers, repeat for each: '
+                                     '"Monzo ending 6101 (saved at ASDA)", "PayPal". Not card numbers: brand and last four at most'),
+    recommend: str = typer.Option(None, help="The method picked when the card opens (one of --method)"),
+    browser: str = typer.Option(None, "--browser", help="Part of the checkout tab's URL in the shared browser. Adds "
+                                "\"I'll pay in the browser\", and with --submit, \"Type a card\""),
+    submit: str = typer.Option(None, help='The checkout\'s final button, as it reads ("Place order", "Pay now"): '
+                               "Concierge presses it after typing their card in"),
+    context: str = typer.Option(None, help="Anything else they need: what's in it, delivery, why this amount"),
+    currency: str = typer.Option("£"),
+    thread: str = typer.Option(None),
+    urgency: str = typer.Option("needs"),
+    replaces: list[int] = typer.Option(None, "--replaces", help="Decision id(s) this card overtakes: withdrawn"),
+):
+    """Before ANY payment: a Pay card where they choose how to pay and approve the amount. Nothing is paid
+    without one. "Type a card" (needs --browser and --submit, on the checkout page with the card fields showing)
+    lets them type a card on their phone: Concierge fills it in and presses --submit itself, so it never
+    reaches you, and you hear only the brand, last four and where the checkout went. Never type, read,
+    snapshot or screenshot card details yourself. Running it again replaces the open Pay card in this thread."""
+    from concierge.app import paycard, threads
+
+    options = [*(method or []), *([threads.TYPED] if browser and submit and paycard.enabled() else []),
+               *([threads.IN_BROWSER] if browser else [])]
+    if not options:
+        raise typer.BadParameter("give at least one --method, or --browser")
+    if recommend and recommend not in options:
+        raise typer.BadParameter("--recommend must be one of the methods")
+    body = {"amount": round(amount, 2), "currency": currency, "to": to, "tab": browser or "", "submit": submit or ""}
+    with threads.connect() as db:
+        th = _open_thread(db, thread)
+        mid = threads.post(db, th, question, urgency=urgency, kind="pay", options=options,
+                           recommend=recommend or options[0], context=(context or "") + _vault(browser) or None,
+                           body=json.dumps(body))
+        stale = [r["id"] for r in threads.open_decisions(db, th["id"]) if r["kind"] == "pay" and r["id"] != mid]
+        _overtake(db, [*stale, *(replaces or [])], f"replaced by decision {mid}")
+    typer.echo(f"pay card in thread {th['id']} (decision {mid}), {currency}{amount:.2f} to {to}, ways: {', '.join(options)}. "
+               "Their choice arrives as a message; pay only then, only that way. A typed card is paid for you.")
     _nudge_summary(th)
 
 

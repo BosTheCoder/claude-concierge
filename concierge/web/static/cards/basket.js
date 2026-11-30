@@ -1,6 +1,6 @@
 // A basket for you to pay for (concierge basket <file.json>): each item's photo, name and price, - / + to
 // change how many, the total kept up to date. Tap a photo or name for the product page (its other photos).
-// Pay (two taps) or Update the basket sends the quantities back to the job. Each - / + is saved as you go
+// Checkout (two taps: the job then sends a Pay card) or Update the basket sends the quantities back to the job. Each - / + is saved as you go
 // (the basket's `edits`), so a reload or another phone keeps them. "Changed it on the site" asks the job to
 // read the shop's own basket and send the card again, for when you've been searching and adding there.
 const carts = {};
@@ -29,7 +29,7 @@ function basketCard(m) {
     <div class="blist">${basketRows(s.b, s.qty, true)}</div>
     <div class="btot">${count} item${count === 1 ? "" : "s"} · ${money(c, total - (s.b.extras || []).reduce((t, x) => t + x.amount, 0))}
       ${(s.b.extras || []).map(x => `<br>${esc(x.label)} ${money(c, x.amount)}`).join("")}<br><b>Total ${money(c, total)}</b>${changed ? `<br><small>Changed: Claude matches the shop's basket first</small>` : ""}</div>
-    <div class="askrow"><button class="btn" data-bpay="${m.id}">Pay ${money(c, total)}</button>${changed ? `<button class="btn ghost" data-bupd="${m.id}">Update, don't pay</button>` : ""}</div>
+    <div class="askrow"><button class="btn" data-bpay="${m.id}">Checkout ${money(c, total)}</button>${changed ? `<button class="btn ghost" data-bupd="${m.id}">Update, don't pay</button>` : ""}</div>
     <div class="askrow"><button class="btn ghost" data-bsync="${m.id}">Changed it on the site</button><button class="btn ghost" data-about="${m.id}">Ask Claude to change it</button></div>
     <div class="askrow"><button class="btn ghost" data-aside="${m.id}">Not now</button></div></div>`;
 }
@@ -41,10 +41,10 @@ function basketDone(m) {
 }
 async function basketSend(id, pay, b) {
   const s = carts[id], label = b.textContent;
-  if (pay && !s.armed) { s.armed = true; b.textContent = "Tap again to pay";
+  if (pay && !s.armed) { s.armed = true; b.textContent = "Tap again for checkout";
     setTimeout(() => { s.armed = false; if (b.isConnected && !b.disabled) b.textContent = label; }, 4000); return; }
   b.disabled = true;
-  try { const r = await api(`threads/${current.id}/basket`, {msg: id, qty: s.qty, pay}, `${pay ? "Pay" : "Update"} basket in “${current.title}”`);
+  try { const r = await api(`threads/${current.id}/basket`, {msg: id, qty: s.qty, pay}, `${pay ? "Checkout" : "Update"} basket in “${current.title}”`);
     toast(r.queued ? "No signal: it goes when you're back online" : pay ? "Claude is paying" : "Claude is updating the basket");
     delete carts[id]; lastSig = ""; thread(current.id); }
   catch (err) { toast(err.message); b.disabled = false; s.armed = false; b.textContent = label; }

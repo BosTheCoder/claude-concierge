@@ -16,7 +16,7 @@ import urllib.parse
 from datetime import datetime
 from pathlib import Path
 
-from concierge.app import alerts, chatdraft, emaildraft, threads, usage
+from concierge.app import alerts, chatdraft, emaildraft, paycard, threads, usage
 from concierge.core import config, registry
 from concierge.extras import inbox_waiting
 from concierge.jobs import skills, spawn
@@ -126,6 +126,37 @@ def brief() -> dict | None:
     items = run.get("items") or []
     return {"headline": (run.get("meta") or {}).get("headline", ""), "date": run.get("date"),
             "red": sum(1 for i in items if i.get("level") == "red"), "items": len(items), "url": app.brief_url}
+
+
+PAYING: set[int] = set()  # Pay cards whose typed card is being filled in: a second tap waits its turn and is refused
+PAYING_LOCK = threading.Lock()
+
+
+def _pay_typed(db, msg, card) -> tuple[int, dict]:
+    """Their typed card, filled in and paid on the job's tab. Answered (so no second payment) as soon as pay is
+    pressed; the job hears where the checkout went once it moves on. The card leaves with this call."""
+    if not paycard.enabled():
+        return 400, {"ok": False, "error": "Typing a card isn't set up here. Pay in the browser."}
+    p = json.loads(msg["body"])
+    if not (p.get("tab") and p.get("submit")) or threads.TYPED not in json.loads(msg["options"]):
+        return 400, {"ok": False, "error": "This one can't take a typed card. Pay in the browser."}
+    card = paycard.clean(card)
+    label = f"{paycard.brand(card['number'])} ending {card['number'][-4:]}"
+    with PAYING_LOCK:
+        if msg["id"] in PAYING:
+            return 409, {"ok": False, "error": "Already paying"}
+        PAYING.add(msg["id"])
+    try:
+        threads._decision(db, msg["id"])  # answered meanwhile (Not now, another phone)
+        problem, proc = paycard.press(p, card)
+        if problem:
+            return 502, {"ok": False, "error": problem}
+        db.execute("UPDATE messages SET answer=?, answered_by='me', answered_at=?, state='picked' WHERE id=?",
+                   (f"Pay pressed with {label}", threads._iso(threads.now()), msg["id"]))
+    finally:
+        PAYING.discard(msg["id"])
+    _bg(threads.pay_typed, msg["id"], label, proc)
+    return 200, {"ok": True}
 
 
 def _bg(fn, *args, **kw) -> None:
@@ -344,6 +375,16 @@ def post(path: str, body: dict, *, lock=None, finish=None) -> tuple[int, dict]:
             if msg["kind"] != "form" or msg["thread"] != tid or not isinstance(body.get("values"), list):
                 return 400, {"ok": False, "error": "not a form in this thread"}
             _bg(threads.form_answer, msg["id"], body["values"])
+        elif action == "pay":
+            msg, _ = threads._decision(db, int(body["msg"]))
+            if msg["kind"] != "pay" or msg["thread"] != tid:
+                return 400, {"ok": False, "error": "not a pay card in this thread"}
+            if body.get("card") is not None:
+                return _pay_typed(db, msg, body.pop("card"))
+            method = _text(body, "method")
+            if method == threads.TYPED or method not in json.loads(msg["options"]):
+                return 400, {"ok": False, "error": "not one of the ways to pay"}
+            _bg(threads.pay_answer, msg["id"], method)
         elif action == "undo":
             _bg(threads.undo, int(body["msg"]))
         elif action == "setaside":

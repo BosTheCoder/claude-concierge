@@ -146,6 +146,10 @@ class App:
     gdraft: str = ""
     # More panes in the app's bottom bar, as (name, url, icon) triples: other apps on this origin.
     panes: tuple[tuple[str, str, str], ...] = ()
+    # The shared browser's DevTools address and the playwright-core package folder, so a card typed on
+    # a Pay card goes straight into the checkout (cardfill.cjs). Either empty = no "Type a card".
+    browser_cdp: str = ""
+    playwright_core: str = ""
 
 
 @dataclass(frozen=True)
@@ -300,6 +304,8 @@ def load(path: Path | None = None) -> Settings:
             voice=str(ap.get("voice") or App.voice).strip(),
             gdraft=str(ap.get("gdraft") or ""),
             panes=tuple((str(n), str(u), str(i)) for n, u, i in ap.get("panes") or ()),
+            browser_cdp=str(ap.get("browser_cdp") or "").rstrip("/"),
+            playwright_core=str(Path(str(ap["playwright_core"])).expanduser()) if ap.get("playwright_core") else "",
         ),
         source=source,
         is_example=is_example,

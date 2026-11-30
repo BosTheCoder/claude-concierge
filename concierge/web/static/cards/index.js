@@ -19,5 +19,5 @@
 // lastSig, thread, choose, age, toast) and only call them at render time.
 
 function card(m) {
-  return m.kind === "draft" ? mailCard(m) : m.kind === "chat" ? chatCard(m) : m.kind === "basket" ? basketCard(m) : m.kind === "form" ? formCard(m) : decisionCard(m);
+  return m.kind === "draft" ? mailCard(m) : m.kind === "chat" ? chatCard(m) : m.kind === "basket" ? basketCard(m) : m.kind === "form" ? formCard(m) : m.kind === "pay" ? payCard(m) : decisionCard(m);
 }

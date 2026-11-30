@@ -141,6 +141,12 @@
   .ask.form input, .ask.form select { width:100%; background:var(--bg); color:inherit; border:1px solid var(--line); border-radius:8px; padding:8px 10px; font:inherit; }
   .ask.form .guess { border-color:var(--amber); } .ftag { font-size:11px; color:var(--amber); margin-left:4px; }
   .fdone { margin:6px 0 0; font-size:14px; } .fdone div { padding:3px 0; border-top:1px solid var(--line); } .fdone small { color:var(--dim); display:block; }
+  .ask.pay { white-space:normal; } .pamt { font-size:15px; margin:4px 0 6px; } .pamt b { font-size:22px; margin-right:4px; }
+  .pways { margin:8px 0; } .pway { display:flex; gap:10px; align-items:center; padding:10px 0; border-top:1px solid var(--line); font-size:15px; }
+  .pway input { width:20px; height:20px; margin:0; accent-color:var(--amber); }
+  .pcard label { display:block; font-size:13px; color:var(--dim); margin:10px 0 3px; } .pcard small { display:block; color:var(--dim); margin:8px 0; }
+  .pcard input { width:100%; box-sizing:border-box; background:var(--bg); color:inherit; border:1px solid var(--line); border-radius:8px; padding:10px; font:inherit; font-size:16px; }
+  .prow { display:grid; grid-template-columns:1fr 1fr; gap:8px; }
   .ask.basket { white-space:normal; } .blist { margin:8px 0; }
   .bitem { display:grid; grid-template-columns:56px 1fr auto auto; gap:8px; align-items:center; padding:6px 0; border-top:1px solid var(--line); }
   .bitem.gone { opacity:.45; } .bitem.gone .bname a { text-decoration:line-through; }
@@ -210,6 +216,7 @@
 <script src="/claude/cards/email.js"></script>
 <script src="/claude/cards/message.js"></script>
 <script src="/claude/cards/basket.js"></script>
+<script src="/claude/cards/pay.js"></script>
 <script src="/claude/cards/form.js"></script>
 <script>
 const $ = (s, el=document) => el.querySelector(s);

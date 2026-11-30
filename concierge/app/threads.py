@@ -30,7 +30,7 @@ from concierge.jobs import skills
 DB_FILE = config.REPO / "state" / "threads.db"
 LEVELS = ("fyi", "needs", "urgent", "critical")
 QUIET_DAYS = 3
-CARDS = ("draft", "chat", "basket", "form")  # an email / a chat message they edit and send themselves / a basket they pay for / a form page they check
+CARDS = ("draft", "chat", "basket", "form", "pay")  # an email / a chat message they edit and send themselves / a basket they choose / a form page they check / a payment
 UNDO_SECONDS = 10  # their answer waits this long before it goes to the job, so Undo can take it back quietly
 # The facts card has the same rows on every thread, in this order. A job that wants
 # another row is told these; anything else belongs in the summary.
@@ -414,14 +414,15 @@ def basket_answer(db, msg_id: int, qty: dict, *, pay: bool, submitter=None) -> s
     b.pop("edits", None)
     c, total = b.get("currency", "£"), basket_total(b)
     changes = [f"{i['name']} [{i['id']}]: {was[str(i['id'])]} -> {i['qty']}" for i in b["items"] if i["qty"] != was[str(i["id"])]]
-    answer = f"Pay {c}{total:.2f}" if pay else "Update the basket"
+    answer = f"Checkout {c}{total:.2f}" if pay else "Update the basket"
     db.execute("UPDATE messages SET body=?, answer=?, answered_by='me', answered_at=?, state='picked' WHERE id=?",
                (json.dumps(b), answer, _iso(now()), msg_id))
     owner = config.SETTINGS.app.owner
     told = (f'Basket "{msg["text"]}": {owner} chose "{answer}". '
             + (f"Changes first: {'; '.join(changes)}. " if changes else "No changes to the items. ")
-            + ("Make the shop's basket match, then pay if its total is within a pound of "
-               f"{c}{total:.2f} and no new charge appeared; otherwise send the basket again." if pay else
+            + ("Make the shop's basket match and go to the checkout. If its total is within a pound of "
+               f"{c}{total:.2f} and no new charge appeared, send a Pay card (concierge pay) with the checkout's real total "
+               "and pay only once it's answered; otherwise send the basket again." if pay else
                "Make the shop's basket match, then send the basket again with the shop's real prices and total."))
     return _tell(db, thread, msg_id, told, submitter=submitter)
 
@@ -448,6 +449,54 @@ def form_answer(db, msg_id: int, values: list, *, submitter=None) -> str | None:
             + (f"{owner} changed: {'; '.join(changes)}. " if changes else "No changes. ")
             + "Final answers: " + "; ".join(f'{x["label"]}: {x["value"]}' for x in f["fields"])
             + ". Enter exactly these, save the page, keep them in your notes, then send the next page's card.")
+    return _tell(db, thread, msg_id, told, submitter=submitter)
+
+
+TYPED = "Type a card"
+IN_BROWSER = "I'll pay in the browser"
+
+
+def _pay(msg) -> dict:
+    if msg["kind"] != "pay":
+        raise ValueError("not a pay card")
+    return json.loads(msg["body"])
+
+
+def pay_answer(db, msg_id: int, method: str, *, submitter=None) -> str | None:
+    """Their Pay on a Pay card with one of the job's methods (a saved card, PayPal) or "I'll pay in the browser"."""
+    msg, thread = _decision(db, msg_id)
+    p = _pay(msg)
+    if method == TYPED or method not in json.loads(msg["options"]):
+        raise ValueError("not one of the ways to pay")
+    owner, amt = config.SETTINGS.app.owner, f'{p["currency"]}{p["amount"]:.2f}'
+    answer = "Paying in the browser" if method == IN_BROWSER else f"Pay {amt} with {method}"
+    db.execute("UPDATE messages SET answer=?, answered_by='me', answered_at=?, state='picked' WHERE id=?",
+               (answer, _iso(now()), msg_id))
+    told = (f'Pay card "{msg["text"]}": {owner} is paying {amt} to {p["to"]} in the browser themself. Leave the tab alone '
+            f"and don't snapshot or screenshot it until {owner} says it's done, then check the payment went through."
+            if method == IN_BROWSER else
+            f'Pay card "{msg["text"]}": {owner} approved {amt} to {p["to"]} with {method}. Pay now with exactly that, '
+            f"only if the total is still {amt}; if it changed, send a new Pay card. Then tell {owner} it's done.")
+    return _tell(db, thread, msg_id, told, submitter=submitter)
+
+
+def pay_typed(db, msg_id: int, label: str, proc, *, submitter=None) -> str | None:
+    """They typed a card and Concierge pressed pay (paycard.press). Waits for the checkout to move on,
+    then tells the job where it went. `label` is the brand and last four: all the job ever hears of the card."""
+    from concierge.app import paycard
+
+    msg = db.execute("SELECT * FROM messages WHERE id=?", (msg_id,)).fetchone()
+    thread = db.execute("SELECT * FROM threads WHERE id=?", (msg["thread"],)).fetchone()
+    p, owner = _pay(msg), config.SETTINGS.app.owner
+    res = paycard.outcome(proc)
+    head = (f'Pay card "{msg["text"]}": {owner} typed a card ({label}); Concierge filled it in on the {p["tab"]} tab '
+            f'and pressed "{p["submit"]}" for {p["currency"]}{p["amount"]:.2f}. ')
+    told = head + (f'The tab then moved to "{res["title"]}" ({res["url"]}). Check the order went through '
+                   f"(that page, or the confirmation email) and tell {owner}."
+                   if res["moved"] else
+                   "Three minutes on, the tab is still on the checkout: a bank check may be waiting, or the card was "
+                   f"declined. Don't snapshot or screenshot that tab, the card is typed into it. Check the shop's order "
+                   f"history or email in a new tab, and if nothing went through, ask {owner} with ask --browser.")
     return _tell(db, thread, msg_id, told, submitter=submitter)
 
 

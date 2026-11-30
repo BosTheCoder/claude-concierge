@@ -71,10 +71,10 @@ concierge message '!chatid:beeper.local' "yeahh I'm in, might be 10 mins late"
 
 ## Basket
 
-Something to pay for: each item with its photo, price and − / + to change how
+Something to buy: each item with its photo, price and − / + to change how
 many, and the total as you go. Tap a photo or name for the product page and its
-other photos. Pay takes two taps; the job gets the quantities back, makes the
-shop's basket match, then pays.
+other photos. Checkout takes two taps; the job gets the quantities back, makes the
+shop's basket match, goes to the checkout and sends a Pay card.
 
 Each − / + is saved as you tap, so a reload keeps it. **Changed it on the site**
 is for when you've edited the basket on the shop's own site: the job reads it
@@ -88,6 +88,33 @@ The file: `{"currency": "£", "items": [{"id", "name", "price", "qty", "image", 
 `image` is a path or a URL.
 
 <img src="screenshots/cards/basket.png" width="320" alt="Basket card">
+
+## Pay
+
+Comes before every payment: what it's for, who gets paid, the amount, and the
+ways to pay the checkout offers (a card the shop has saved, PayPal), with
+Claude's pick ticked. Pay takes two taps. Nothing is paid without one.
+
+**Type a card** opens card fields (your phone's autofill works on them). The
+card goes to the Concierge server, which types it into the checkout in the
+shared browser and presses the checkout's pay button itself. It isn't saved
+anywhere, and the job only hears the brand and last four, and where the
+checkout went. Before typing, it checks the checkout shows the amount you
+approved. Your bank's own approval (3D Secure) still comes to your phone.
+
+**I'll pay in the browser** opens the browser on the checkout and tells the
+job to leave it alone until you say it's done.
+
+```bash
+concierge pay --amount 24.38 --to ASDA --question "ASDA groceries, Wed 2 Dec 6-7pm" \
+  --method "Monzo ending 6101 (saved at ASDA)" --browser asda.com/checkout --submit "Place order"
+```
+
+"Type a card" shows only with `--browser` and `--submit`, and when
+`browser_cdp` and `playwright_core` are set in `concierge.toml`. If the total
+changes, the job sends a new card.
+
+<img src="screenshots/cards/pay.png" width="320" alt="Pay card">
 
 ## Form page
 
