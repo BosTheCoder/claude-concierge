@@ -52,3 +52,26 @@ def send(chat_id: str, text: str) -> None:
         raise RuntimeError("the inbox app is in practice mode (DRY_RUN): nothing was sent")
     if not r.get("sent"):
         raise RuntimeError(f"not sent: {r.get('detail') or 'no reason given'}")
+
+
+# The rewrite chips on a card they send themselves. The inbox app does the rewrite (its model and its
+# voice profile, built from their sent texts); these rules ride along because a rewrite goes out as is.
+RULES = ("Rules for the result: no em or en dashes; none of 'I hope this finds you well', 'delve', 'leverage', "
+         "'utilise', 'seamless', 'robust', 'elevate'; no lists of three for rhythm, no hedging, no sign-off padding. "
+         "Keep every name, amount, date, time and promise unless the instruction changes it, and never add a "
+         "commitment that isn't in the draft.")
+HTML = ("The draft is the HTML of an email. Return HTML: keep its tags, links and colours wherever "
+        "their text survives, and nothing but the email's own markup.")
+
+
+def refine(text: str, instruction: str, *, context: str = "", html: bool = False) -> str:
+    """`text` rewritten per `instruction`, for the box on the card; nothing is sent."""
+    ask = f"{instruction}\n\n{RULES}"
+    if html:
+        ask += f"\n\n{HTML}"
+    if context.strip():
+        ask += f"\n\nWhat it replies to (context only, don't answer anything new):\n{context.strip()}"
+    out = (_req("/api/refine", {"text": text, "instruction": ask}, timeout=45).get("text") or "").strip()
+    if not out:
+        raise RuntimeError("the rewrite came back empty")
+    return out

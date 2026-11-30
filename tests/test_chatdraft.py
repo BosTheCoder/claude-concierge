@@ -24,6 +24,9 @@ def inbox(monkeypatch):
                 return {"sent": True, "dry_run": True}
             state["sent"].append((body["chat_id"], body["text"]))
             return {"sent": True, "chat_id": body["chat_id"], "dry_run": False}
+        if path == "/api/refine":
+            state["refine"] = body
+            return {"text": state.get("rewrite", "Keys go north Friday — sorted")}
         raise AssertionError(path)
 
     monkeypatch.setattr(chatdraft, "_req", req)
@@ -56,3 +59,25 @@ def test_he_edits_a_chat_draft_and_sends_it(inbox, monkeypatch):
     # Sent once: a second tap is refused and nothing more goes out.
     assert app_api.post(f"/api/threads/{th['id']}/sendchat", {"msg": mid, "text": "again"})[0] == 400
     assert len(inbox["sent"]) == 1
+
+
+def test_a_rewrite_chip_returns_new_text_in_his_voice_and_sends_nothing(inbox):
+    db = threads.connect()
+    th = threads.find_or_create(db, job="A1", title="Keys", pane="concierge:A1")
+    chat = threads.post(db, th, "Message to Gideon", kind="chat", options=["Sent"], ref=CHAT, sender=lambda *_: None)
+    code, out = app_api.post(f"/api/threads/{th['id']}/refine", {"msg": chat, "text": "Sending them Friday.",
+                             "instruction": "Make it warmer", "context": "Gideon: When do the keys go north?"})
+    assert code == 200 and out["text"].startswith("Keys go north")
+    sent = inbox["refine"]
+    assert sent["text"] == "Sending them Friday." and "Make it warmer" in sent["instruction"]
+    assert "em or en dashes" in sent["instruction"] and "When do the keys go north?" in sent["instruction"]
+    assert inbox["sent"] == []
+    # An email card: the rewrite is HTML, and nothing in it can run when the app shows it.
+    mail = threads.post(db, th, "Email to g@x.com", kind="draft", options=["Send"], ref="r-1", sender=lambda *_: None)
+    inbox["rewrite"] = '<p>Friday</p><img src=x onerror="alert(1)"><svg/onload=alert(2)><a href="javascript:alert(3)">x</a>'
+    code, out = app_api.post(f"/api/threads/{th['id']}/refine", {"msg": mail, "text": "<p>Fri</p>", "instruction": "Shorter"})
+    assert code == 200 and "<p>Friday</p>" in out["text"]
+    assert "onerror" not in out["text"] and "onload" not in out["text"] and "javascript:" not in out["text"]
+    assert "HTML" in inbox["refine"]["instruction"]
+    ask = threads.post(db, th, "Which day?", options=["Fri"], sender=lambda *_: None)
+    assert app_api.post(f"/api/threads/{th['id']}/refine", {"msg": ask, "text": "x", "instruction": "y"})[0] == 400

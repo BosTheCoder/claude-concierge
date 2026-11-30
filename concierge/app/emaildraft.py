@@ -52,7 +52,8 @@ def _split(html: str) -> tuple[str, str]:
 def _clean(html: str) -> str:
     """What the app renders as editable. Their own drafts, but never run a script from mail."""
     html = re.sub(r"<(script|style|iframe|object|embed)\b.*?</\1\s*>", "", html, flags=re.S | re.I)
-    return re.sub(r"\s on\w+\s*=\s*(\"[^\"]*\"|'[^']*'|[^\s>]+)", "", html, flags=re.I)
+    html = re.sub(r"[\s/]+on\w+\s*=\s*(\"[^\"]*\"|'[^']*'|[^\s>]+)", "", html, flags=re.I)
+    return re.sub(r"(href|src)\s*=\s*([\"']?)\s*javascript:", r"\1=\2#", html, flags=re.I)
 
 
 class _Text(HTMLParser):

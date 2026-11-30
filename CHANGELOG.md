@@ -12,6 +12,9 @@ an existing one is kept. Three more `[app]` settings replace what used to be
 built in: `panes` (Brief, Money and Inbox are no longer bottom-bar panes unless
 you list them), `gdraft` (email cards are off without it) and `voice`.
 
+- **Rewrite chips** on email and chat cards: Shorter, Warmer, Funnier, Formal,
+  Question back, Rephrase, or say how. The inbox app rewrites the text in the box
+  in your voice (no dashes or AI tells, facts kept); Undo steps back; nothing is sent.
 - **Ask Claude on a card** hands the job the card as it is on screen, unsent edits
   included: message text, email From/To/Cc/Subject/text, form answers, basket
   quantities, the way to pay (never a typed card).

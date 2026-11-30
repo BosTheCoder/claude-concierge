@@ -47,3 +47,37 @@ async function sendCard(id, b) {
     lastSig = ""; thread(current.id); }
   catch (err) { toast(err.message); b.disabled = false; b.textContent = label; }
 }
+// The rewrite chips under the text (the inbox app's set): one tap rewrites the text in the box, in their
+// voice; Undo steps back. Nothing is sent. Typing while it works wins over the rewrite.
+const REFINE = [["Shorter", "Make it shorter and punchier"], ["Warmer", "Make it warmer and friendlier"],
+  ["Funnier", "Make it funnier: a touch more witty or playful, without trying too hard"],
+  ["Formal", "Make it a bit more formal and polished"], ["Question back", "Keep it but end with a natural question back"],
+  ["Rephrase", "Rephrase it differently, same meaning"]];
+function refineRow(id, s) {
+  return `<div class="chips refine">${REFINE.map(([l], i) => `<button class="chip" data-refine="${id}" data-i="${i}" ${s.busy ? "disabled" : ""}>${l}</button>`).join("")}</div>
+    <div class="askrow refinebox"><input data-own="${id}" placeholder="Or say how…" value="${esc(s.own || "")}" autocomplete="off" enterkeyhint="go">
+    <button class="btn ghost" data-refine="${id}" data-i="own" ${s.busy ? "disabled" : ""}>${s.busy ? "Rewriting…" : "Rewrite"}</button>
+    ${s.undo?.length ? `<button class="btn ghost" data-unrefine="${id}" ${s.busy ? "disabled" : ""}>Undo</button>` : ""}</div>`;
+}
+const textKey = s => s.kind === "chat" ? "text" : "html";
+async function refineCard(id, how) {
+  const s = mails[id], k = textKey(s), before = s.e[k];
+  if (!how || s.busy) return;
+  if (!htmlText(before)) return toast("Nothing to rewrite yet");
+  const context = (s.kind === "chat" ? s.d.messages.slice(-6).map(x => `${x.mine ? "Me" : x.from}: ${x.text}`)
+    : (s.d.thread || []).slice(-2).map(x => `${x.from}: ${x.text}`)).join("\n").slice(-6000);
+  s.busy = true; lastSig = ""; thread(current.id, true);
+  try { const r = await api(`threads/${current.id}/refine`, {msg: id, text: before, instruction: how, context});
+    if (s.e[k] !== before) toast("Kept your typing: you changed it while it was rewriting");
+    else { (s.undo ||= []).push(before); s.e[k] = r.text; s.own = ""; } }
+  catch (err) { toast(err.message); }
+  s.busy = false; lastSig = ""; thread(current.id, true);
+}
+function wireRefine(main) {
+  main.querySelectorAll("[data-refine]").forEach(b => b.onclick = () => { const id = +b.dataset.refine;
+    refineCard(id, b.dataset.i === "own" ? (mails[id].own || "").trim() : REFINE[b.dataset.i][1]); });
+  main.querySelectorAll("[data-own]").forEach(el => { el.oninput = () => mails[el.dataset.own].own = el.value;
+    el.onkeydown = ev => { if (ev.key === "Enter") { ev.preventDefault(); refineCard(+el.dataset.own, el.value.trim()); } }; });
+  main.querySelectorAll("[data-unrefine]").forEach(b => b.onclick = () => { const s = mails[b.dataset.unrefine];
+    s.e[textKey(s)] = s.undo.pop(); lastSig = ""; thread(current.id, true); });
+}

@@ -72,6 +72,8 @@
   .ask.mail .body { background:var(--bg); border:1px solid var(--line); border-radius:8px; padding:8px 10px; margin-top:10px; min-height:5em; outline:none; }
   .ask.mail textarea.body { width:100%; resize:vertical; font:inherit; color:inherit; display:block; }
   .chathead { margin:2px 0 4px; } .chathead b { font-weight:600; }
+  .ask.mail .refine { margin-top:8px; padding-bottom:2px; flex-wrap:wrap; } .ask.mail .chip:disabled { opacity:.5; }
+  .ask.mail .refinebox input { flex:3; min-width:0; } .ask.mail .refinebox button { flex:0 0 auto; }
   .ask.mail .body:focus { border-color:var(--blue); } .ask.mail .body p { margin:0 0 .7em; }
   .ask.mail .muted { margin-top:6px; }
   .convo { margin:6px 0 4px; display:flex; flex-direction:column; gap:6px; }
@@ -401,6 +403,7 @@ async function thread(id, quiet) {
     card.querySelectorAll("[data-ui]").forEach(b => b.onclick = () => { const k = b.dataset.ui;
       s.ui.has(k) ? s.ui.delete(k) : s.ui.add(k); lastSig = ""; thread(current.id, true); });
     card.querySelectorAll("details[data-uid]").forEach(dt => dt.ontoggle = () => dt.open ? s.ui.add(dt.dataset.uid) : s.ui.delete(dt.dataset.uid)); });
+  wireRefine($("#main"));
   $("#main").querySelectorAll("[data-mailsend]").forEach(b => b.onclick = () => sendCard(+b.dataset.mailsend, b));
   $("#main").querySelectorAll("[data-mailretry]").forEach(b => b.onclick = () => { delete mails[b.dataset.mailretry]; lastSig = ""; thread(current.id); });
   $("#main").querySelectorAll("[data-explain]").forEach(b => b.onclick = () =>

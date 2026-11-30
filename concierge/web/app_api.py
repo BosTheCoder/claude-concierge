@@ -369,6 +369,18 @@ def post(path: str, body: dict, *, lock=None, finish=None) -> tuple[int, dict]:
             except RuntimeError as exc:
                 return 502, {"ok": False, "error": str(exc)}
             _bg(threads.card_sent, msg["id"], answer=answer, told=told)
+        elif action == "refine":  # a rewrite chip on an email or chat card: the new text, nothing sent
+            msg, _ = threads._decision(db, int(body["msg"]))
+            if msg["kind"] not in ("draft", "chat") or msg["thread"] != tid:
+                return 400, {"ok": False, "error": "not that kind of card in this thread"}
+            text, context, html = body.get("text"), body.get("context") or "", msg["kind"] == "draft"
+            if not isinstance(text, str) or not text.strip() or len(text) > 200_000 or not isinstance(context, str):
+                return 400, {"ok": False, "error": "nothing to rewrite"}
+            try:
+                out = chatdraft.refine(text, _text(body, "instruction"), context=context[-6000:], html=html)
+            except RuntimeError as exc:
+                return 502, {"ok": False, "error": str(exc)}
+            return 200, {"ok": True, "text": emaildraft._clean(out) if html else out}
         elif action == "basket":
             msg, _ = threads._decision(db, int(body["msg"]))
             if msg["kind"] != "basket" or msg["thread"] != tid or not isinstance(body.get("qty", {}), dict):

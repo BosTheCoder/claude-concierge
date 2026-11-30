@@ -9,6 +9,7 @@ function chatCard(m) {
   return `<div class="ask mail" data-mail="${m.id}">${head}<div class="chathead"><b>${esc(d.title)}</b>${net ? ` · ${esc(net)}` : ""}</div>
     ${convo(s, items, 6, "message")}
     <textarea class="body" data-f="text" rows="${Math.min(12, Math.max(3, e.text.split("\n").length + 1))}">${esc(e.text)}</textarea>
+    ${refineRow(m.id, s)}
     <div class="askrow"><button class="btn" data-mailsend="${m.id}" data-kind="chat">Send message</button><a class="btn ghost" href="${esc(d.inbox)}" target="_blank" rel="noopener">Open in Inbox</a></div>
     <div class="askrow">${about}</div></div>`;
 }

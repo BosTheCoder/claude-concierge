@@ -10,6 +10,7 @@ function mailCard(m) {
     <label>Cc</label><input data-f="cc" value="${esc(e.cc)}" autocomplete="off">
     <label>Subject</label><input data-f="subject" value="${esc(e.subject)}" autocomplete="off">
     <div class="body" contenteditable="true" data-f="html">${e.html}</div>
+    ${refineRow(m.id, s)}
     ${d.reply ? `<div class="muted">The earlier emails stay quoted underneath, as in Gmail.</div>` : ""}
     ${d.attachments.length ? `<div class="muted">📎 ${d.attachments.map(esc).join(", ")}</div>` : ""}
     <div class="askrow"><button class="btn" data-mailsend="${m.id}" data-kind="draft">Send email</button><a class="btn ghost" href="${esc(d.gmail)}" target="_blank" rel="noopener">Open in Gmail</a></div>
