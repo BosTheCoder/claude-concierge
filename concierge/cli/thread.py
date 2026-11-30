@@ -140,8 +140,7 @@ def ask_cmd(
         th = _open_thread(db, thread)
         mid = threads.post(db, th, question, urgency=urgency, options=option, recommend=recommend,
                            context=context, why=why, cards=_cards(card))
-        for old in replaces or []:
-            threads.withdraw(db, old, f"replaced by decision {mid}")
+        _overtake(db, replaces or [], f"replaced by decision {mid}")
     typer.echo(f"asked in thread {th['id']} (decision {mid}); their answer arrives as a message")
     with threads.connect() as db:
         others = [r for r in threads.open_decisions(db, th["id"]) if r["id"] != mid]
@@ -173,9 +172,7 @@ def draft_cmd(
                            options=["Send"], ref=draft_id)
         # Re-running it after editing the draft swaps the card, so they never sends from a stale copy.
         stale = [r["id"] for r in threads.open_decisions(db, th["id"]) if r["kind"] == "draft" and r["ref"] == draft_id]
-        for old in [*stale, *(replaces or [])]:
-            if old != mid:
-                threads.withdraw(db, old, f"replaced by the edited email (decision {mid})")
+        _overtake(db, [o for o in [*stale, *(replaces or [])] if o != mid], f"replaced by the edited email (decision {mid})")
     typer.echo(f"draft card in thread {th['id']} (decision {mid}); you'll hear when they send it. "
                "To change it, edit the Gmail draft, then run this again: the card is replaced.")
     _nudge_summary(th)
@@ -225,6 +222,18 @@ def _photo(ref: str, base: Path) -> str:
         return _media(f)
 
 
+def _overtake(db, ids, why):
+    """Withdraw what a new card overtakes. The new card is already up, so one that was answered
+    meanwhile (or never existed) is left as it is, not a crash."""
+    from concierge.app import threads
+
+    for old in ids:
+        try:
+            threads.withdraw(db, old, why)
+        except ValueError as exc:
+            typer.echo(f"left decision {old} as it is: {exc}", err=True)
+
+
 @app.command("basket")
 def basket_cmd(
     file: str = typer.Argument(..., help='A JSON file: {"currency": "£", "items": [{"id", "name", "price" (each), "qty", '
@@ -254,8 +263,7 @@ def basket_cmd(
         mid = threads.post(db, th, question, urgency=urgency, kind="basket", options=["Pay", "Update the basket"],
                            context=context, body=json.dumps(b))
         stale = [r["id"] for r in threads.open_decisions(db, th["id"]) if r["kind"] == "basket" and r["id"] != mid]
-        for old in [*stale, *(replaces or [])]:
-            threads.withdraw(db, old, f"replaced by decision {mid}")
+        _overtake(db, [*stale, *(replaces or [])], f"replaced by decision {mid}")
     c = b.get("currency", "£")
     typer.echo(f"basket card in thread {th['id']} (decision {mid}), {c}{threads.basket_total(b):.2f}; "
                "their Pay or Update arrives as a message with the quantities.")

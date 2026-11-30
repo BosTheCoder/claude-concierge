@@ -37,6 +37,10 @@ def test_he_changes_a_quantity_and_pays(tmp_path, monkeypatch):
     # Paid once: a second tap is refused and the job hears nothing more.
     assert app_api.post(f"/api/threads/{th['id']}/basket", {"msg": row["id"], "qty": {}, "pay": True})[0] == 400
     assert len(told) == 1
+    # The job sends the basket again, naming the card he just answered: a new card, no crash.
+    res = CliRunner().invoke(cli.app, ["basket", str(tmp_path / "b.json"), "--question", "ASDA, again",
+                                       "--thread", str(th["id"]), "--replaces", str(row["id"])])
+    assert res.exit_code == 0, res.output
 
 
 def test_his_taps_are_kept_and_a_shop_sync_carries_them(tmp_path, monkeypatch):
