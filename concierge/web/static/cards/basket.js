@@ -1,12 +1,13 @@
 // A basket for you to pay for (concierge basket <file.json>): each item's photo, name and price, - / + to
 // change how many, the total kept up to date. Tap a photo or name for the product page (its other photos).
-// Pay (two taps) or Update the basket sends the quantities back to the job. Your changes live in `carts`,
-// so the 3-second redraw keeps them.
+// Pay (two taps) or Update the basket sends the quantities back to the job. Each - / + is saved as you go
+// (the basket's `edits`), so a reload or another phone keeps them. "Changed it on the site" asks the job to
+// read the shop's own basket and send the card again, for when you've been searching and adding there.
 const carts = {};
 const money = (c, v) => `${c}${v.toFixed(2)}`;
 function cartOf(m) {
   const b = JSON.parse(m.body);
-  return carts[m.id] ??= {b, qty: Object.fromEntries(b.items.map(i => [i.id, i.qty]))};
+  return carts[m.id] ??= {b, qty: Object.fromEntries(b.items.map(i => [i.id, b.edits?.[i.id] ?? i.qty]))};
 }
 function cartTotal(s) {
   return s.b.items.reduce((t, i) => t + i.price * s.qty[i.id], 0) + (s.b.extras || []).reduce((t, x) => t + x.amount, 0);
@@ -29,7 +30,8 @@ function basketCard(m) {
     <div class="btot">${count} item${count === 1 ? "" : "s"} · ${money(c, total - (s.b.extras || []).reduce((t, x) => t + x.amount, 0))}
       ${(s.b.extras || []).map(x => `<br>${esc(x.label)} ${money(c, x.amount)}`).join("")}<br><b>Total ${money(c, total)}</b>${changed ? `<br><small>Changed: Claude matches the shop's basket first</small>` : ""}</div>
     <div class="askrow"><button class="btn" data-bpay="${m.id}">Pay ${money(c, total)}</button>${changed ? `<button class="btn ghost" data-bupd="${m.id}">Update, don't pay</button>` : ""}</div>
-    <div class="askrow"><button class="btn ghost" data-about="${m.id}">Ask Claude to change it</button><button class="btn ghost" data-aside="${m.id}">Not now</button></div></div>`;
+    <div class="askrow"><button class="btn ghost" data-bsync="${m.id}">Changed it on the site</button><button class="btn ghost" data-about="${m.id}">Ask Claude to change it</button></div>
+    <div class="askrow"><button class="btn ghost" data-aside="${m.id}">Not now</button></div></div>`;
 }
 // In the history: what was in it when they answered.
 function basketDone(m) {
@@ -49,8 +51,13 @@ async function basketSend(id, pay, b) {
 }
 document.addEventListener("click", e => {
   const q = e.target.closest("[data-bq]"), pay = e.target.closest("[data-bpay]"), upd = e.target.closest("[data-bupd]");
-  if (q) { const s = carts[q.closest("[data-basket]").dataset.basket];
-    s.qty[q.dataset.bi] = Math.max(0, Math.min(99, s.qty[q.dataset.bi] + +q.dataset.bq)); lastSig = ""; thread(current.id, true); }
+  const sync = e.target.closest("[data-bsync]");
+  if (q) { const id = +q.closest("[data-basket]").dataset.basket, s = carts[id];
+    s.qty[q.dataset.bi] = Math.max(0, Math.min(99, s.qty[q.dataset.bi] + +q.dataset.bq)); lastSig = ""; thread(current.id, true);
+    api(`threads/${current.id}/basket`, {msg: id, qty: s.qty, mode: "save"}).catch(err => toast(`Not saved: ${err.message}`)); }
+  else if (sync) { sync.disabled = true;
+    api(`threads/${current.id}/basket`, {msg: +sync.dataset.bsync, mode: "sync"}, `Basket changed on the site in “${current.title}”`)
+      .then(() => toast("Claude is reading the shop's basket")).catch(err => { toast(err.message); sync.disabled = false; }); }
   else if (pay) basketSend(+pay.dataset.bpay, true, pay);
   else if (upd) basketSend(+upd.dataset.bupd, false, upd);
 });

@@ -37,3 +37,18 @@ def test_he_changes_a_quantity_and_pays(tmp_path, monkeypatch):
     # Paid once: a second tap is refused and the job hears nothing more.
     assert app_api.post(f"/api/threads/{th['id']}/basket", {"msg": row["id"], "qty": {}, "pay": True})[0] == 400
     assert len(told) == 1
+
+
+def test_his_taps_are_kept_and_a_shop_sync_carries_them(tmp_path, monkeypatch):
+    db = threads.connect()
+    th = threads.find_or_create(db, job="A1", title="Shop", pane="concierge:A1")
+    monkeypatch.setattr(threads, "_alert", lambda *a, **k: None)
+    b = {"currency": "£", "items": [{"id": "1", "name": "Tofu", "price": 2.27, "qty": 6, "image": None}]}
+    mid = threads.post(db, th, "ASDA", kind="basket", options=["Pay", "Update the basket"], body=json.dumps(b))
+    assert app_api.post(f"/api/threads/{th['id']}/basket", {"msg": mid, "qty": {"1": 2}, "mode": "save"})[0] == 200
+    told = []
+    monkeypatch.setattr(app_api, "_bg", lambda fn, *a, **k: fn(db, *a, submitter=lambda p, t: told.append(t), **k))
+    assert app_api.post(f"/api/threads/{th['id']}/basket", {"msg": mid, "mode": "sync"})[0] == 200
+    assert "Tofu [1]: 2" in told[0] and f"--replaces {mid}" in told[0]
+    # Still open: syncing isn't an answer.
+    assert any(r["id"] == mid for r in threads.open_decisions(db, th["id"]))

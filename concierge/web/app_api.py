@@ -331,9 +331,14 @@ def post(path: str, body: dict, *, lock=None, finish=None) -> tuple[int, dict]:
             _bg(threads.card_sent, msg["id"], answer=answer, told=told)
         elif action == "basket":
             msg, _ = threads._decision(db, int(body["msg"]))
-            if msg["kind"] != "basket" or msg["thread"] != tid or not isinstance(body.get("qty"), dict):
+            if msg["kind"] != "basket" or msg["thread"] != tid or not isinstance(body.get("qty", {}), dict):
                 return 400, {"ok": False, "error": "not a basket in this thread"}
-            _bg(threads.basket_answer, msg["id"], body["qty"], pay=bool(body.get("pay")))
+            if body.get("mode") == "save":
+                threads.basket_save(db, msg["id"], body["qty"])
+            elif body.get("mode") == "sync":
+                _bg(threads.basket_sync, msg["id"])
+            else:
+                _bg(threads.basket_answer, msg["id"], body["qty"], pay=bool(body.get("pay")))
         elif action == "undo":
             _bg(threads.undo, int(body["msg"]))
         elif action == "setaside":

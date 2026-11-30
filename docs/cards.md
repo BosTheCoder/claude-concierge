@@ -76,6 +76,10 @@ many, and the total as you go. Tap a photo or name for the product page and its
 other photos. Pay takes two taps; the job gets the quantities back, makes the
 shop's basket match, then pays.
 
+Each − / + is saved as you tap, so a reload keeps it. **Changed it on the site**
+is for when you've edited the basket on the shop's own site: the job reads it
+there and sends the card again.
+
 ```bash
 concierge basket basket.json --question "ASDA, Wed 2 Dec 6-7pm"
 ```

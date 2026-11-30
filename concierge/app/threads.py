@@ -367,19 +367,51 @@ def basket_total(b: dict) -> float:
     return round(sum(i["price"] * i["qty"] for i in b["items"]) + sum(x["amount"] for x in b.get("extras", [])), 2)
 
 
+def _basket(msg) -> dict:
+    if msg["kind"] != "basket":
+        raise ValueError("not a basket")
+    return json.loads(msg["body"])
+
+
+def _qty(qty: dict, i: dict) -> int:
+    n = qty.get(str(i["id"]), i["qty"])
+    if not isinstance(n, int) or not 0 <= n <= 99:
+        raise ValueError(f"bad quantity for {i['name']}")
+    return n
+
+
+def basket_save(db, msg_id: int, qty: dict) -> None:
+    """Their - / + taps, kept as they go so a reload or a new phone shows them, and the job can read them.
+    The items keep the shop's quantities: what they changed is `edits`."""
+    msg, _ = _decision(db, msg_id)
+    b = _basket(msg)
+    b["edits"] = {str(i["id"]): _qty(qty, i) for i in b["items"]}
+    db.execute("UPDATE messages SET body=? WHERE id=?", (json.dumps(b), msg_id))
+
+
+def basket_sync(db, msg_id: int, *, submitter=None) -> str | None:
+    """They changed the basket on the shop's own site: the job reads it and sends the card again.
+    The card stays open meanwhile."""
+    msg, thread = _decision(db, msg_id)
+    b = _basket(msg)
+    mine = [f"{i['name']} [{i['id']}]: {b['edits'][str(i['id'])]}" for i in b["items"]
+            if str(i["id"]) in b.get("edits", {}) and b["edits"][str(i["id"])] != i["qty"]]
+    owner = config.SETTINGS.app.owner
+    told = (f'Basket "{msg["text"]}": {owner} changed the basket on the shop\'s site. Read the shop\'s basket now '
+            f"and send the basket card again with its items, prices and quantities (concierge basket ... --replaces {msg_id})."
+            + (f" Keep the changes {owner} made on the card and hasn't sent: {'; '.join(mine)}." if mine else ""))
+    return _tell(db, thread, msg_id, told, submitter=submitter)
+
+
 def basket_answer(db, msg_id: int, qty: dict, *, pay: bool, submitter=None) -> str | None:
     """Their Pay or Update on a basket card, with the quantities they set. The basket keeps their
     quantities, and the job gets the whole list: what to change in the shop's basket, and whether to pay."""
     msg, thread = _decision(db, msg_id)
-    if msg["kind"] != "basket":
-        raise ValueError("not a basket")
-    b = json.loads(msg["body"])
+    b = _basket(msg)
     was = {str(i["id"]): i["qty"] for i in b["items"]}
     for i in b["items"]:
-        n = qty.get(str(i["id"]), i["qty"])
-        if not isinstance(n, int) or not 0 <= n <= 99:
-            raise ValueError(f"bad quantity for {i['name']}")
-        i["qty"] = n
+        i["qty"] = _qty(qty, i)
+    b.pop("edits", None)
     c, total = b.get("currency", "£"), basket_total(b)
     changes = [f"{i['name']} [{i['id']}]: {was[str(i['id'])]} -> {i['qty']}" for i in b["items"] if i["qty"] != was[str(i["id"])]]
     answer = f"Pay {c}{total:.2f}" if pay else "Update the basket"
