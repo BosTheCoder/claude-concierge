@@ -11,6 +11,11 @@ an existing one is kept. Three more `[app]` settings replace what used to be
 built in: `panes` (Brief, Money and Inbox are no longer bottom-bar panes unless
 you list them), `gdraft` (email cards are off without it) and `voice`.
 
+- **Pay card** (`concierge pay`): every payment waits for one. Pick how to pay,
+  or type a card on the phone: the server types it into the checkout in the
+  shared browser and presses pay, so the job never sees it. Needs the new
+  `[app]` settings `browser_cdp` and `playwright_core`. The basket card's Pay
+  is now Checkout. [docs/cards.md](docs/cards.md#pay)
 - **Card gallery:** [docs/cards.md](docs/cards.md) shows every kind of card
   with the command that makes it. Each is drawn by its own file in
   `concierge/web/static/cards/`.
