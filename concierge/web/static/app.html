@@ -434,7 +434,7 @@ async function send(canned, about) {
   const text = canned || $("#say").value.trim(), files = canned ? [] : sayFiles.list(); if (!text && !files.length) return;
   const re = canned ? about : aboutId;
   $("#send").disabled = true;
-  try { const r = await api(`threads/${current.id}/say`, {text, ...(re && {about: re}), ...(files.length && {files})},
+  try { const r = await api(`threads/${current.id}/say`, {text, ...(re && {about: re, ...cardNow(re)}), ...(files.length && {files})},
       `Message in “${current.title}”: ${text.slice(0, 80)}${files.length ? ` (📎 ${files.length})` : ""}`);
     if (!canned) { $("#say").value = ""; $("#say").style.height = "auto"; aboutId = null; aboutBar(); sayFiles.clear(); }
     toast(r.queued ? "Not sent yet: it sends when the connection is back" : canned ? "Asked Claude to explain" : "Sent");

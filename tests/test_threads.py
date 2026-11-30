@@ -358,3 +358,21 @@ def test_close_quiet_closes_only_idle_threads_that_need_nothing(db, clock, monke
     status = {t["title"]: t["status"] for t in threads.home(db) + threads.home(db, closed=True)}
     assert status == {"Done": "closed", "Busy": "open", "Asks": "open", "Recent": "open"}
     assert app_api.post("/api/threads/close-quiet", {"days": 0})[1]["closed"] == 1   # Recent; Busy and Asks stay
+
+
+def test_asking_claude_about_a_card_hands_the_job_his_unsent_edits(db, clock, monkeypatch, tmp_path):
+    # 30 Nov: he edited a message to Mihai, tapped "Ask Claude to change it", and the job only saw its own draft.
+    from concierge.web import app_api
+
+    th = threads.find_or_create(db, job="A1", title="Mihai", pane="p")
+    mid = threads.post(db, th, "Message to Mihai", options=["Sent"], sender=lambda *_: None)
+    monkeypatch.setattr(threads, "DB_FILE", tmp_path / "t.db")
+    typed = []
+    monkeypatch.setattr(app_api, "_bg", lambda fn, *a, **k: fn(db, *a, **k, submitter=lambda pane, text: typed.append(text)))
+    edit = "Hi Mihai, I'll pay £700 Friday\nand the rest next week"
+    ok = app_api.post(f"/api/threads/{th['id']}/say", {"text": "make it warmer", "about": mid,
+                                                       "card": [["Message", edit]], "edited": True})
+    assert ok[0] == 200
+    assert edit in typed[-1] and "haven't sent" in typed[-1]
+    bad = app_api.post(f"/api/threads/{th['id']}/say", {"text": "x", "about": mid, "card": "Message: hi"})
+    assert bad[0] == 400

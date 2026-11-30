@@ -21,3 +21,20 @@
 function card(m) {
   return m.kind === "draft" ? mailCard(m) : m.kind === "chat" ? chatCard(m) : m.kind === "basket" ? basketCard(m) : m.kind === "form" ? formCard(m) : m.kind === "pay" ? payCard(m) : decisionCard(m);
 }
+
+// "Ask Claude" on a card: the card as it is on screen, their unsent edits included, so the job works
+// from that and not its own first draft. {card: [[label, value], ...], edited} or {} for a plain decision.
+// Never the typed card number on a Pay card: only who, how much, and the way picked.
+const htmlText = h => new DOMParser().parseFromString(h.replace(/<br\s*\/?>/gi, "\n").replace(/<\/(p|div|li|h\d)>/gi, "$&\n"), "text/html")
+  .body.textContent.replace(/\n{3,}/g, "\n\n").trim();
+function cardNow(id) {
+  const m = mails[id], f = forms[id], b = carts[id], p = pays[id];
+  if (m?.e && m.kind === "chat") return {card: [["Message", m.e.text]], edited: m.e.text !== m.d.draft};
+  if (m?.e) { const {d, e} = m;
+    return {card: [["From", e.from], ["To", e.to], ["Cc", e.cc || ""], ["Subject", e.subject], ["Text", htmlText(e.html)]],
+      edited: ["from", "to", "cc", "subject", "html"].some(k => (e[k] || "") !== (d[k] || ""))}; }
+  if (f) return {card: f.f.fields.map((x, i) => [x.label, String(f.values[i] ?? "")]), edited: f.f.fields.some((x, i) => f.values[i] !== x.value)};
+  if (b) return {card: b.b.items.map(i => [i.name, `×${b.qty[i.id]}`]), edited: b.b.items.some(i => b.qty[i.id] !== i.qty)};
+  if (p) return {card: [["Paying", `${p.p.currency}${p.p.amount.toFixed(2)} to ${p.p.to}`], ["Way to pay", p.method]], edited: false};
+  return {};
+}

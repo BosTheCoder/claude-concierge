@@ -327,8 +327,13 @@ def post(path: str, body: dict, *, lock=None, finish=None) -> tuple[int, dict]:
         if action == "say":
             about = int(body["about"]) if body.get("about") is not None else None
             files = save_files(body.get("files"))
+            card = body.get("card")
+            if card is not None and not (isinstance(card, list) and len(card) <= 200 and all(
+                    isinstance(r, list) and len(r) == 2 and all(isinstance(x, str) for x in r) for r in card)
+                    and sum(len(k) + len(v) for k, v in card) <= 60_000):
+                return 400, {"ok": False, "error": "card: a list of [label, value] pairs"}
             _bg(threads.say, tid, _text(body, "text", required=not files) or "(see the attached files)",
-                about=about, files=files)
+                about=about, files=files, card=card, edited=body.get("edited") is True)
         elif action == "answer":
             msg, choice = int(body["msg"]), _text(body, "choice")
             threads._decision(db, msg)  # refuse now (400) rather than on the worker

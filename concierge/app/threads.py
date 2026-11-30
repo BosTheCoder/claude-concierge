@@ -280,10 +280,19 @@ def clip(files) -> str:
     return "\n\n📎 " + ", ".join(Path(p).name[3:] for p in files) if files else ""
 
 
+def on_card(card, edited: bool) -> str:
+    """What a card shows on their screen as they ask about it, edits they haven't sent included,
+    so the job changes that and not its own first draft. `card`: (label, value) pairs from the app."""
+    rows = "".join(f"{k}: {v}\n" if "\n" not in v else f"{k}:\n{v}\n" for k, v in card)
+    how = "with changes they made and haven't sent" if edited else "unchanged from what you sent"
+    return f"\nThe card as it is on their screen now, {how}. Work from this, not your earlier draft:\n{rows}"
+
+
 def say(db, thread_id: int, text: str, *, author: str = "me", about: int | None = None, files=(),
-        submitter=None) -> int:
+        card=None, edited: bool = False, submitter=None) -> int:
     """Their message: stored as sent, then picked up or failed, never silently lost.
-    `about`: the decision they are asking about, so the job knows which one. `files`: what they attached, saved."""
+    `about`: the decision they are asking about, so the job knows which one. `files`: what they attached, saved.
+    `card`: that card's fields as they are on screen (on_card)."""
     thread = db.execute("SELECT * FROM threads WHERE id=?", (thread_id,)).fetchone()
     ref = ""
     if about is not None:
@@ -309,6 +318,8 @@ def say(db, thread_id: int, text: str, *, author: str = "me", about: int | None 
                 "deal with that first: `concierge withdraw <id> \"<why>\"` for ones it settles, "
                 "`concierge revise <id>` for ones it changes. Email and chat cards too.)")
     sent = f"\n{attached(files)}" if files else ""
+    if card and about is not None:
+        sent += on_card(card, edited)
     problem = _tell(db, thread, mid, f"{config.SETTINGS.app.owner} says:{ref} {text}{tail}{skills.hint(text)}{sent}", submitter=submitter)
     if problem and tail:
         _unpark(db, about)  # the job never heard, so nobody would bring it back
