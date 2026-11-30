@@ -9,6 +9,7 @@
 //   email.js     an email for you to edit and send                   concierge draft <gmail id>
 //   message.js   a chat message for you to edit and send             concierge message <chat id> "<text>"
 //   basket.js    a basket to pay for: photos, - / +, the total         concierge basket <file.json>
+//   form.js      a page of a form: each field and answer, editable    concierge form <file.json>
 //   browser.js   Open the browser, for a sign-in or a payment        ask --browser <tab>
 //   facts.js     the same rows on every thread                       concierge facts
 //   usage.js     Claude usage bars at the top of the list            (automatic)
@@ -18,5 +19,5 @@
 // lastSig, thread, choose, age, toast) and only call them at render time.
 
 function card(m) {
-  return m.kind === "draft" ? mailCard(m) : m.kind === "chat" ? chatCard(m) : m.kind === "basket" ? basketCard(m) : decisionCard(m);
+  return m.kind === "draft" ? mailCard(m) : m.kind === "chat" ? chatCard(m) : m.kind === "basket" ? basketCard(m) : m.kind === "form" ? formCard(m) : decisionCard(m);
 }

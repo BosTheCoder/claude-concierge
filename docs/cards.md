@@ -89,6 +89,22 @@ The file: `{"currency": "£", "items": [{"id", "name", "price", "qty", "image", 
 
 <img src="screenshots/cards/basket.png" width="320" alt="Basket card">
 
+## Form page
+
+One page of a form the job is filling for you (a visa, an application): each
+field with its label and the job's answer, editable, a list where the site gives
+choices, and the job's guesses outlined. Save this page sends every value back;
+the job enters them and sends the next page. One card per page, because many
+sites have no Back.
+
+```bash
+concierge form page.json --question "Kenya eTA page 6 of 10: Customs"
+```
+
+The file: `{"fields": [{"label", "value", "choices": [..] (optional), "guess": true (optional)}]}`.
+
+<img src="screenshots/cards/form.png" width="320" alt="Form card">
+
 ## Open the browser
 
 For a sign-in or a payment the job can't do. The button opens the job's tab in

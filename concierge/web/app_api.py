@@ -339,6 +339,11 @@ def post(path: str, body: dict, *, lock=None, finish=None) -> tuple[int, dict]:
                 _bg(threads.basket_sync, msg["id"])
             else:
                 _bg(threads.basket_answer, msg["id"], body["qty"], pay=bool(body.get("pay")))
+        elif action == "form":
+            msg, _ = threads._decision(db, int(body["msg"]))
+            if msg["kind"] != "form" or msg["thread"] != tid or not isinstance(body.get("values"), list):
+                return 400, {"ok": False, "error": "not a form in this thread"}
+            _bg(threads.form_answer, msg["id"], body["values"])
         elif action == "undo":
             _bg(threads.undo, int(body["msg"]))
         elif action == "setaside":

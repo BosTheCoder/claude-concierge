@@ -270,6 +270,42 @@ def basket_cmd(
     _nudge_summary(th)
 
 
+@app.command("form")
+def form_cmd(
+    file: str = typer.Argument(..., help='A JSON file: {"fields": [{"label", "value", "choices" (optional list), '
+                               '"guess" (true when it is your guess, not a fact you know)}]}'),
+    question: str = typer.Option(..., help='One line naming the page: "Kenya eTA page 6 of 10: Customs"'),
+    context: str = typer.Option(None, help="Anything else they need: what comes after this page"),
+    thread: str = typer.Option(None),
+    urgency: str = typer.Option("needs"),
+    replaces: list[int] = typer.Option(None, "--replaces", help="Decision id(s) this page overtakes: withdrawn"),
+):
+    """One page of a form you are filling for them: each field with its label and your answer, editable
+    (a list when it has choices), your guesses marked. They tap Save this page, and you get every field's
+    final answer back as a message. One card per page, before you press the site's Continue."""
+    from concierge.app import threads
+
+    f = Path(file).expanduser().resolve()
+    try:
+        doc = json.loads(f.read_text())
+        fields = [{"label": str(x["label"]), "value": str(x.get("value", "")), "guess": bool(x.get("guess")),
+                   **({"choices": [str(c) for c in x["choices"]]} if x.get("choices") else {})} for x in doc["fields"]]
+        if not fields:
+            raise ValueError("no fields")
+    except (OSError, ValueError, KeyError, TypeError) as exc:
+        raise typer.BadParameter(f"bad form file {file}: {exc}") from None
+    with threads.connect() as db:
+        th = _open_thread(db, thread)
+        mid = threads.post(db, th, question, urgency=urgency, kind="form", options=["Save this page"],
+                           context=context, body=json.dumps({"fields": fields}))
+        stale = [r["id"] for r in threads.open_decisions(db, th["id"]) if r["kind"] == "form" and r["id"] != mid]
+        for old in [*stale, *(replaces or [])]:
+            threads.withdraw(db, old, f"replaced by decision {mid}")
+    typer.echo(f"form card in thread {th['id']} (decision {mid}), {len(fields)} fields; "
+               "their Save arrives as a message with every field's final answer.")
+    _nudge_summary(th)
+
+
 @app.command("decisions")
 def decisions_cmd(thread: str = typer.Option(None)):
     """Your open decisions, oldest first: check none is stale before you ask another."""

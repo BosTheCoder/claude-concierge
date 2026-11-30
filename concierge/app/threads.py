@@ -30,7 +30,7 @@ from concierge.jobs import skills
 DB_FILE = config.REPO / "state" / "threads.db"
 LEVELS = ("fyi", "needs", "urgent", "critical")
 QUIET_DAYS = 3
-CARDS = ("draft", "chat", "basket")  # an email / a chat message they edit and send themselves / a basket they pay for
+CARDS = ("draft", "chat", "basket", "form")  # an email / a chat message they edit and send themselves / a basket they pay for / a form page they check
 UNDO_SECONDS = 10  # their answer waits this long before it goes to the job, so Undo can take it back quietly
 # The facts card has the same rows on every thread, in this order. A job that wants
 # another row is told these; anything else belongs in the summary.
@@ -423,6 +423,31 @@ def basket_answer(db, msg_id: int, qty: dict, *, pay: bool, submitter=None) -> s
             + ("Make the shop's basket match, then pay if its total is within a pound of "
                f"{c}{total:.2f} and no new charge appeared; otherwise send the basket again." if pay else
                "Make the shop's basket match, then send the basket again with the shop's real prices and total."))
+    return _tell(db, thread, msg_id, told, submitter=submitter)
+
+
+def form_answer(db, msg_id: int, values: list, *, submitter=None) -> str | None:
+    """Their Save on a form card: one value per field, in order. The card keeps their values, and the job
+    gets every field's final answer, with the ones they changed called out."""
+    msg, thread = _decision(db, msg_id)
+    if msg["kind"] != "form":
+        raise ValueError("not a form")
+    f = json.loads(msg["body"])
+    if not isinstance(values, list) or len(values) != len(f["fields"]) or not all(isinstance(v, str) and len(v) <= 2000 for v in values):
+        raise ValueError("one text answer per field")
+    changes = []
+    for x, v in zip(f["fields"], values):
+        if v.strip() != x["value"]:
+            changes.append(f'{x["label"]}: "{x["value"]}" -> "{v.strip()}"')
+            x["value"], x["changed"] = v.strip(), True
+    answer = f"Saved, {len(changes)} changed" if changes else "Saved as it was"
+    db.execute("UPDATE messages SET body=?, answer=?, answered_by='me', answered_at=?, state='picked' WHERE id=?",
+               (json.dumps(f), answer, _iso(now()), msg_id))
+    owner = config.SETTINGS.app.owner
+    told = (f'Form "{msg["text"]}": {owner} saved the page. '
+            + (f"{owner} changed: {'; '.join(changes)}. " if changes else "No changes. ")
+            + "Final answers: " + "; ".join(f'{x["label"]}: {x["value"]}' for x in f["fields"])
+            + ". Enter exactly these, save the page, keep them in your notes, then send the next page's card.")
     return _tell(db, thread, msg_id, told, submitter=submitter)
 
 

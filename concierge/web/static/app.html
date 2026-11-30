@@ -137,6 +137,10 @@
   .thumbs button { position:absolute; top:-6px; right:-6px; width:22px; height:22px; border-radius:50%; border:0; background:var(--ink); color:var(--card); cursor:pointer; line-height:22px; padding:0; }
   .gal { display:flex; gap:6px; overflow-x:auto; scroll-snap-type:x mandatory; margin:8px 0; white-space:normal; scrollbar-width:none; }
   .gal img { height:260px; max-width:85%; flex:none; object-fit:cover; scroll-snap-align:start; border-radius:8px; background:var(--line); cursor:zoom-in; }
+  .ask.form { white-space:normal; } .ask.form label { display:block; font-size:13px; color:var(--dim); margin:10px 0 3px; }
+  .ask.form input, .ask.form select { width:100%; background:var(--bg); color:inherit; border:1px solid var(--line); border-radius:8px; padding:8px 10px; font:inherit; }
+  .ask.form .guess { border-color:var(--amber); } .ftag { font-size:11px; color:var(--amber); margin-left:4px; }
+  .fdone { margin:6px 0 0; font-size:14px; } .fdone div { padding:3px 0; border-top:1px solid var(--line); } .fdone small { color:var(--dim); display:block; }
   .ask.basket { white-space:normal; } .blist { margin:8px 0; }
   .bitem { display:grid; grid-template-columns:56px 1fr auto auto; gap:8px; align-items:center; padding:6px 0; border-top:1px solid var(--line); }
   .bitem.gone { opacity:.45; } .bitem.gone .bname a { text-decoration:line-through; }
@@ -206,6 +210,7 @@
 <script src="/claude/cards/email.js"></script>
 <script src="/claude/cards/message.js"></script>
 <script src="/claude/cards/basket.js"></script>
+<script src="/claude/cards/form.js"></script>
 <script>
 const $ = (s, el=document) => el.querySelector(s);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -400,7 +405,7 @@ async function thread(id, quiet) {
 function msg(m) {
   const who = {me:"You", job:"Claude", claude:"Claude (decided for you)", app:"Concierge"}[m.author] || m.author;
   const states = {sent:"✓ sent", picked:"✓✓ picked up", acted:"✓✓ acted on", failed:"⚠ not delivered: " + (m.error || "")};
-  return `<div class="msg ${m.author}">${m.author !== "me" ? `<div class="who"><span class="dot ${m.urgency}"></span>${who} · ${age(m.created)}</div>` : ""}${linkify(m.text)}${gal(m.text, m.context)}${deck(m)}${basketDone(m)}${m.kind === "chat" && m.body && m.answer ? `<div class="em mine" style="margin-top:6px">${linkify(m.body)}</div>` : ""}${opts(m)}${m.author === "me" && m.state ? `<div class="state ${m.state}">${esc(states[m.state] || m.state)}</div>` : ""}</div>`;
+  return `<div class="msg ${m.author}">${m.author !== "me" ? `<div class="who"><span class="dot ${m.urgency}"></span>${who} · ${age(m.created)}</div>` : ""}${linkify(m.text)}${gal(m.text, m.context)}${deck(m)}${basketDone(m)}${formDone(m)}${m.kind === "chat" && m.body && m.answer ? `<div class="em mine" style="margin-top:6px">${linkify(m.body)}</div>` : ""}${opts(m)}${m.author === "me" && m.state ? `<div class="state ${m.state}">${esc(states[m.state] || m.state)}</div>` : ""}</div>`;
 }
 async function act(action, body) {
   try { await api(`threads/${current.id}/${action}`, body); lastSig = ""; thread(current.id); }
