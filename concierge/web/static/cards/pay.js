@@ -22,7 +22,12 @@ function payCard(m) {
 }
 document.addEventListener("input", e => {
   const el = e.target.closest("[data-pc]");
-  if (el) pays[el.dataset.pid].card[el.dataset.pc] = el.value;
+  if (!el) return;
+  if (el.dataset.pc === "exp") {  // phones give a digits-only keypad, so put the slash in for them
+    const d = el.value.replace(/\D/g, "").slice(0, 4);
+    el.value = d.length > 2 ? `${d.slice(0, 2)}/${d.slice(2)}` : d;
+  }
+  pays[el.dataset.pid].card[el.dataset.pc] = el.value;
 });
 document.addEventListener("change", e => {
   const el = e.target.closest("[data-pm]");

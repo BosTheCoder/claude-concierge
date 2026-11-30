@@ -47,10 +47,11 @@ def clean(card) -> dict:
     number = re.sub(r"[\s-]", "", str(card.get("number", "")))
     if not re.fullmatch(r"\d{12,19}", number) or not luhn(number):
         raise ValueError("That card number isn't right: check it")
-    m = re.fullmatch(r"\s*(\d{1,2})\s*/\s*(\d{2}|\d{4})\s*", str(card.get("exp", "")))
-    if not m or not 1 <= int(m.group(1)) <= 12:
+    m = re.fullmatch(r"\s*(\d{1,2})\s*/\s*(\d{2}|\d{4})\s*|\s*(\d{2})(\d{2}|\d{4})\s*", str(card.get("exp", "")))
+    m = m and (m.group(1, 2) if m.group(1) else m.group(3, 4))
+    if not m or not 1 <= int(m[0]) <= 12:
         raise ValueError("Expiry should look like 08/28")
-    month, year = f"{int(m.group(1)):02d}", m.group(2) if len(m.group(2)) == 4 else "20" + m.group(2)
+    month, year = f"{int(m[0]):02d}", m[1] if len(m[1]) == 4 else "20" + m[1]
     today = dt.date.today()
     if (int(year), int(month)) < (today.year, today.month):
         raise ValueError("That card has expired")
