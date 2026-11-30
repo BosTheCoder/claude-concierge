@@ -191,6 +191,8 @@ def get(path: str, query: dict) -> tuple[int, dict]:
         if m := ROUTE.match(path):
             try:
                 d = threads.mark_working([threads.detail(db, int(m.group(1)))])[0]
+                # The app shows them everything it fetched, so that's read (up to what came back).
+                threads.mark_read(db, d["id"], max((x["id"] for x in d["messages"]), default=0))
                 return 200, d | {"chat_url": (registry.load().get(d["job"] or "") or {}).get("rc_url")}
             except KeyError:
                 return 404, {"error": "no such thread"}
@@ -324,7 +326,9 @@ def post(path: str, body: dict, *, lock=None, finish=None) -> tuple[int, dict]:
         tid, action = int(m.group(1)), m.group(2)
         if not db.execute("SELECT 1 FROM threads WHERE id=?", (tid,)).fetchone():
             return 404, {"ok": False, "error": "no such thread"}
-        if action == "say":
+        if action == "read":  # Mark read from the home list, without opening it
+            threads.mark_read(db, tid)
+        elif action == "say":
             about = int(body["about"]) if body.get("about") is not None else None
             files = save_files(body.get("files"))
             card = body.get("card")

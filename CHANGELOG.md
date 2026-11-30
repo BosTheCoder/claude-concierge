@@ -5,6 +5,7 @@ afterwards, on the commit where each stage was complete.
 
 ## Unreleased
 
+- **To read.** A thread with something from Claude you haven't opened shows *To read* (it replaces *Reply needed*), and a thread the job closed stays on the home list until you open it or tap Mark read. Opening a thread marks it read.
 **Upgrading:** set `[app] owner` in `concierge.toml` to your name; jobs use it
 ("Alex says: ..."). New installs no longer get a Sabbath notification mode;
 an existing one is kept. Three more `[app]` settings replace what used to be

@@ -376,3 +376,13 @@ def test_asking_claude_about_a_card_hands_the_job_his_unsent_edits(db, clock, mo
     assert edit in typed[-1] and "haven't sent" in typed[-1]
     bad = app_api.post(f"/api/threads/{th['id']}/say", {"text": "x", "about": mid, "card": "Message: hi"})
     assert bad[0] == 400
+
+
+def test_a_closed_thread_stays_on_the_list_until_its_last_word_is_read(db, clock):
+    th = threads.find_or_create(db, job="A1", title="Prep plan", pane="p")
+    threads.post(db, th, "Plan re-laid at 25 a week", urgency="needs", sender=lambda *_: None)
+    threads.close(db, th["id"])
+    [row] = threads.home(db)
+    assert row["id"] == th["id"] and row["needs"] == "unread"
+    threads.mark_read(db, th["id"])
+    assert threads.home(db) == [] and threads.home(db, closed=True)[0]["needs"] == "nothing"

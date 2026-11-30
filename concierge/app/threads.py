@@ -82,6 +82,13 @@ def connect(path: Path | None = None) -> sqlite3.Connection:
                        ("messages", "ref"), ("messages", "body"), ("messages", "cards"), ("messages", "retry")):
         if col not in {c["name"] for c in db.execute(f"PRAGMA table_info({table})")}:
             db.execute(f"ALTER TABLE {table} ADD COLUMN {col} TEXT")
+    if "read_upto" not in {c["name"] for c in db.execute("PRAGMA table_info(threads)")}:
+        # The last message they've seen. Existing threads: everything up to their own last word is read,
+        # and so is everything in a thread closed more than a day ago.
+        db.execute("ALTER TABLE threads ADD COLUMN read_upto INTEGER NOT NULL DEFAULT 0")
+        db.execute("UPDATE threads SET read_upto=COALESCE((SELECT MAX(id) FROM messages m WHERE m.thread=threads.id "
+                   "AND (m.author='me' OR m.answer IS NOT NULL OR (threads.status='closed' AND threads.closed < ?))), 0)",
+                   (_iso(now() - timedelta(days=1)),))
     return db
 
 
@@ -183,6 +190,12 @@ def close(db, thread_id: int) -> None:
 
 def reopen(db, thread_id: int) -> None:
     db.execute("UPDATE threads SET status='open', closed=NULL, updated=? WHERE id=?", (_iso(now()), thread_id))
+
+
+def mark_read(db, thread_id: int, upto: int | None = None) -> None:
+    """They've seen the thread up to message `upto` (default: all of it), so it stops asking to be read."""
+    db.execute("UPDATE threads SET read_upto=MAX(read_upto, COALESCE(?, (SELECT MAX(id) FROM messages WHERE thread=?), 0)) "
+               "WHERE id=?", (upto, thread_id, thread_id))
 
 
 def set_floor(db, thread_id: int, floor: str | None) -> None:
@@ -671,17 +684,22 @@ def rules_text(db, thread_id: int | None = None) -> str:
 
 
 # --- what the app reads ---------------------------------------------------------------
+UNREAD = ("m.author!='me' AND m.urgency!='fyi' AND m.answer IS NULL "
+          "AND m.id > (SELECT read_upto FROM threads WHERE id=m.thread)")
+
+
 def _needs(db, thread_id: int) -> tuple[str, str]:
     """(what the thread needs from them, the urgency of what's waiting)."""
     pending = db.execute("SELECT urgency FROM messages WHERE thread=? AND options IS NOT NULL AND answer IS NULL "
                          "AND kind!='close?' ORDER BY id DESC LIMIT 1", (thread_id,)).fetchone()
     if pending:
         return "decision", pending["urgency"]
-    last = db.execute("SELECT author, urgency, answer FROM messages WHERE thread=? ORDER BY id DESC LIMIT 1",
-                      (thread_id,)).fetchone()
-    # A tapped answer is their reply too: it lands on the job's message, not as a message of theirs.
-    if last and last["author"] != "me" and last["answer"] is None and last["urgency"] != "fyi":
-        return "reply", last["urgency"]
+    # Something the job said that they haven't opened yet: a result, a question in prose. A tapped
+    # answer means they saw that message. Opening the thread (or Mark read) clears it.
+    unread = db.execute(f"SELECT urgency FROM messages m WHERE thread=? AND {UNREAD} ORDER BY id DESC LIMIT 1",
+                        (thread_id,)).fetchone()
+    if unread:
+        return "unread", unread["urgency"]
     return "nothing", "fyi"
 
 
@@ -696,7 +714,7 @@ def summary(db, row: sqlite3.Row) -> dict:
             "pane": row["pane"], "last": (last["text"][:160] if last else ""), "last_author": last["author"] if last else None}
 
 
-ORDER = {"decision": 0, "reply": 1, "nothing": 2}
+ORDER = {"decision": 0, "unread": 1, "nothing": 2}
 
 
 def home(db, *, q: str = "", closed: bool = False) -> list[dict]:
@@ -705,9 +723,12 @@ def home(db, *, q: str = "", closed: bool = False) -> list[dict]:
         rows = db.execute("SELECT DISTINCT t.* FROM threads t LEFT JOIN messages m ON m.thread=t.id "
                           "WHERE t.title LIKE ? OR m.text LIKE ? OR t.facts LIKE ? ORDER BY t.updated DESC LIMIT 100",
                           (like, like, like)).fetchall()
+    elif closed:
+        rows = db.execute("SELECT * FROM threads WHERE status='closed' ORDER BY updated DESC LIMIT 200").fetchall()
     else:
-        rows = db.execute("SELECT * FROM threads WHERE status=? ORDER BY updated DESC LIMIT 200",
-                          ("closed" if closed else "open",)).fetchall()
+        # A thread the job closed stays on the list until they've read what it said last.
+        rows = db.execute(f"SELECT * FROM threads t WHERE status='open' OR EXISTS (SELECT 1 FROM messages m "
+                          f"WHERE m.thread=t.id AND {UNREAD}) ORDER BY updated DESC LIMIT 200").fetchall()
     out = [summary(db, r) for r in rows]
     if not q and not closed:
         # Newest first, then (stable) what it needs and how urgent.

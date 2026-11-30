@@ -73,6 +73,13 @@ Asking about an email or chat card doesn't park it (the job replaces it), but No
 When you type a reply in a thread that has open decisions, the job's copy lists them and tells it to withdraw or revise any your message settles, so a reply that changes course clears its own cards. If the question never reached the
 job, the decision stays on your list.
 
+## To read
+
+A thread shows *To read* while Claude has said something (above FYI) that you haven't
+opened: fetching a thread in the app marks it read up to what it showed, and Mark read on
+the row does it without opening. A thread the job closed stays on the home list, marked
+Closed, until then, so its last word can't vanish into Closed threads unseen.
+
 ## Closing quiet threads in bulk
 
 The home list's "Nothing needed" row closes every open thread that needs nothing from you, at any age or only those quiet 1, 3, 7 or 14 days; a second tap confirms. A thread whose Claude is mid-turn stays open, and a job that posts later reopens its thread.
