@@ -5,6 +5,7 @@ afterwards, on the commit where each stage was complete.
 
 ## Unreleased
 
+- **Threads read like a chat.** A thread opens scrolled to the bottom with the newest message by the box. The summary is pinned under the header (two lines; tap to open it). Decisions waiting on you sit last, just above the box. History is gone: scroll up for older messages, which fade a little until you scroll or tap to them. Something new arriving while you're scrolled up shows a *New message ↓* chip instead of pulling you down. The header now stays put however far you scroll.
 - **Usage in threads.** The Claude usage bars show at the top of a thread and on New thread, not only on the home list.
 - **Back-to-back messages.** Several messages you sent in a row with no reply yet all stay in the thread, not only the last; the earlier ones used to fold into History.
 - **To read.** A thread with something from Claude you haven't opened shows *To read* (it replaces *Reply needed*), and a thread the job closed stays on the home list until you open it or tap Mark read. Opening a thread marks it read.

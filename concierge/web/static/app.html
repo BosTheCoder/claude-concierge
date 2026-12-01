@@ -13,7 +13,7 @@
   :root { --bg:#0e1116; --card:#171b22; --line:#262c36; --ink:#e6edf3; --dim:#8b949e;
     --red:#f85149; --amber:#d29922; --green:#3fb950; --blue:#58a6ff; --grey:#6e7681; --me:#1f3a5f; }
   * { box-sizing:border-box; }
-  html, body { height:100%; }
+  html { height:100%; } body { min-height:100%; }
   body { margin:0; background:var(--bg); color:var(--ink);
     font:16px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif; }
   button, input, textarea, select { font:inherit; color:inherit; }
@@ -92,7 +92,14 @@
   details.why { margin-top:6px; border-top:1px solid var(--line); padding-top:4px; }
   details.why summary { color:var(--blue); font-size:14px; cursor:pointer; padding:4px 0; }
   details.why div { font-size:15px; color:var(--ink); padding:2px 0 4px; }
-  details.hist { margin:14px 0; } details.hist summary { color:var(--dim); cursor:pointer; padding:8px 0; }
+  .summary.pin { position:sticky; top:var(--headh, 56px); z-index:4; cursor:pointer; box-shadow:0 6px 12px -6px #000c; }
+  .summary.pin .who { display:flex; justify-content:space-between; }
+  .summary.pin:not(.open) .txt { display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; }
+  .summary.pin.open { max-height:60vh; overflow-y:auto; }
+  .chat { padding-bottom:6px; }
+  .msg.old { opacity:var(--fade, 1); transition:opacity .25s; }
+  .reading .msg.old, .msg.old.lit { opacity:1; }
+  .newchip { position:fixed; left:50%; transform:translateX(-50%); bottom:calc(var(--appbar, 0px) + env(safe-area-inset-bottom) + 76px); z-index:6; border-radius:99px; box-shadow:0 4px 14px #0008; }
   .msg { max-width:88%; margin:8px 0; padding:8px 11px; border-radius:12px; background:var(--card); border:1px solid var(--line);
     white-space:pre-wrap; overflow-wrap:anywhere; }
   .msg.me { margin-left:auto; background:var(--me); border-color:#2b4c78; }
@@ -330,7 +337,20 @@ async function home(quiet) {
 }
 
 // --- a thread ---------------------------------------------------------------------------
-let current = null, lastSig = "", histOpen = false, aboutId = null;
+let current = null, lastSig = "", pinOpen = false, prevCount = 0, aboutId = null;
+const KEEP = 4;  // messages at the bottom of a thread shown at full strength; older ones fade
+// "New message ↓": something arrived while they were scrolled up reading.
+function newChip() {
+  if ($("#newchip")) return;
+  document.body.insertAdjacentHTML("beforeend", `<button class="btn newchip" id="newchip">New message ↓</button>`);
+  $("#newchip").onclick = () => { scrollTo({top: document.documentElement.scrollHeight, behavior: "smooth"}); $("#newchip").remove(); };
+}
+// Scrolled well up: they're reading history on purpose, so it comes back to full strength.
+addEventListener("scroll", () => {
+  const up = document.documentElement.scrollHeight - innerHeight - scrollY;
+  document.body.classList.toggle("reading", up > 240);
+  if (up < 80) $("#newchip")?.remove();
+}, {passive: true});
 async function thread(id, quiet) {
   let t;
   try { t = await api(`threads/${id}`); } catch (e) { $("#main").innerHTML = `<p class="muted">${esc(e.message)}</p>`; return; }
@@ -339,51 +359,45 @@ async function thread(id, quiet) {
     Object.assign(m, {answer: offline[m.id].choice, answered_by: "me", answered_at: offline[m.id].at, state: "offline"});
   const sig = JSON.stringify([t.messages, t.facts, t.summary, t.status, t.floor, t.delegation, t.working, t.alive, t.usage]);
   if (quiet && sig === lastSig) return;
-  if (!current || current.id !== t.id) { histOpen = false; aboutId = null; }
+  if (!current || current.id !== t.id) { pinOpen = false; prevCount = 0; aboutId = null; }
   lastSig = sig; current = t;
   head(t.title, true);
   const draft = $("#say") ? $("#say").value : "";
-  // What they read first: the summary (or, until a job writes one, its latest word) and what's waiting on them.
-  // The rest is history, folded away.
+  // A chat: oldest at the top, newest at the bottom by the box, opened scrolled to the bottom. The summary is
+  // pinned under the header, decisions waiting on them sit last, and older messages fade so it isn't a wall.
   const ms = t.messages;
   // Newest first: a later decision can overtake an earlier one the job forgot to withdraw.
   const open = ms.filter(m => m.options && (m.answer === null || m.answer === undefined)).reverse();
-  const lastJob = [...ms].reverse().find(m => m.author !== "me" && m.author !== "app");
-  // Their latest message(s) and what came back after (an Explain, a question): the conversation they're in.
-  // After a day it's history.
-  // Several in a row with no reply yet: all of them, not just the last.
-  let lastMe = ms.map(m => m.author).lastIndexOf("me");
-  while (lastMe > 0 && ms[lastMe - 1].author === "me") lastMe--;
-  const mine = lastMe >= 0 && Date.now() - new Date(ms[lastMe].created) < 864e5
-    ? ms.slice(lastMe).filter(m => !open.includes(m)) : [];
-  // Answered in the last half hour: kept up here so its Undo is one tap away.
-  const recent = ms.filter(m => m.options && m.answered_at && m.answered_by !== "withdrawn" && !m.undone
-    && (m.state === "offline" || Date.now() - new Date(m.answered_at) < 18e5) && !mine.includes(m)).reverse();
-  // Claude's latest word always stays out of history: a summary can be stale, and the latest message is often the ask.
-  const latest = lastJob && !lastJob.options && !mine.includes(lastJob) ? lastJob : null;
-  const shown = new Set([...open, ...recent, ...mine, ...(latest ? [latest] : [])]);
-  const past = ms.filter(m => !shown.has(m));
-  const top = usageCard(t.usage) + (t.job ? `<p class="muted">Claude chat: ${t.chat_url ? `<a href="${esc(t.chat_url)}" target="_blank" rel="noopener">${esc(t.job)} ↗</a>` : esc(t.job)}${t.status === "closed" ? "" : t.working ? ` · <span class="working">Working now</span>` : t.alive ? " · Waiting, session open" : ` · <b>Not running</b>`}</p>` : "")
-    + (t.summary ? `<div class="summary"><div class="who">Summary</div>${linkify(t.summary)}${gal(t.summary)}</div>` : "")
-    + (latest ? `<div class="summary"><div class="who">Latest from Claude · ${age(latest.created)}</div>${linkify(latest.text)}${gal(latest.text)}${deck(latest)}</div>` : "");
-  const other = factsCard(t.other_facts);
+  const flow = ms.filter(m => !open.includes(m));
+  // Full strength: the last few, and every message of theirs still waiting for a reply.
+  let fresh = Math.max(0, flow.length - KEEP);
+  for (let i = flow.length - 1; i >= 0 && flow[i].author === "me"; i--) fresh = Math.min(fresh, i);
+  const fade = i => i >= fresh ? "" : ` style="--fade:${Math.max(.65, 1 - .07 * (fresh - i)).toFixed(2)}"`;
+  const job = t.job ? `<p class="muted">Claude chat: ${t.chat_url ? `<a href="${esc(t.chat_url)}" target="_blank" rel="noopener">${esc(t.job)} ↗</a>` : esc(t.job)}${t.status === "closed" ? "" : t.working ? ` · <span class="working">Working now</span>` : t.alive ? " · Waiting, session open" : ` · <b>Not running</b>`}</p>` : "";
+  const pin = t.summary ? `<div class="summary pin${pinOpen ? " open" : ""}" id="pin"><div class="who">Summary <span>${pinOpen ? "▴" : "▾"}</span></div><div class="txt">${linkify(t.summary)}</div>${pinOpen ? gal(t.summary) : ""}</div>` : "";
+  const wasNew = current && current.id === t.id && prevCount && ms.length > prevCount;
+  const atBottom = innerHeight + scrollY >= document.documentElement.scrollHeight - 80;
+  const y = scrollY;
+  prevCount = ms.length;
   $("#main").innerHTML = `
-    ${top}
-    ${open.filter(m => m.kind !== "close?").length > 1 ? `<div class="askrow"><button class="btn ghost" id="asideall">Not now on all ${open.filter(m => m.kind !== "close?").length}</button></div>` : ""}
-    ${open.map(card).join("")}
-    ${recent.map(msg).join("")}
-    ${factsCard(t.facts)}
-    ${mine.map(msg).join("")}
-    ${t.status === "closed" ? `<p class="muted">Closed. Reopen to carry on.</p>` : ""}
-    ${past.length || other ? `<details class="hist" id="hist" ${histOpen ? "open" : ""}><summary>History · ${past.length} message${past.length === 1 ? "" : "s"}</summary>
-      ${other}${past.map(msg).join("")}</details>` : ""}
+    ${usageCard(t.usage)}
+    ${job}
     <div class="menu">
       <button class="btn ghost" id="floor">${t.floor ? "Turn back up" : "Turn down to FYI"}</button>
       <button class="btn ghost" id="openclose">${t.status === "closed" ? "Reopen" : "Close"}</button>
       <button class="btn ghost" id="deleg">${t.delegation ? "Delegated to Claude" : "Hand decisions to Claude"}</button>
     </div>
+    ${pin}
+    ${factsCard(t.facts)}
+    ${factsCard(t.other_facts)}
+    <div class="chat">${flow.map((m, i) => msg(m).replace('<div class="msg ', `<div${fade(i)} class="msg ${i < fresh ? "old " : ""}`)).join("")}</div>
+    ${t.status === "closed" ? `<p class="muted">Closed. Reopen to carry on.</p>` : ""}
+    ${open.filter(m => m.kind !== "close?").length > 1 ? `<div class="askrow"><button class="btn ghost" id="asideall">Not now on all ${open.filter(m => m.kind !== "close?").length}</button></div>` : ""}
+    ${open.map(card).join("")}
     <div id="sheet"></div>`;
-  if ($("#hist")) $("#hist").ontoggle = e => histOpen = e.target.open;
+  document.documentElement.style.setProperty("--headh", $("header").offsetHeight + "px");
+  if ($("#pin")) $("#pin").onclick = e => { if (e.target.closest("a, img")) return; pinOpen = !pinOpen; lastSig = ""; thread(current.id, true); };
+  $("#main").querySelectorAll(".msg.old").forEach(m => m.onclick = () => m.classList.add("lit"));
   $("#main").querySelectorAll("details.why").forEach(d => d.ontoggle = () => d.open ? folds.add(d.dataset.k) : folds.delete(d.dataset.k));
   if (!$(".composer")) { document.body.insertAdjacentHTML("beforeend",
     `<div class="composer"><div class="thumbs" id="saythumbs"></div><label class="clip" aria-label="Attach files">📎<input type="file" id="saypick" multiple hidden></label><textarea id="say" rows="1" placeholder="Message, or / for a skill"></textarea><button class="btn" id="send">Send</button></div>`);
@@ -413,7 +427,11 @@ async function thread(id, quiet) {
   $("#main").querySelectorAll("[data-about]").forEach(b => b.onclick = () => {
     aboutId = +b.dataset.about; aboutBar(); $("#say").focus(); });
   aboutBar();
-  if (!quiet) scrollTo(0, 0);
+  // Opened: to the bottom. A refresh while at the bottom stays there; scrolled up, it stays put and a chip says something new came.
+  const bottom = () => scrollTo(0, document.documentElement.scrollHeight);
+  if (!quiet || atBottom) { bottom(); $("#main").querySelectorAll("img").forEach(i => i.complete || i.addEventListener("load", bottom, {once:true})); }
+  else scrollTo(0, y);
+  if (quiet && wasNew && !atBottom) newChip();
   poll(() => thread(id, true), 3000);
 }
 function msg(m) {
@@ -676,7 +694,7 @@ function wireModes() {
 // --- routing ----------------------------------------------------------------------------
 function route() {
   clearInterval(timer); lastSig = ""; current = null;
-  document.querySelector(".composer")?.remove();
+  document.querySelector(".composer")?.remove(); $("#newchip")?.remove();
   document.body.ondrop = document.body.ondragover = $("#main").ondrop = $("#main").ondragover = null;  // a page's drop target goes with it
   const h = location.hash.slice(1);
   if (h.startsWith("t=")) return thread(+h.slice(2));
