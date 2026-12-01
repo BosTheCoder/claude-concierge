@@ -132,7 +132,7 @@ def handler_for(sampler: Sampler):
                 self._send(*app_api.image((self._query().get("u") or [""])[0]), cache="private, max-age=86400")
             elif route == "/api/media":  # photos a job attached (--image, --card), from the app's own store
                 self._send(*app_api.media((self._query().get("f") or [""])[0]), cache="private, max-age=86400")
-            elif route.startswith(("/api/threads", "/api/alarms/", "/api/settings", "/api/inbox/", "/api/skills")):
+            elif route.startswith(("/api/threads", "/api/alarms/", "/api/settings", "/api/inbox/", "/api/skills", "/api/usage")):
                 self._json(*app_api.get(route, self._query()))
             elif route.startswith("/api/practice/"):
                 self._json(*practice.get(route))

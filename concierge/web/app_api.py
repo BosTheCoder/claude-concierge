@@ -193,9 +193,12 @@ def get(path: str, query: dict) -> tuple[int, dict]:
                 d = threads.mark_working([threads.detail(db, int(m.group(1)))])[0]
                 # The app shows them everything it fetched, so that's read (up to what came back).
                 threads.mark_read(db, d["id"], max((x["id"] for x in d["messages"]), default=0))
-                return 200, d | {"chat_url": (registry.load().get(d["job"] or "") or {}).get("rc_url")}
+                return 200, d | {"chat_url": (registry.load().get(d["job"] or "") or {}).get("rc_url"),
+                                 "usage": usage.get()}
             except KeyError:
                 return 404, {"error": "no such thread"}
+        if path == "/api/usage":  # New thread's bars
+            return 200, usage.get() or {"bars": []}
         if path == "/api/skills":  # the composer's "/" autocomplete
             return 200, {"skills": skills.available()}
         if path.startswith("/api/alarms/"):

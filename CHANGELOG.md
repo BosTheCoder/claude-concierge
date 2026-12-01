@@ -5,6 +5,8 @@ afterwards, on the commit where each stage was complete.
 
 ## Unreleased
 
+- **Usage in threads.** The Claude usage bars show at the top of a thread and on New thread, not only on the home list.
+- **Back-to-back messages.** Several messages you sent in a row with no reply yet all stay in the thread, not only the last; the earlier ones used to fold into History.
 - **To read.** A thread with something from Claude you haven't opened shows *To read* (it replaces *Reply needed*), and a thread the job closed stays on the home list until you open it or tap Mark read. Opening a thread marks it read.
 **Upgrading:** set `[app] owner` in `concierge.toml` to your name; jobs use it
 ("Alex says: ..."). New installs no longer get a Sabbath notification mode;

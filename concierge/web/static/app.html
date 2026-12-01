@@ -337,7 +337,7 @@ async function thread(id, quiet) {
   const offline = await waitingAnswers();
   for (const m of t.messages) if (offline[m.id] && m.answer == null)
     Object.assign(m, {answer: offline[m.id].choice, answered_by: "me", answered_at: offline[m.id].at, state: "offline"});
-  const sig = JSON.stringify([t.messages, t.facts, t.summary, t.status, t.floor, t.delegation, t.working, t.alive]);
+  const sig = JSON.stringify([t.messages, t.facts, t.summary, t.status, t.floor, t.delegation, t.working, t.alive, t.usage]);
   if (quiet && sig === lastSig) return;
   if (!current || current.id !== t.id) { histOpen = false; aboutId = null; }
   lastSig = sig; current = t;
@@ -349,9 +349,11 @@ async function thread(id, quiet) {
   // Newest first: a later decision can overtake an earlier one the job forgot to withdraw.
   const open = ms.filter(m => m.options && (m.answer === null || m.answer === undefined)).reverse();
   const lastJob = [...ms].reverse().find(m => m.author !== "me" && m.author !== "app");
-  // Their latest message and what came back after it (an Explain, a question): the conversation they're in.
+  // Their latest message(s) and what came back after (an Explain, a question): the conversation they're in.
   // After a day it's history.
-  const lastMe = ms.map(m => m.author).lastIndexOf("me");
+  // Several in a row with no reply yet: all of them, not just the last.
+  let lastMe = ms.map(m => m.author).lastIndexOf("me");
+  while (lastMe > 0 && ms[lastMe - 1].author === "me") lastMe--;
   const mine = lastMe >= 0 && Date.now() - new Date(ms[lastMe].created) < 864e5
     ? ms.slice(lastMe).filter(m => !open.includes(m)) : [];
   // Answered in the last half hour: kept up here so its Undo is one tap away.
@@ -361,7 +363,7 @@ async function thread(id, quiet) {
   const latest = lastJob && !lastJob.options && !mine.includes(lastJob) ? lastJob : null;
   const shown = new Set([...open, ...recent, ...mine, ...(latest ? [latest] : [])]);
   const past = ms.filter(m => !shown.has(m));
-  const top = (t.job ? `<p class="muted">Claude chat: ${t.chat_url ? `<a href="${esc(t.chat_url)}" target="_blank" rel="noopener">${esc(t.job)} ↗</a>` : esc(t.job)}${t.status === "closed" ? "" : t.working ? ` · <span class="working">Working now</span>` : t.alive ? " · Waiting, session open" : ` · <b>Not running</b>`}</p>` : "")
+  const top = usageCard(t.usage) + (t.job ? `<p class="muted">Claude chat: ${t.chat_url ? `<a href="${esc(t.chat_url)}" target="_blank" rel="noopener">${esc(t.job)} ↗</a>` : esc(t.job)}${t.status === "closed" ? "" : t.working ? ` · <span class="working">Working now</span>` : t.alive ? " · Waiting, session open" : ` · <b>Not running</b>`}</p>` : "")
     + (t.summary ? `<div class="summary"><div class="who">Summary</div>${linkify(t.summary)}${gal(t.summary)}</div>` : "")
     + (latest ? `<div class="summary"><div class="who">Latest from Claude · ${age(latest.created)}</div>${linkify(latest.text)}${gal(latest.text)}${deck(latest)}</div>` : "");
   const other = factsCard(t.other_facts);
@@ -524,11 +526,12 @@ function capture() {
   head("New thread", true);
   const p = new URLSearchParams(location.search);
   const shared = [p.get("title"), p.get("text"), p.get("url")].filter(Boolean).join("\n");
-  $("#main").innerHTML = `<textarea class="capture" id="cap" placeholder="What do you need? (tap the mic on the keyboard to talk; paste or drop files)">${esc(shared)}</textarea>
+  $("#main").innerHTML = `<div id="usage"></div><textarea class="capture" id="cap" placeholder="What do you need? (tap the mic on the keyboard to talk; paste or drop files)">${esc(shared)}</textarea>
     <div class="thumbs" id="thumbs"></div>
     <p><button class="btn" id="go">Start</button> <label class="btn ghost">📎 Attach<input type="file" id="pick" multiple hidden></label></p>`;
   history.replaceState(null, "", location.pathname + location.hash);
   $("#cap").focus(); slashMenu($("#cap"));
+  api("usage").then(u => $("#usage") && ($("#usage").innerHTML = usageCard(u)), () => {});
   const att = attacher($("#cap"), $("#main"), $("#thumbs"), $("#pick"));
   if (p.has("shared")) sharedIn(att);
   $("#go").onclick = async () => {
