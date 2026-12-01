@@ -5,6 +5,7 @@ afterwards, on the commit where each stage was complete.
 
 ## Unreleased
 
+- **MCP servers that are down.** Once an hour `ensure-up` runs `claude mcp list`. Any server that failed or needs signing in again shows on a red strip at the top of the home list, and the first time it goes down you get a *Needs me* post in the *MCP servers* thread. *Fix* on the strip starts a job with the error in its brief. `concierge mcp` checks now.
 - **Threads read like a chat.** A thread opens scrolled to the bottom with the newest message by the box. The summary is pinned under the header (two lines; tap to open it). Decisions waiting on you sit last, just above the box. History is gone: scroll up for older messages, which fade a little until you scroll or tap to them. Something new arriving while you're scrolled up shows a *New message ↓* chip instead of pulling you down. The header now stays put however far you scroll.
 - **Usage in threads.** The Claude usage bars show at the top of a thread and on New thread, not only on the home list.
 - **Back-to-back messages.** Several messages you sent in a row with no reply yet all stay in the thread, not only the last; the earlier ones used to fold into History.

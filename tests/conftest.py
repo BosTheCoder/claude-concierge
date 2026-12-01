@@ -55,6 +55,14 @@ def no_real_threads_db(monkeypatch, tmp_path):
 
 
 @pytest.fixture(autouse=True)
+def no_real_mcp_state(monkeypatch, tmp_path):
+    """state/mcp.json is what the live home list shows."""
+    from concierge.app import mcp
+
+    monkeypatch.setattr(mcp, "STATE", tmp_path / "mcp.json")
+
+
+@pytest.fixture(autouse=True)
 def no_real_network(monkeypatch):
     """No test may reach Telegram or ntfy. On 2026-11-13 a threads test with no
     sender injected sent two junk messages to the owner's real Concierge chat."""

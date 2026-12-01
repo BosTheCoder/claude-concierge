@@ -10,3 +10,9 @@ function usageCard(u) {
     return `<div class="u"><b>${b.name} ${b.pct}%</b><span class="bar"><i class="${c}" style="width:${Math.min(b.pct, 100)}%"></i><s style="left:${b.elapsed}%"></s></span><span class="muted">resets ${when(b.resets)}</span></div>`;
   }).join("")}</div>`;
 }
+
+// MCP servers that were down at the last hourly check (app/mcp.py), each with a Fix that starts a job on it.
+function mcpStrip(m) {
+  if (!m || !m.down.length) return "";
+  return `<div class="mcp"><b>MCP down</b>${m.down.map((s, i) => `<div><span><b>${esc(s.name)}</b> <span class="muted">${esc(s.status)}</span></span><button class="btn" data-mcp="${i}">Fix</button></div>`).join("")}</div>`;
+}

@@ -138,6 +138,7 @@ def test_ensure_up_runs_the_lanes(monkeypatch):
     monkeypatch.setattr(operate, "run_later", lambda: "later: nothing due")
     monkeypatch.setattr(operate, "run_practice", lambda: "practice: no reminder due")
     monkeypatch.setattr(operate, "run_usage", lambda: "usage: under the line")
+    monkeypatch.setattr(operate, "run_mcp", lambda: "mcp: not due")
     monkeypatch.setattr(operate, "run_dashboard", lambda: "dash: healthy")
     monkeypatch.setattr(operate, "run_threads", lambda dash: "threads: nothing to do")
 
@@ -154,6 +155,7 @@ def test_ensure_up_runs_the_lanes(monkeypatch):
         "later: nothing due",
         "practice: no reminder due",
         "usage: under the line",
+        "mcp: not due",
         "dash: healthy",
         "threads: nothing to do",
     ]

@@ -113,6 +113,7 @@ def ensure_up_cmd():
     typer.echo(run_later())
     typer.echo(run_practice())
     typer.echo(run_usage())
+    typer.echo(run_mcp())
     dash = run_dashboard()
     typer.echo(dash)
     typer.echo(run_threads(dash))
@@ -325,6 +326,29 @@ def run_usage() -> str:
             db.close()
     except Exception as exc:  # noqa: BLE001 - deliberately total
         return f"usage-error: {exc}"
+
+
+def run_mcp() -> str:
+    """MCP servers that went down (see app/mcp.py). Same total guard."""
+    try:
+        from concierge.app import mcp, threads
+
+        db = threads.connect()
+        try:
+            return mcp.alert(db)
+        finally:
+            db.close()
+    except Exception as exc:  # noqa: BLE001 - deliberately total
+        return f"mcp-error: {exc}"
+
+
+@app.command("mcp")
+def mcp_cmd():
+    """Check the MCP servers now; the home list's strip follows."""
+    from concierge.app import mcp
+
+    d = mcp.check()
+    typer.echo(d["error"] or "\n".join(f"{'ok  ' if s['ok'] else 'DOWN'} {s['name']}: {s['status']}" for s in d["servers"]))
 
 
 def run_threads(dash: str) -> str:
