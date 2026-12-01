@@ -1,0 +1,212 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- The PC's "Hey Concierge" overlay. The autohotkey repo (lib\ConciergeOverlay.ahk) takes a screenshot, then shows
+     this window full screen and borderless. The title is how the two talk:
+       "Concierge overlay"         idle, safe to show
+       "Concierge overlay ready"   the screenshot is painted: make the window visible
+       "Concierge overlay closed"  done: hide the window, give focus back -->
+<title>Concierge overlay</title>
+<style>
+  :root { --c: #5fd8ff; --c2: #b6f0ff; --warm: #ffb547; --e: 0; color-scheme: dark; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #02060a; color: var(--c2);
+    font: 16px/1.4 "Segoe UI", system-ui, sans-serif; user-select: none; }
+  #shot { position: fixed; inset: 0; width: 100%; height: 100%; object-fit: fill; transition: filter .45s ease-out; }
+  body.on #shot { filter: brightness(.26) saturate(.5) blur(2px); }
+  #veil { position: fixed; inset: 0; pointer-events: none; opacity: 0; transition: opacity .5s;
+    background:
+      radial-gradient(ellipse at 50% 42%, rgba(95,216,255,.10), transparent 55%),
+      repeating-linear-gradient(0deg, rgba(95,216,255,.035) 0 1px, transparent 1px 4px),
+      radial-gradient(ellipse at center, transparent 45%, rgba(0,0,0,.65)); }
+  body.on #veil { opacity: 1; }
+
+  /* Corner brackets and readouts */
+  .corner { position: fixed; width: 60px; height: 60px; border: 2px solid var(--c); opacity: 0; transition: opacity .4s .2s, transform .5s .2s; filter: drop-shadow(0 0 6px var(--c)); }
+  .corner.tl { top: 28px; left: 28px; border-right: 0; border-bottom: 0; transform: translate(-20px,-20px); }
+  .corner.tr { top: 28px; right: 28px; border-left: 0; border-bottom: 0; transform: translate(20px,-20px); }
+  .corner.bl { bottom: 28px; left: 28px; border-right: 0; border-top: 0; transform: translate(-20px,20px); }
+  .corner.br { bottom: 28px; right: 28px; border-left: 0; border-top: 0; transform: translate(20px,20px); }
+  body.on .corner { opacity: .8; transform: none; }
+  .readout { position: fixed; font: 12px/1.6 Consolas, "Cascadia Mono", monospace; letter-spacing: .18em; color: var(--c);
+    text-transform: uppercase; opacity: 0; transition: opacity .5s .35s; text-shadow: 0 0 8px rgba(95,216,255,.6); }
+  body.on .readout { opacity: .75; }
+  #ro-l { top: 40px; left: 104px; } #ro-r { top: 40px; right: 104px; text-align: right; }
+
+  /* The core */
+  #stage { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 34px; }
+  #core { position: relative; width: 300px; height: 300px; opacity: 0; transform: scale(.6); transition: opacity .35s, transform .6s cubic-bezier(.2,1.4,.4,1); }
+  body.on #core { opacity: 1; transform: scale(1); }
+  #core svg { position: absolute; inset: 0; overflow: visible; }
+  .spin { transform-origin: 150px 150px; animation: spin var(--t, 20s) linear infinite; }
+  .rev { animation-direction: reverse; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  #glow { transform-origin: 150px 150px; transform: scale(calc(1 + var(--e) * .35)); transition: transform .08s linear; }
+  #pulse { transform-origin: 150px 150px; animation: ping 2.4s ease-out infinite; }
+  @keyframes ping { from { transform: scale(.55); opacity: .7; } to { transform: scale(1.25); opacity: 0; } }
+  #label { position: absolute; left: 0; right: 0; top: 50%; transform: translateY(-50%); text-align: center;
+    font: 600 15px Consolas, "Cascadia Mono", monospace; letter-spacing: .42em; color: #e9fbff; text-shadow: 0 0 12px var(--c); }
+  #status { display: block; margin-top: 6px; font-size: 10px; letter-spacing: .3em; color: var(--c); opacity: .9; text-shadow: 0 0 4px #000, 0 0 10px #000; }
+  body.sending #status { color: var(--warm); }
+
+  /* The panel */
+  #panel { width: min(760px, 90vw); padding: 18px; border: 1px solid rgba(95,216,255,.45); border-radius: 14px;
+    background: linear-gradient(180deg, rgba(10,30,44,.72), rgba(4,14,22,.82)); backdrop-filter: blur(6px);
+    box-shadow: 0 0 0 1px rgba(95,216,255,.08) inset, 0 0 calc(18px + var(--e) * 40px) rgba(95,216,255,.28);
+    display: flex; gap: 16px; align-items: stretch; opacity: 0; transform: translateY(18px); transition: opacity .35s .15s, transform .45s .15s; user-select: text; }
+  body.on #panel { opacity: 1; transform: none; }
+  #thumb { position: relative; flex: 0 0 168px; border-radius: 8px; overflow: hidden; border: 1px solid rgba(95,216,255,.4); background: #000; }
+  #thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  #thumb span { position: absolute; left: 6px; bottom: 5px; font: 10px Consolas, monospace; letter-spacing: .15em; color: var(--c); text-shadow: 0 0 4px #000; }
+  #drop { position: absolute; top: 5px; right: 5px; width: 26px; height: 26px; border-radius: 50%; border: 1px solid rgba(95,216,255,.6);
+    background: rgba(0,0,0,.65); color: #e9fbff; font-size: 15px; line-height: 1; cursor: pointer; }
+  #drop:hover, #drop:focus-visible { background: #c0392b; border-color: #ff8a7a; outline: none; }
+  #thumb[hidden] { display: none; }
+  #right { flex: 1; display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+  textarea { flex: 1; min-height: 96px; resize: none; border: 0; outline: 0; background: transparent; color: #f2fcff;
+    font: 21px/1.4 "Segoe UI", system-ui, sans-serif; caret-color: var(--c); }
+  textarea::placeholder { color: rgba(182,240,255,.45); }
+  #hint { font: 11px Consolas, monospace; letter-spacing: .14em; color: rgba(95,216,255,.7); text-transform: uppercase; }
+  #err { color: #ff9b8a; font-size: 13px; }
+  body.done #core, body.done #panel { opacity: 0; transform: scale(.92); transition: opacity .35s, transform .35s; }
+  @media (prefers-reduced-motion: reduce) { .spin, #pulse { animation: none; } }
+</style>
+</head>
+<body>
+<img id="shot" alt="">
+<div id="veil"></div>
+<div class="corner tl"></div><div class="corner tr"></div><div class="corner bl"></div><div class="corner br"></div>
+<div class="readout" id="ro-l">Concierge // online<br><span id="clock"></span></div>
+<div class="readout" id="ro-r">Screen captured<br><span id="dims"></span></div>
+<div id="stage">
+  <div id="core">
+    <svg viewBox="0 0 300 300" aria-hidden="true">
+      <defs>
+        <radialGradient id="g" cx="50%" cy="50%" r="50%">
+          <stop offset="0" stop-color="#e9fbff" stop-opacity=".95"/><stop offset=".35" stop-color="#5fd8ff" stop-opacity=".55"/>
+          <stop offset="1" stop-color="#5fd8ff" stop-opacity="0"/>
+        </radialGradient>
+      </defs>
+      <circle id="pulse" cx="150" cy="150" r="120" fill="none" stroke="#5fd8ff" stroke-width="1.5"/>
+      <g class="spin" style="--t:40s"><circle cx="150" cy="150" r="146" fill="none" stroke="#5fd8ff" stroke-opacity=".45" stroke-width="1" stroke-dasharray="2 6"/></g>
+      <g class="spin rev" style="--t:26s" id="ticks"></g>
+      <g class="spin" style="--t:9s"><circle cx="150" cy="150" r="104" fill="none" stroke="#5fd8ff" stroke-width="4" stroke-dasharray="120 44 30 44 60 44" stroke-linecap="round" opacity=".85"/></g>
+      <g class="spin rev" style="--t:5s"><circle cx="150" cy="150" r="86" fill="none" stroke="#b6f0ff" stroke-width="1.5" stroke-dasharray="40 230" opacity=".9"/></g>
+      <g class="spin" style="--t:14s"><circle cx="150" cy="150" r="74" fill="none" stroke="#5fd8ff" stroke-width="10" stroke-dasharray="3 9" opacity=".35"/></g>
+      <circle id="glow" cx="150" cy="150" r="62" fill="url(#g)"/>
+    </svg>
+    <div id="label">CONCIERGE<span id="status">LISTENING</span></div>
+  </div>
+  <div id="panel">
+    <div id="thumb" hidden><img id="thumbimg" alt="Screenshot of your screen"><span>ATTACHED</span>
+      <button id="drop" title="Don't send the screenshot" aria-label="Drop the screenshot">&times;</button></div>
+    <div id="right">
+      <textarea id="text" placeholder="What do you need?" aria-label="What do you need?"></textarea>
+      <div id="err"></div>
+      <div id="hint">Enter send &middot; Shift+Enter new line &middot; Esc close</div>
+    </div>
+  </div>
+</div>
+<script>
+const $ = id => document.getElementById(id);
+const API = location.pathname.replace(/\/overlay\/?$/, "") + "/api";
+const IDLE_MS = 60000;
+let taken = 0, shot = null, idle = 0, mic = null, energy = 0, live = false;
+
+// Tick marks on one ring, drawn once.
+for (let i = 0; i < 72; i++) {
+  const a = i * 5 * Math.PI / 180, r1 = i % 6 ? 126 : 120, r2 = 132;
+  const l = document.createElementNS("http://www.w3.org/2000/svg", "line");
+  Object.entries({x1: 150 + r1 * Math.cos(a), y1: 150 + r1 * Math.sin(a), x2: 150 + r2 * Math.cos(a), y2: 150 + r2 * Math.sin(a),
+    stroke: "#5fd8ff", "stroke-width": i % 6 ? 1 : 2, "stroke-opacity": i % 6 ? .5 : .9}).forEach(([k, v]) => l.setAttribute(k, v));
+  $("ticks").appendChild(l);
+}
+
+const status = s => { $("status").textContent = s; };
+const kick = n => { energy = Math.min(1, energy + n); };
+(function loop() {  // energy decays; the core and the panel glow follow it
+  if (mic) { mic.an.getByteTimeDomainData(mic.buf); let p = 0; for (const v of mic.buf) p = Math.max(p, Math.abs(v - 128));
+    if (p > 12) { kick(p / 128 * .5); if (p > 24) poke(); } }
+  energy *= .9; document.documentElement.style.setProperty("--e", energy.toFixed(3));
+  requestAnimationFrame(loop);
+})();
+
+function poke() { clearTimeout(idle); if (live) idle = setTimeout(close, IDLE_MS); }
+
+async function startMic() {
+  try {
+    const s = await navigator.mediaDevices.getUserMedia({audio: true});
+    if (!live) return s.getTracks().forEach(t => t.stop());
+    const ctx = new AudioContext(), an = ctx.createAnalyser(); an.fftSize = 512;
+    ctx.createMediaStreamSource(s).connect(an);
+    mic = {s, ctx, an, buf: new Uint8Array(an.fftSize)};
+  } catch { /* no mic or not allowed: the core still reacts to typing */ }
+}
+function stopMic() { if (!mic) return; mic.s.getTracks().forEach(t => t.stop()); mic.ctx.close(); mic = null; }
+
+// A new session when there is a screenshot newer than the last one and taken just now.
+async function check() {
+  if (live) return;
+  let r;
+  try { r = await fetch(API + "/overlay/shot", {cache: "no-store"}); } catch { return; }
+  const at = +(r.headers.get("X-Taken") || 0);
+  if (!r.ok || at <= taken || Date.now() - at > 30000) return;
+  taken = at; shot = await r.blob();
+  const url = URL.createObjectURL(shot);
+  $("shot").src = url; $("thumbimg").src = url;
+  await $("shot").decode().catch(() => {});
+  $("dims").textContent = `${$("shot").naturalWidth} x ${$("shot").naturalHeight}`;
+  $("thumb").hidden = false; $("text").value = ""; $("err").textContent = ""; status("LISTENING");
+  document.body.className = ""; live = true;
+  document.title = "Concierge overlay ready";
+  requestAnimationFrame(() => requestAnimationFrame(() => { document.body.classList.add("on"); $("text").focus(); }));
+  poke(); startMic();
+}
+
+function close(now) {  // now: already off screen, so no fade (a hidden page's timers can lag by a minute)
+  if (!live) return;
+  live = false; clearTimeout(idle); stopMic();
+  document.body.classList.add("done");
+  const end = () => {
+    document.title = "Concierge overlay closed";
+    document.body.className = ""; $("shot").removeAttribute("src"); $("thumbimg").removeAttribute("src"); shot = null;
+  };
+  now === true ? end() : setTimeout(end, 320);
+}
+
+const asDataUrl = b => new Promise(ok => { const f = new FileReader(); f.onload = () => ok(f.result); f.readAsDataURL(b); });
+
+async function send() {
+  const text = $("text").value.trim();
+  if (!text || document.body.classList.contains("sending")) return;
+  document.body.classList.add("sending"); status("SENDING"); $("err").textContent = "";
+  try {
+    const files = shot && !$("thumb").hidden ? [{name: "screen.jpg", data: await asDataUrl(shot)}] : [];
+    const r = await fetch(API + "/threads", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({text, files})});
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok || !j.ok) throw new Error(j.error || `HTTP ${r.status}`);
+    status(`SENT · THREAD ${j.id}`); kick(1);
+    setTimeout(close, 900);
+  } catch (e) {
+    document.body.classList.remove("sending"); status("NOT SENT");
+    $("err").textContent = `Not sent: ${e.message}. Your text is still here.`;
+  }
+}
+
+$("drop").onclick = () => { $("thumb").hidden = true; $("text").focus(); };
+$("text").addEventListener("input", () => { kick(.35); poke(); });
+document.addEventListener("keydown", e => {
+  poke();
+  if (e.key === "Escape") { e.preventDefault(); close(); }
+  else if (e.key === "Enter" && !e.shiftKey && e.target === $("text")) { e.preventDefault(); send(); }
+});
+document.addEventListener("mousedown", e => { poke(); if (live && !$("panel").contains(e.target) && !$("core").contains(e.target)) close(); });
+addEventListener("focus", check);
+document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") check(); else if (live) close(true); });
+setInterval(() => { $("clock").textContent = new Date().toLocaleTimeString("en-GB"); }, 1000);
+check();
+</script>
+</body>
+</html>

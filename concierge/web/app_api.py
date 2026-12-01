@@ -75,6 +75,8 @@ def image(url: str, repos=None) -> tuple[int, bytes, str]:
 # Photos a job shows them (--image, --card) are copied here, not pushed to a repo: a day folder each,
 # and folders older than MEDIA_DAYS go the next time a photo is stored.
 MEDIA = Path.home() / ".local" / "share" / "concierge" / "media"
+# The PC overlay ("Hey Concierge") overwrites this each time it is called: only the last one is kept unless sent.
+OVERLAY_SHOT = Path.home() / ".local" / "share" / "concierge" / "overlay" / "shot.jpg"
 MEDIA_DAYS = 60
 MEDIA_REF = re.compile(r"^media:(\d{4}-\d{2}-\d{2}/[0-9a-f]{16}\.\w+)$")
 

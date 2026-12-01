@@ -49,6 +49,7 @@ FILES = {
     "/tasks": "tasks.html",
     "/review": "review.html", "/review/": "review.html",
     "/practice": "practice.html", "/practice/": "practice.html",
+    "/overlay": "overlay.html",
     "/claude.js": "claude.js", "/appbar.js": "appbar.js", "/search.js": "search.js", "/sw.js": "sw.js",
     "/icon-512.png": "icon-512.png",
 }
@@ -132,6 +133,12 @@ def handler_for(sampler: Sampler):
                 self._send(*app_api.image((self._query().get("u") or [""])[0]), cache="private, max-age=86400")
             elif route == "/api/media":  # photos a job attached (--image, --card), from the app's own store
                 self._send(*app_api.media((self._query().get("f") or [""])[0]), cache="private, max-age=86400")
+            elif route == "/api/overlay/shot":  # the PC overlay's screenshot, taken as it was called (autohotkey repo)
+                f = app_api.OVERLAY_SHOT
+                if f.is_file():
+                    self._send(200, f.read_bytes(), "image/jpeg", extra=(("X-Taken", str(int(f.stat().st_mtime * 1000))),))
+                else:
+                    self._send(404, b"no screenshot", "text/plain")
             elif route.startswith(("/api/threads", "/api/alarms/", "/api/settings", "/api/inbox/", "/api/skills", "/api/usage")):
                 self._json(*app_api.get(route, self._query()))
             elif route.startswith("/api/practice/"):
