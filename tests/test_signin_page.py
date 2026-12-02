@@ -123,7 +123,7 @@ class Site(http.server.BaseHTTPRequestHandler):
                          'body:new URLSearchParams({email:email.value,p:p.value})});await new Promise(r=>setTimeout(r,900));'
                          'if(x.url.endsWith("/home"))r.innerHTML="Hello";else m.textContent="Wrong password"}</script>'),
             "/nobutton": page('<form method=post action=/plain><input name=email><input type=password name=p><button>Sign in with Google</button>'
-                              '<button>Continue to reset your password</button><button>Log in or create an account</button></form>'),
+                              '<button>Continue to reset your password</button><button>Log in as a guest</button></form>'),
             "/home": page("Welcome, here are your orders"),
         }
         self.out(pages.get(route, page("nothing here")))
