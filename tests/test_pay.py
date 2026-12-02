@@ -86,3 +86,20 @@ def test_a_failed_fill_leaves_the_card_open(monkeypatch):
 
 def test_luhn():
     assert paycard.luhn("4242424242424242") and paycard.luhn("5555555555554444") and not paycard.luhn("4242424242424241")
+
+
+def test_a_job_is_told_to_log_what_it_paid_and_the_log_lands_on_its_thread(monkeypatch):
+    db = threads.connect()
+    th = threads.find_or_create(db, job="A1", title="Bowl", pane="concierge:A1")
+    monkeypatch.setattr(threads, "_alert", lambda *a, **k: None)
+    row = _card(db, th, monkeypatch)
+    told = _told(db, monkeypatch)
+    app_api.post(f"/api/threads/{th['id']}/pay", {"msg": row["id"], "method": threads.IN_BROWSER})
+    assert "concierge paid" in told[0]
+    assert db.execute("SELECT COUNT(*) FROM payments").fetchone()[0] == 0  # approving it isn't paying it
+    res = CliRunner().invoke(cli.app, ["paid", "--amount", "24.40", "--currency", "$", "--to", "ASDA",
+                                       "--what", "Groceries", "--thread", str(th["id"])])
+    assert res.exit_code == 0, res.output
+    p = db.execute("SELECT * FROM payments").fetchone()
+    assert (p["thread"], p["amount"], p["currency"], p["payee"]) == (th["id"], 24.4, "$", "ASDA")
+    assert CliRunner().invoke(cli.app, ["paid", "--amount", "0", "--to", "x", "--what", "y", "--thread", "1"]).exit_code

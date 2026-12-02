@@ -57,6 +57,9 @@ CREATE TABLE IF NOT EXISTS modes (
 CREATE TABLE IF NOT EXISTS alarms (
   id TEXT PRIMARY KEY, level TEXT NOT NULL, title TEXT NOT NULL, body TEXT NOT NULL,
   open TEXT NOT NULL, created TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS payments (
+  id INTEGER PRIMARY KEY, thread INTEGER NOT NULL REFERENCES threads(id), amount REAL NOT NULL,
+  currency TEXT NOT NULL, payee TEXT NOT NULL, what TEXT NOT NULL, created TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS kv (key TEXT PRIMARY KEY, value TEXT NOT NULL);
 CREATE INDEX IF NOT EXISTS messages_thread ON messages(thread, id);
 """
@@ -503,6 +506,9 @@ def _pay(msg) -> dict:
     return json.loads(msg["body"])
 
 
+LOG_IT = "Once it has gone through, log it: `concierge paid --amount <charged> --to <who> --what <what it was for>`."
+
+
 def pay_answer(db, msg_id: int, method: str, *, submitter=None) -> str | None:
     """Their Pay on a Pay card with one of the job's methods (a saved card, PayPal) or "I'll pay in the browser"."""
     msg, thread = _decision(db, msg_id)
@@ -514,10 +520,10 @@ def pay_answer(db, msg_id: int, method: str, *, submitter=None) -> str | None:
     db.execute("UPDATE messages SET answer=?, answered_by='me', answered_at=?, state='picked' WHERE id=?",
                (answer, _iso(now()), msg_id))
     told = (f'Pay card "{msg["text"]}": {owner} is paying {amt} to {p["to"]} in the browser themself. Leave the tab alone '
-            f"and don't snapshot or screenshot it until {owner} says it's done, then check the payment went through."
+            f"and don't snapshot or screenshot it until {owner} says it's done, then check the payment went through. {LOG_IT}"
             if method == IN_BROWSER else
             f'Pay card "{msg["text"]}": {owner} approved {amt} to {p["to"]} with {method}. Pay now with exactly that, '
-            f"only if the total is still {amt}; if it changed, send a new Pay card. Then tell {owner} it's done.")
+            f"only if the total is still {amt}; if it changed, send a new Pay card. Then tell {owner} it's done. {LOG_IT}")
     return _tell(db, thread, msg_id, told, submitter=submitter)
 
 
@@ -533,12 +539,19 @@ def pay_typed(db, msg_id: int, label: str, proc, *, submitter=None) -> str | Non
     head = (f'Pay card "{msg["text"]}": {owner} typed a card ({label}); Concierge filled it in on the {p["tab"]} tab '
             f'and pressed "{p["submit"]}" for {p["currency"]}{p["amount"]:.2f}. ')
     told = head + (f'The tab then moved to "{res["title"]}" ({res["url"]}). Check the order went through '
-                   f"(that page, or the confirmation email) and tell {owner}."
+                   f"(that page, or the confirmation email) and tell {owner}. {LOG_IT}"
                    if res["moved"] else
                    "Three minutes on, the tab is still on the checkout: a bank check may be waiting, or the card was "
                    f"declined. Don't snapshot or screenshot that tab, the card is typed into it. Check the shop's order "
                    f"history or email in a new tab, and if nothing went through, ask {owner} with ask --browser.")
     return _tell(db, thread, msg_id, told, submitter=submitter)
+
+
+def log_payment(db, thread: sqlite3.Row, amount: float, currency: str, payee: str, what: str) -> int:
+    """Money that has actually left, so a bank line can be traced back to what it bought. An answered Pay
+    card doesn't say that: the card can be declined, or the total can change at the till."""
+    return db.execute("INSERT INTO payments(thread, amount, currency, payee, what, created) VALUES (?,?,?,?,?,?)",
+                      (thread["id"], round(amount, 2), currency, payee, what, _iso(now()))).lastrowid
 
 
 def park(db, msg_id: int, why: str, *, cards: bool = False) -> bool:

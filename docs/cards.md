@@ -114,6 +114,11 @@ concierge pay --amount 24.38 --to ASDA --question "ASDA groceries, Wed 2 Dec 6-7
 `browser_cdp` and `playwright_core` are set in `concierge.toml`. If the total
 changes, the job sends a new card.
 
+A Pay card says you approved it, not that the money left. Once it has, the job
+logs each charge with `concierge paid --amount 24.38 --to ASDA --what "Weekly
+shop"` (also for ones you paid yourself), in the `payments` table, so a budgeting
+tool can match a bank line to what it bought.
+
 <img src="screenshots/cards/pay.png" width="320" alt="Pay card">
 
 ## Form page

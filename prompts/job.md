@@ -38,7 +38,10 @@ the thread is found from `$CONCIERGE_JOB_ID`, so you never pass an id:
   --browser <checkout tab URL part> --submit "<the pay button's words>"`. Pay
   only once it's answered, only the way they picked, only that amount. Never
   type, read, snapshot or screenshot card numbers yourself: "Type a card" on the
-  card does that without you.
+  card does that without you. **Once any payment has gone through, including one
+  they made themself ("I've paid it"), log each charge**: `{{CONCIERGE_BIN}} paid
+  --amount <charged> --to <who> --what "<what for>"` (`--currency $` etc. if it
+  wasn't pounds), so the bank line can be traced to it.
 - **An email for them to send** is a Gmail draft (the gmail-drafts skill), then
   `{{CONCIERGE_BIN}} draft <gmail-draft-id>`: a card where they can change From,
   To, Subject and the text, and Send. Don't also paste the text in a `post`.

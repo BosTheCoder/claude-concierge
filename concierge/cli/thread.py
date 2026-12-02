@@ -358,6 +358,24 @@ def pay_cmd(
     _nudge_summary(th)
 
 
+@app.command("paid")
+def paid_cmd(
+    amount: float = typer.Option(..., min=0.01, help="What was actually charged: 24.38"),
+    to: str = typer.Option(..., help="Who got the money, as the bank will name them if you know"),
+    what: str = typer.Option(..., help='What it was for, a few words ("Tesco meal deal for the train")'),
+    currency: str = typer.Option("£", help="£, $, € or a code like KES: what the checkout charged in"),
+    thread: str = typer.Option(None),
+):
+    """Once ANY payment has gone through, by you or by them: log it, so the bank line can be matched to it
+    later. Run it once per charge, not per order, and only when you know it went through."""
+    from concierge.app import threads
+
+    with threads.connect() as db:
+        th = _open_thread(db, thread)
+        pid = threads.log_payment(db, th, amount, currency, to, what)
+    typer.echo(f"payment {pid} logged on thread {th['id']}: {currency}{amount:.2f} to {to}, {what}")
+
+
 @app.command("decisions")
 def decisions_cmd(thread: str = typer.Option(None)):
     """Your open decisions, oldest first: check none is stale before you ask another."""
