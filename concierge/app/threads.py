@@ -211,11 +211,12 @@ def _pane_lock(pane: str | None):
     return _PANE_LOCKS.setdefault(pane, threading.RLock()) if pane else contextlib.nullcontext()
 
 
-def _deliver(pane: str | None, text: str, *, mid: int = 0, choice: str | None = None, submitter=None) -> str | None:
+def _deliver(pane: str | None, text: str, *, mid: int = 0, choice: str | None = None, said: str | None = None,
+             submitter=None) -> str | None:
     """None once it left the input box, else why not. A chat they started (chats.py) takes it from a queue:
     None then means queued, and chats.reconcile records when the chat has it."""
     if chats.is_chat(pane):
-        chats.deliver(pane, text, mid, choice)
+        chats.deliver(pane, text, mid, choice, said)
         return None
     if not pane:
         return "the Concierge can't type into this chat (it was started from the Claude app): reply in its Claude chat, linked at the top"
@@ -231,12 +232,13 @@ def _tell(db, thread: sqlite3.Row, msg_id: int, body: str, *, ok: str | None = "
     with _pane_lock(thread["pane"]):
         problem = _catch_up(db, thread, submitter)  # earlier misses first, or this would overtake them
         if not problem:
-            m = db.execute("SELECT answer, answered_by FROM messages WHERE id=?", (msg_id,)).fetchone()
+            m = db.execute("SELECT text, answer, answered_by FROM messages WHERE id=?", (msg_id,)).fetchone()
             if ok and chats.is_chat(thread["pane"]):  # before it's queued: the chat can take it at once
                 ok = "queued"
                 db.execute("UPDATE messages SET state=? WHERE id=?", (ok, msg_id))
             problem = _deliver(thread["pane"], _to_job(thread, body), mid=msg_id, submitter=submitter,
-                               choice=m["answer"] if m["answered_by"] == "me" else None)
+                               choice=m["answer"] if m["answered_by"] == "me" else None,
+                               said=None if m["answer"] or "\n\n📎 " in m["text"] else m["text"])
             if not problem and chats.is_chat(thread["pane"]):
                 return None
         db.execute("UPDATE messages SET state=?, error=?, retry=? WHERE id=?",
@@ -289,6 +291,9 @@ def revive(pane: str, *, state_path: Path | None = None, tmux=tmuxctl) -> None:
 
 
 def _to_job(thread: sqlite3.Row, body: str) -> str:
+    if chats.is_chat(thread["pane"]):  # it was never told about threads
+        return (f"[Sent from {config.SETTINGS.app.owner}'s Concierge app instead of typed here] {body}\n"
+                f"(They're reading in the app, so reply there too: {config.REPO / 'bin' / 'concierge'} post --thread {thread['id']} \"...\")")
     return (f"[thread {thread['id']}: {thread['title']}] {body}\n"
             f"(Answer in the app: {config.REPO / 'bin' / 'concierge'} post --thread {thread['id']} \"...\")")
 
@@ -335,7 +340,8 @@ def say(db, thread_id: int, text: str, *, author: str = "me", about: int | None 
     if about is not None and park(db, about, "Asked about it"):
         tail = (f" (Decision {about} is off their list while you answer. If it still needs their call afterwards, "
                 f"bring it back with `concierge revise {about}`, with anything that changed.)")
-    elif about is None and (pending := open_decisions(db, thread_id)):
+    elif about is None and (pending := [r for r in open_decisions(db, thread_id)
+                                        if not (r["ref"] and chats.is_chat(thread["pane"]))]):  # those close with the chat's own question
         # A reply often settles or cancels what's waiting on them; the job clears those, not them.
         listed = "; ".join(f'{r["id"]} ("{r["text"][:80]}")' for r in pending)
         tail = (f" (Still on their list here: {listed}. If this message answers, cancels or changes any of them, "

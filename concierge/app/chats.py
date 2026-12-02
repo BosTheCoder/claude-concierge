@@ -113,11 +113,12 @@ def link(sid: str, live: dict | None = None) -> str:
 
 
 # --- their answer into the chat -------------------------------------------------------------
-def deliver(p: str, text: str, mid: int = 0, choice: str | None = None) -> None:
+def deliver(p: str, text: str, mid: int = 0, choice: str | None = None, said: str | None = None) -> None:
+    """`said`: their bare words, for when they answer an open question in their own words."""
     folder = root() / _sid(p)
     folder.mkdir(parents=True, exist_ok=True)
     tmp = folder / f".{time.time_ns()}"
-    tmp.write_text(json.dumps({"mid": mid, "choice": choice, "text": text}))
+    tmp.write_text(json.dumps({"mid": mid, "choice": choice, "text": text, "said": said}))
     tmp.rename(folder / f"{time.time_ns()}-{mid}.txt")
 
 
