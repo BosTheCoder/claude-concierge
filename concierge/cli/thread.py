@@ -358,6 +358,36 @@ def pay_cmd(
     _nudge_summary(th)
 
 
+@app.command("signin")
+def signin_cmd(
+    browser: str = typer.Option(..., "--browser", help="Part of your tab's URL, with the sign-in page open in it"),
+    question: str = typer.Option("", help='One line, if why you need it isn\'t clear: "Sign in to ASOS to check your order"'),
+    context: str = typer.Option(None, help="Anything else they need"),
+    urgency: str = typer.Option("needs"),
+    replaces: list[int] = typer.Option(None, "--replaces", help="Decision id(s) this card overtakes: withdrawn"),
+    thread: str = typer.Option(None),
+):
+    """A site needs them to sign in: a card where they type their username and password (or a code) on their phone.
+    Concierge types it into your tab and presses the site's own button, with the tab locked to you meanwhile. You never
+    get what they typed. Open the sign-in page in your own tab first. The site on the card is read from the tab. You hear
+    back once they're in. Use this before sending them to the vault browser. Running it again replaces the open card."""
+    from concierge.app import signin, threads
+
+    if not signin.enabled():
+        raise typer.BadParameter("sign-in cards aren't set up here: ask with `ask --browser` instead")
+    try:
+        card = signin.look(browser)
+    except ValueError as exc:
+        raise typer.BadParameter(str(exc)) from None
+    with threads.connect() as db:
+        th = _open_thread(db, thread)
+        mid = threads.signin_post(db, th, card, text=question, context=(context or "") + _vault(browser), urgency=urgency)
+        stale = [r["id"] for r in threads.open_decisions(db, th["id"]) if r["kind"] == "signin" and r["id"] != mid]
+        _overtake(db, [*stale, *(replaces or [])], f"replaced by decision {mid}")
+    typer.echo(f"sign-in card in thread {th['id']} (decision {mid}) for {card['site']}. Leave the tab alone; you hear once they're in.")
+    _nudge_summary(th)
+
+
 @app.command("paid")
 def paid_cmd(
     amount: float = typer.Option(..., min=0.01, help="What was actually charged: 24.38"),

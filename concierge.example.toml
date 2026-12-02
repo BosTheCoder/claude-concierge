@@ -180,6 +180,8 @@ owner = "Alex"
 # Pay cards: "Type a card" fills the card straight into the checkout in the shared browser.
 # browser_cdp = "http://127.0.0.1:9222"                       # its DevTools address
 # playwright_core = "~/node_modules/playwright-core"         # the playwright-core package folder
+# Sign-in cards also need the folder where the browser's fence keeps cdp-owned.json (docs/cards.md, Sign in):
+# browser_state = "/run/user/1000/pw-vault-state"
 # gdraft.py, for email cards (reading and sending Gmail drafts):
 # gdraft = "~/toolkit/tools/other/gdraft/gdraft.py"
 # Your clock, and where "sunset" in a notification mode is worked out for:

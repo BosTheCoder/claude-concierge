@@ -150,6 +150,9 @@ class App:
     # a Pay card goes straight into the checkout (cardfill.cjs). Either empty = no "Type a card".
     browser_cdp: str = ""
     playwright_core: str = ""
+    # Where the shared browser's fence keeps cdp-owned.json: who has which tab, and how to lock it while
+    # they sign in from a Sign-in card (signin.py). Empty = no Sign-in cards.
+    browser_state: str = ""
 
 
 @dataclass(frozen=True)
@@ -306,6 +309,7 @@ def load(path: Path | None = None) -> Settings:
             panes=tuple((str(n), str(u), str(i)) for n, u, i in ap.get("panes") or ()),
             browser_cdp=str(ap.get("browser_cdp") or "").rstrip("/"),
             playwright_core=str(Path(str(ap["playwright_core"])).expanduser()) if ap.get("playwright_core") else "",
+            browser_state=str(Path(str(ap["browser_state"])).expanduser()) if ap.get("browser_state") else "",
         ),
         source=source,
         is_example=is_example,

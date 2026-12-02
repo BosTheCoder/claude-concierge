@@ -161,6 +161,8 @@
   .pway input { width:20px; height:20px; margin:0; accent-color:var(--amber); }
   .pcard label { display:block; font-size:13px; color:var(--dim); margin:10px 0 3px; } .pcard small { display:block; color:var(--dim); margin:8px 0; }
   .pcard input { width:100%; box-sizing:border-box; background:var(--bg); color:inherit; border:1px solid var(--line); border-radius:8px; padding:10px; font:inherit; font-size:16px; }
+  .ask.signin { white-space:normal; } .sisite { font-size:15px; margin:4px 0 6px; } .sisite b { font-size:20px; overflow-wrap:anywhere; } .sisite small { display:block; color:var(--dim); overflow-wrap:anywhere; }
+  .siwrong { color:var(--amber); margin:8px 0; }
   .prow { display:grid; grid-template-columns:1fr 1fr; gap:8px; }
   .ask.basket { white-space:normal; } .blist { margin:8px 0; }
   .bitem { display:grid; grid-template-columns:56px 1fr auto auto; gap:8px; align-items:center; padding:6px 0; border-top:1px solid var(--line); }
@@ -232,6 +234,7 @@
 <script src="/claude/cards/message.js"></script>
 <script src="/claude/cards/basket.js"></script>
 <script src="/claude/cards/pay.js"></script>
+<script src="/claude/cards/signin.js"></script>
 <script src="/claude/cards/form.js"></script>
 <script>
 const $ = (s, el=document) => el.querySelector(s);
@@ -384,6 +387,7 @@ async function thread(id, quiet) {
   const offline = await waitingAnswers();
   for (const m of t.messages) if (offline[m.id] && m.answer == null)
     Object.assign(m, {answer: offline[m.id].choice, answered_by: "me", answered_at: offline[m.id].at, state: "offline"});
+  if (quiet && lastSig && document.activeElement?.closest(".pcard")) return;  // typing on a card: a redraw would close the keyboard
   const sig = JSON.stringify([t.messages, t.facts, t.summary, t.status, t.floor, t.delegation, t.working, t.alive, t.usage]);
   if (quiet && sig === lastSig) return;
   if (!current || current.id !== t.id) { pinOpen = false; prevCount = 0; aboutId = null; }

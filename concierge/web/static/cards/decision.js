@@ -13,14 +13,14 @@ function fold(m, key, label) {
 // Once settled, a decision keeps everything they chose from: context, reasoning, and every option with the pick ticked.
 function settled(m) {
   if (!m.options || m.answer === null || m.answer === undefined) return "";
-  const own = ["draft", "chat", "basket", "form", "pay", "close?"].includes(m.kind);  // these cards' options aren't a choice to look back on
+  const own = ["draft", "chat", "basket", "form", "pay", "signin", "close?"].includes(m.kind);  // these cards' options aren't a choice to look back on
   const mark = o => `${o === m.answer ? "chosen" : ""}${o === m.recommend ? " rec" : ""}`;
   return `${fold(m, "context", "Context")}${m.recommend ? fold(m, "why", `Why Claude picked “${esc(m.recommend)}”`) : ""}${own ? "" : `<div class="opts past">${m.options.map(o => `<div class="${mark(o)}">${esc(o)}</div>`).join("")}</div>`}`;
 }
 function opts(m) {
   if (!m.options) return "";
   if (m.answer !== null && m.answer !== undefined)
-    return m.kind === "draft" || m.kind === "chat" || m.kind === "basket" || m.kind === "form" || m.kind === "pay" ? `<div class="answered${m.answered_by === "withdrawn" ? " withdrawn" : ""}">${esc(m.answer)}</div>`
+    return m.kind === "draft" || m.kind === "chat" || m.kind === "basket" || m.kind === "form" || m.kind === "pay" || (m.kind === "signin" && m.answered_by !== "parked") ? `<div class="answered${m.answered_by === "withdrawn" ? " withdrawn" : ""}">${esc(m.answer)}</div>`
       : m.answered_by === "withdrawn" ? `<div class="answered withdrawn">Withdrawn: ${esc(m.answer)}</div>`
       : m.answered_by === "parked" ? `<div class="answered withdrawn">${m.answer === "Set aside" ? "Set aside: Claude carries on without it" : "Off your list while Claude answers"}${m.state === "failed" || m.error ? ` · ⚠ not delivered: ${esc(m.error || "")}` : ""} <button class="btn ghost" data-back="${m.id}">Bring back</button></div>`
       : m.answered_by === "claude"

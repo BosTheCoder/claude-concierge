@@ -16,7 +16,7 @@ import urllib.parse
 from datetime import datetime
 from pathlib import Path
 
-from concierge.app import alerts, chatdraft, chats, emaildraft, mcp, paycard, threads, usage
+from concierge.app import alerts, chatdraft, chats, emaildraft, mcp, paycard, signin, threads, usage
 from concierge.core import config, registry
 from concierge.extras import inbox_waiting
 from concierge.jobs import skills, spawn
@@ -420,6 +420,18 @@ def post(path: str, body: dict, *, lock=None, finish=None) -> tuple[int, dict]:
             if method == threads.TYPED or method not in json.loads(msg["options"]):
                 return 400, {"ok": False, "error": "not one of the ways to pay"}
             _bg(threads.pay_answer, msg["id"], method)
+        elif action == "signin":
+            msg, _ = threads._decision(db, int(body["msg"]))
+            if msg["kind"] != "signin" or msg["thread"] != tid:
+                return 400, {"ok": False, "error": "not a sign-in card in this thread"}
+            if body.get("browser"):
+                _bg(threads.signin_browser, msg["id"])
+            else:
+                typed = signin.check(body.pop("typed", None), json.loads(msg["body"])["step"])
+                res = threads.signin_try(db, msg, typed)
+                if told := res.pop("tell", None):
+                    _bg(threads.signin_told, msg["id"], told)
+                return 200, {"ok": True, **res}
         elif action == "undo":
             _bg(threads.undo, int(body["msg"]))
         elif action == "setaside":

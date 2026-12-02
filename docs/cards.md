@@ -121,6 +121,35 @@ tool can match a bank line to what it bought.
 
 <img src="screenshots/cards/pay.png" width="320" alt="Pay card">
 
+## Sign in
+
+A site wants a login. The card shows which site, read from the real tab, with
+boxes for your username and password (your phone's password manager can fill
+them). Sign in sends them to the Concierge server, which types them into the
+site and presses its button, over two pages if the site asks that way. Nothing
+is saved, and the job only hears that you're in. If the site asks for a code, a
+second card asks you for it and waits 10 minutes.
+
+It tries once per tap. A wrong password, a CAPTCHA, a page it doesn't
+understand: the card says so and offers the browser instead. It never resets a
+password or makes an account, and it won't type into any site but the one on
+the card, or a page that isn't https. If the sign-in moves to another site, you
+get a new card naming it.
+
+While it works, the job's browser tools are blocked from that tab, and they
+can't read back what the page sent. No block, nothing typed. If the Concierge
+stops halfway, the tab is closed. A job that ran its own programs against the
+browser could still get round this: it stops looking by accident, not a
+determined job.
+
+```bash
+concierge signin --browser my.asos.com --question "Sign in to ASOS to check your order"
+```
+
+Needs `browser_cdp`, `playwright_core` and `browser_state` in `concierge.toml`.
+
+<img src="screenshots/cards/signin-card.png" width="320" alt="Sign-in card">
+
 ## Form page
 
 One page of a form the job is filling for you (a visa, an application): each

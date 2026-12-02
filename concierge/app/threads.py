@@ -23,14 +23,14 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 from concierge.core import config, tmuxctl
-from concierge.app import alerts, chats
+from concierge.app import alerts, chats, signin
 from concierge.claude import sessions
 from concierge.jobs import skills
 
 DB_FILE = config.REPO / "state" / "threads.db"
 LEVELS = ("fyi", "needs", "urgent", "critical")
 QUIET_DAYS = 3
-CARDS = ("draft", "chat", "basket", "form", "pay")  # an email / a chat message they edit and send themselves / a basket they choose / a form page they check / a payment
+CARDS = ("draft", "chat", "basket", "form", "pay", "signin")  # an email / a chat message they edit and send themselves / a basket they choose / a form page they check / a payment / a site to sign in to
 UNDO_SECONDS = 10  # their answer waits this long before it goes to the job, so Undo can take it back quietly
 # The facts card has the same rows on every thread, in this order. A job that wants
 # another row is told these; anything else belongs in the summary.
@@ -547,6 +547,94 @@ def pay_typed(db, msg_id: int, label: str, proc, *, submitter=None) -> str | Non
     return _tell(db, thread, msg_id, told, submitter=submitter)
 
 
+def signin_post(db, thread, card: dict, *, text: str = "", context: str | None = None, author: str = "job",
+                urgency: str = "needs") -> int:
+    """A Sign-in card for `card` (signin.look). Its body says which site, never what they type."""
+    what = text or f'{"Code for" if card["step"] == "code" else "Sign in to"} {card["site"]}'
+    return post(db, thread, what, author=author, urgency=urgency, kind="signin", options=["Sign in", signin.IN_BROWSER],
+                context=context, body=json.dumps(card))
+
+
+def signin_try(db, msg, typed: dict) -> dict:
+    """Their Sign in, done now. What the card shows next: {"done"} | {"next": the new card} | {"problem"}.
+    The job hears nothing until they are in, or the tab is gone."""
+    card = json.loads(msg["body"])
+    thread = db.execute("SELECT * FROM threads WHERE id=?", (msg["thread"],)).fetchone()
+    owner, site = config.SETTINGS.app.owner, card["site"]
+    res, lock = signin.attempt(msg["id"], card, typed)
+    typed.clear()
+    state = res["state"]
+
+    def settle(answer, by="me"):
+        return db.execute("UPDATE messages SET answer=?, answered_by=?, answered_at=?, state=NULL, error=NULL "
+                          "WHERE id=? AND answer IS NULL", (answer, by, _iso(now()), msg["id"])).rowcount
+
+    try:
+        if state in ("code", "moved"):
+            step = "code" if state == "code" else card["step"]
+            if not (res.get("hosts") and settle("Code next" if state == "code" else "Moved to another site")):
+                raise ValueError("already answered")
+            new = {**card, "step": step, "hosts": res["hosts"], "site": res["hosts"][-1 if state == "moved" else 0],
+                   "problem": f"The sign-in moved from {site} to another site, so I stopped before typing anything there. Check the name above."
+                   if state == "moved" else "", "held": bool(lock)}
+            mid = signin_post(db, thread, new, context=msg["context"], author="app", urgency=msg["urgency"])
+            if lock:
+                signin.hold(mid, lock, signin_expired)
+            return {"next": mid}
+        if state == "in":
+            settle(f"Signed in to {site}")
+            return {"done": True, "tell": f'Sign-in card: {owner} signed in to {site}. ' + (
+                "The tab was closed afterwards: open the site again" if res.get("closed") else
+                "The tab is back with you as a new tab (list your tabs; if it isn't there, open the site again)")
+                + ", check it is signed in, and carry on."}
+        if state == "stuck" and res["why"] in ("gone", "lost"):
+            settle(signin.WHY[res["why"]], "withdrawn")
+            return {"done": False, "problem": signin.WHY[res["why"]],
+                    "tell": f"Sign-in card for {site}: {signin.WHY[res['why']]} {owner} isn't signed in. Open the sign-in page "
+                            "again in a new tab and send a new card with `concierge signin`."}
+        problem = {"wrong": "The site didn't accept that code. Check it and try again." if card["step"] == "code" else
+                   "The site didn't accept that. Check the username and password and try again.",
+                   "unknown": f"{site} doesn't know that username, so I stopped. I didn't make an account. Check it and try again."
+                   }.get(state) or signin.WHY.get(res.get("why"), signin.WHY["error"])
+        db.execute("UPDATE messages SET body=? WHERE id=?", (json.dumps({**card, "problem": problem}), msg["id"]))
+        if lock:
+            signin.hold(msg["id"], lock, signin_expired)
+            if db.execute("SELECT answer FROM messages WHERE id=?", (msg["id"],)).fetchone()[0] is not None:
+                signin.drop(msg["id"])  # set aside meanwhile
+        return {"problem": problem}
+    except BaseException:
+        if lock:
+            lock.close()
+        raise
+
+
+def signin_expired(msg_id: int) -> None:
+    """Nobody typed the code in time, and the tab has been closed."""
+    with contextlib.closing(connect()) as db:
+        msg = db.execute("SELECT * FROM messages WHERE id=?", (msg_id,)).fetchone()
+        if msg["answer"] is None:
+            withdraw(db, msg_id, "no code in 10 minutes, so the tab was closed")
+            signin_told(db, msg_id, f'Sign-in card for {json.loads(msg["body"])["site"]}: no code was typed in 10 minutes, so the tab was '
+                        "closed and nothing is signed in. If you still need it, open the page again and send a new card.")
+
+
+def signin_told(db, msg_id: int, told: str, *, submitter=None) -> str | None:
+    msg = db.execute("SELECT * FROM messages WHERE id=?", (msg_id,)).fetchone()
+    thread = db.execute("SELECT * FROM threads WHERE id=?", (msg["thread"],)).fetchone()
+    return _tell(db, thread, msg_id, told, submitter=submitter)
+
+
+def signin_browser(db, msg_id: int, *, submitter=None) -> str | None:
+    """They did it in the vault browser instead."""
+    msg, thread = _decision(db, msg_id)
+    closed = signin.drop(msg_id)
+    db.execute("UPDATE messages SET answer=?, answered_by='me', answered_at=? WHERE id=?",
+               (signin.IN_BROWSER, _iso(now()), msg_id))
+    return signin_told(db, msg_id, f'Sign-in card: {config.SETTINGS.app.owner} signed in to {json.loads(msg["body"])["site"]} in the vault '
+                       f'browser. {"The tab was closed: open" if closed else "Reload the page, or open"} the site and check it is signed in.',
+                       submitter=submitter)
+
+
 def log_payment(db, thread: sqlite3.Row, amount: float, currency: str, payee: str, what: str) -> int:
     """Money that has actually left, so a bank line can be traced back to what it bought. An answered Pay
     card doesn't say that: the card can be declined, or the total can change at the till."""
@@ -573,7 +661,10 @@ def set_aside(db, msg_id: int, *, submitter=None) -> str | None:
     msg, thread = _decision(db, msg_id)
     if not park(db, msg_id, "Set aside", cards=True):
         raise ValueError("this can't be set aside")
-    card = (" It is a draft they haven't sent: don't send it or redraft it unless they ask."
+    if msg["kind"] == "signin":
+        signin.drop(msg_id)
+    card = (" Don't try to sign in another way unless they ask." if msg["kind"] == "signin" else
+            " It is a draft they haven't sent: don't send it or redraft it unless they ask."
             if msg["kind"] in CARDS else "")
     body = (f'{config.SETTINGS.app.owner} set aside decision {msg_id} ("{msg["text"]}") without choosing: it is off their list. '
             "Carry on with whatever doesn't hang on it. If you can't move without their call, bring it back "
@@ -602,6 +693,7 @@ def withdraw(db, msg_id: int, why: str) -> None:
     """The job takes back a decision it no longer needs: overtaken by a newer one, or by events.
     It leaves their list; the history keeps it, with why."""
     _decision(db, msg_id, parked=True)
+    signin.drop(msg_id)  # a tab held for its code
     db.execute("UPDATE messages SET answer=?, answered_by='withdrawn', answered_at=? WHERE id=?",
                (why.strip() or "no longer needed", _iso(now()), msg_id))
 

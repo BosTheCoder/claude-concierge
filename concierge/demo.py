@@ -13,7 +13,7 @@ from datetime import timedelta
 from pathlib import Path
 
 from concierge.web import app_api
-from concierge.app import chatdraft, emaildraft, threads, usage
+from concierge.app import chatdraft, emaildraft, signin, threads, usage
 from concierge.core import config
 
 PHOTOS = Path(__file__).resolve().parent.parent / "docs" / "demo"
@@ -89,6 +89,14 @@ SAMPLES = [
         "recommend": "Monzo ending 6101 (saved at ASDA)", "urgency": "needs",
         "context": "Delivery £3.50 included. Browser: http://127.0.0.1:8765/vault/?tab=asda",
         "body": json.dumps({"amount": 24.38, "currency": "£", "to": "ASDA", "tab": "asda.com/checkout", "submit": "Place order"})})]),
+    ("Where's my ASOS parcel", 5,
+     "ASOS wants a sign-in before it shows the order.",
+     {"Next": "Sign in", "Waiting on": "You"},
+     [("job", "Sign in to ASOS to check your order",
+       {"kind": "signin", "options": ["Sign in", "I've signed in in the browser"], "urgency": "needs",
+        "context": "Browser: http://127.0.0.1:8765/vault/?tab=asos",
+        "body": json.dumps({"site": "my.asos.com", "hosts": ["my.asos.com"], "target": "demo", "url": "https://my.asos.com/",
+                            "step": "password", "tab": "asos"})})]),
     ("Visa form", 12,
      "Pages 1 to 4 are saved.",
      {"Next": "Check page 5", "Waiting on": "You"},
@@ -159,6 +167,14 @@ def run(port: int = 8765) -> None:
                                   {"name": "Week", "pct": 58, "resets": _soon(72), "elapsed": 55}]}
     emaildraft.load, emaildraft.send = (lambda *_a, **_k: EMAIL), (lambda *_a, **_k: None)
     chatdraft.load, chatdraft.send = (lambda *_a, **_k: CHAT), (lambda *_a, **_k: None)
+    # A sign-in goes nowhere: the password "wrong" is refused, "code" asks for a code, anything else is in.
+    class NoLock:
+        def release(self): return True
+        def close(self): pass
+    def attempt(_id, card, typed):
+        state = {"wrong": "wrong", "code": "code"}.get(typed.get("password") or typed.get("code"), "in")
+        return {"state": state, "hosts": card["hosts"]}, NoLock() if state == "code" else None
+    signin.attempt = attempt
     with threads.connect() as db:
         seed(db, app_api.MEDIA)
     from concierge.web import dashboard, endpoints
