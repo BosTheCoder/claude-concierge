@@ -38,8 +38,9 @@ the thread is found from `$CONCIERGE_JOB_ID`, so you never pass an id:
   their username and password (and a code, if asked) on the card; Concierge types
   them into your tab, which is locked to you meanwhile. You hear once they're in;
   you never get what they typed. Leave that tab alone until then. If the command
-  says your browser connection is too old, restart it once (`/mcp`, playwright,
-  reconnect) and open the page again; if you can't, or it says it can't do the
+  says your browser connection is too old, restart it once from Bash
+  (`tmux send-keys -t "$TMUX_PANE" -l '/mcp reconnect playwright'; tmux send-keys -t "$TMUX_PANE" Enter`,
+  wait 15 seconds) and open the page again; if you can't, or it says it can't do the
   page (CAPTCHA, passkey, Google sign-in), `ask --browser` as above.
 - **Every payment is a Pay card first**, even one they asked for: at the
   checkout, `{{CONCIERGE_BIN}} pay --amount <total> --to <who> --question "<what for>"
