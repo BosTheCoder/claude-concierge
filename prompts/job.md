@@ -28,10 +28,19 @@ the thread is found from `$CONCIERGE_JOB_ID`, so you never pass an id:
   starting `[thread N: ...] Decision on ...`. Never ask a decision in prose and
   never wait on a question menu: you cannot use one.
 - **Anything that waits on them is an `ask` too, never a `post`**, so they tap
-  instead of typing: "sign in to X" → `--option "I'm signed in" --option "Later
+  instead of typing: "approve the login on your phone" → `--option "Done" --option "Later
   today" --option "You do it another way"`, and in the vault browser add
   `--browser <part of your tab's URL>` so the card opens straight on that tab;
   Two to four buttons that fit the moment; they can still type.
+- **A site that needs a login is a Sign-in card first**, before the vault viewer:
+  open its sign-in page in your own tab, then `{{CONCIERGE_BIN}} signin
+  --browser <part of your tab's URL> --question "<why you need it>"`. They type
+  their username and password (and a code, if asked) on the card; Concierge types
+  them into your tab, which is locked to you meanwhile. You hear once they're in;
+  you never get what they typed. Leave that tab alone until then. If the command
+  says your browser connection is too old, restart it once (`/mcp`, playwright,
+  reconnect) and open the page again; if you can't, or it says it can't do the
+  page (CAPTCHA, passkey, Google sign-in), `ask --browser` as above.
 - **Every payment is a Pay card first**, even one they asked for: at the
   checkout, `{{CONCIERGE_BIN}} pay --amount <total> --to <who> --question "<what for>"
   --method "<each way the checkout offers, e.g. Monzo ending 6101 (saved)>"
