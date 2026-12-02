@@ -23,7 +23,7 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 from concierge.core import config, tmuxctl
-from concierge.app import alerts
+from concierge.app import alerts, chats
 from concierge.claude import sessions
 from concierge.jobs import skills
 
@@ -211,8 +211,12 @@ def _pane_lock(pane: str | None):
     return _PANE_LOCKS.setdefault(pane, threading.RLock()) if pane else contextlib.nullcontext()
 
 
-def _deliver(pane: str | None, text: str, *, submitter=None) -> str | None:
-    """None once it left the input box, else why not."""
+def _deliver(pane: str | None, text: str, *, mid: int = 0, choice: str | None = None, submitter=None) -> str | None:
+    """None once it left the input box, else why not. A chat they started (chats.py) takes it from a queue:
+    None then means queued, and chats.reconcile records when the chat has it."""
+    if chats.is_chat(pane):
+        chats.deliver(pane, text, mid, choice)
+        return None
     if not pane:
         return "the Concierge can't type into this chat (it was started from the Claude app): reply in its Claude chat, linked at the top"
     with _pane_lock(pane):  # two taps at once would type into each other
@@ -227,7 +231,14 @@ def _tell(db, thread: sqlite3.Row, msg_id: int, body: str, *, ok: str | None = "
     with _pane_lock(thread["pane"]):
         problem = _catch_up(db, thread, submitter)  # earlier misses first, or this would overtake them
         if not problem:
-            problem = _deliver(thread["pane"], _to_job(thread, body), submitter=submitter)
+            m = db.execute("SELECT answer, answered_by FROM messages WHERE id=?", (msg_id,)).fetchone()
+            if ok and chats.is_chat(thread["pane"]):  # before it's queued: the chat can take it at once
+                ok = "queued"
+                db.execute("UPDATE messages SET state=? WHERE id=?", (ok, msg_id))
+            problem = _deliver(thread["pane"], _to_job(thread, body), mid=msg_id, submitter=submitter,
+                               choice=m["answer"] if m["answered_by"] == "me" else None)
+            if not problem and chats.is_chat(thread["pane"]):
+                return None
         db.execute("UPDATE messages SET state=?, error=?, retry=? WHERE id=?",
                    ("failed" if problem else ok, problem, body if problem else None, msg_id))
     return problem
@@ -645,8 +656,11 @@ def undo(db, msg_id: int, *, submitter=None) -> str | None:
             return None
         if db.execute(reopen_q + " AND state IN ('held', 'failed')", (msg_id,)).rowcount:
             return None  # the job never had it
-        db.execute(reopen_q, (msg_id,))
         thread = db.execute("SELECT * FROM threads WHERE id=?", (msg["thread"],)).fetchone()
+        unseen = chats.is_chat(thread["pane"]) and chats.take_back(thread["pane"], msg_id)
+        db.execute(reopen_q, (msg_id,))
+        if unseen:
+            return None
         body = (f'{config.SETTINGS.app.owner} took back their answer "{msg["answer"]}" on "{msg["text"]}". Undo what you did on it '
                 "if you can and tell them what couldn't be undone. The decision is open again in the app: "
                 "wait for their new answer.")
@@ -766,7 +780,7 @@ def mark_working(rows: list[dict], *, live_panes=None, read=None) -> list[dict]:
         if pane in live_panes and pane not in busy:
             busy[pane] = read(pane) == "busy"
         t["working"] = busy.get(pane, False)
-        t["alive"] = pane in live_panes
+        t["alive"] = chats.alive(pane[5:]) if chats.is_chat(pane) else pane in live_panes
     return rows
 
 
@@ -820,6 +834,7 @@ def tick(db, *, at: datetime | None = None, sender=None) -> str:
                         (_iso(t - timedelta(seconds=UNDO_SECONDS * 3)),)).fetchall():
         _send_answer(db, m["id"])
         said.append(f"sent held answer {m['id']}")
+    chats.reconcile(db)
     cutoff = _iso(t - timedelta(days=QUIET_DAYS))
     for th in db.execute("SELECT * FROM threads WHERE status='open' AND updated < ?", (cutoff,)).fetchall():
         asked = db.execute("SELECT 1 FROM messages WHERE thread=? AND kind='close?' AND answer IS NULL",

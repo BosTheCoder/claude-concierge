@@ -16,7 +16,7 @@ import urllib.parse
 from datetime import datetime
 from pathlib import Path
 
-from concierge.app import alerts, chatdraft, emaildraft, mcp, paycard, threads, usage
+from concierge.app import alerts, chatdraft, chats, emaildraft, mcp, paycard, threads, usage
 from concierge.core import config, registry
 from concierge.extras import inbox_waiting
 from concierge.jobs import skills, spawn
@@ -175,8 +175,10 @@ def get(path: str, query: dict) -> tuple[int, dict]:
     db = threads.connect()
     try:
         if path == "/api/threads":
-            q = (query.get("q") or [""])[0][:200]
-            return 200, {"threads": threads.mark_working(threads.home(db, q=q, closed=bool(query.get("closed")))),
+            q, closed = (query.get("q") or [""])[0][:200], bool(query.get("closed"))
+            chats.reconcile(db)
+            return 200, {"threads": threads.mark_working(threads.home(db, q=q, closed=closed)),
+                         "chats": [] if q or closed else chats.idle(db),
                          "brief": brief(), "usage": usage.get(), "mcp": mcp.get(),
                          "mode": (m := alerts.active_mode(db, threads.now())) and m["name"]}
         if (m := ROUTE.match(path)) and m.group(2) in ("draft", "chat"):
@@ -192,10 +194,12 @@ def get(path: str, query: dict) -> tuple[int, dict]:
                 return 502, {"error": str(exc) if m.group(2) == "chat" else f"Gmail: {exc}"}
         if m := ROUTE.match(path):
             try:
+                chats.reconcile(db)
                 d = threads.mark_working([threads.detail(db, int(m.group(1)))])[0]
                 # The app shows them everything it fetched, so that's read (up to what came back).
                 threads.mark_read(db, d["id"], max((x["id"] for x in d["messages"]), default=0))
-                return 200, d | {"chat_url": (registry.load().get(d["job"] or "") or {}).get("rc_url"),
+                sid = d["pane"][5:] if chats.is_chat(d["pane"]) else None
+                return 200, d | {"chat_url": chats.link(sid) if sid else (registry.load().get(d["job"] or "") or {}).get("rc_url"),
                                  "usage": usage.get()}
             except KeyError:
                 return 404, {"error": "no such thread"}
@@ -305,6 +309,11 @@ def post(path: str, body: dict, *, lock=None, finish=None) -> tuple[int, dict]:
             else:
                 db.execute("INSERT INTO modes(name, allow, start_day, start_time, end_day, end_time, enabled) "
                            "VALUES (?,?,?,?,?,?,?)", fields)
+            return 200, {"ok": True}
+        if path == "/api/chats/open":
+            return 200, {"ok": True, "url": chats.carry_on(_text(body, "sid"))}
+        if path == "/api/chats/clear":
+            chats.clear(db, None if body.get("all") is True else _text(body, "sid"))
             return 200, {"ok": True}
         if path == "/api/inbox/resume":
             return 200, {"ok": True, "window": inbox_waiting.resume(_text(body, "session_id"))}

@@ -1,0 +1,7 @@
+{
+  "name": "claude-concierge",
+  "owner": { "name": "Kelvin Bosire" },
+  "plugins": [
+    { "name": "concierge-chat", "source": "./chat-mod", "description": "Answer any Claude Code chat's question from the Concierge app" }
+  ]
+}

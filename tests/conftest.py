@@ -75,3 +75,15 @@ def no_real_network(monkeypatch):
     monkeypatch.setattr(telegram, "_urlopen", refuse)
     monkeypatch.setattr(alerts, "_post_ntfy", refuse)
     monkeypatch.setattr(usage, "get", lambda: None)  # the home list asks Anthropic for the plan usage
+
+
+@pytest.fixture(autouse=True)
+def no_real_chats(monkeypatch, tmp_path):
+    """The queue the owner's open chats read from, and the chats themselves."""
+    from concierge.app import chats
+    from concierge.claude import transcripts
+
+    monkeypatch.setenv("CONCIERGE_CHATS", str(tmp_path / "chats"))
+    monkeypatch.setattr(transcripts, "TRANSCRIPTS", tmp_path / "projects")
+    monkeypatch.setattr(chats, "running", lambda: {})
+    monkeypatch.setattr(chats, "scan", lambda: None)

@@ -1,0 +1,5 @@
+{
+  "name": "concierge-chat",
+  "version": "0.1.0",
+  "description": "Hands the owner's Concierge answers to the Claude chat that asked."
+}

@@ -10,6 +10,7 @@ from pathlib import Path
 import typer
 
 from concierge.core import config, registry
+from concierge.app import chats
 
 from concierge.cli import app
 from concierge.cli.messaging import publish_and_link
@@ -30,6 +31,10 @@ def _thread_target(thread: str | None, env: dict | None = None) -> dict:
         return {"thread_id": None, "job": job_id, "title": thread or job.get("title") or job_id,
                 "pane": f"{config.TMUX_SESSION}:{job.get('tmux_window') or job_id}"}
     job = env.get("CONCIERGE_THREAD_JOB")
+    sid = env.get("CLAUDE_CODE_SESSION_ID") or ""
+    if not job and (path := chats.transcript(sid)) and chats.alive(sid) and (start := chats.opening(path)):
+        return {"thread_id": None, "job": f"session:{sid}", "title": thread, "pane": chats.pane(sid),
+                "chat": start["first"]}  # a chat they started themselves
     if not job:
         raise typer.BadParameter("not a concierge job: give --thread <id>, or set CONCIERGE_THREAD_JOB")
     # A session started from the Claude app is a child of `claude remote-control`: it inherits the
@@ -43,6 +48,8 @@ def _open_thread(db, thread: str | None):
     from concierge.app import threads
 
     t = _thread_target(thread)
+    if "chat" in t and not t["title"]:
+        return chats.thread(db, t["pane"][5:], t["chat"])
     return threads.find_or_create(db, job=t["job"], title=t["title"], pane=t["pane"], thread_id=t["thread_id"])
 
 
@@ -497,3 +504,22 @@ def threads_tick_cmd():
 
     with threads.connect() as db:
         typer.echo(threads.tick(db))
+
+
+@app.command("chat-ask", hidden=True)
+def chat_ask_cmd(session: str, ref: str, questions: str = typer.Argument(..., help="JSON")):
+    """chat-mod: a chat's question, on Decisions too. Prints the decision ids, or [] if it isn't one to show."""
+    from concierge.app import threads
+
+    with threads.connect() as db:
+        print(json.dumps(chats.ask(db, session, ref, json.loads(questions))))
+
+
+@app.command("chat-settle", hidden=True)
+def chat_settle_cmd(session: str, ref: str, answers: str = typer.Argument(..., help="JSON, null when dismissed"),
+                    rest: bool = typer.Option(False, help="Only the cards they left untouched")):
+    """chat-mod: that question closed in the chat, so close its cards."""
+    from concierge.app import threads
+
+    with threads.connect() as db:
+        chats.settle(db, session, ref, json.loads(answers), rest=rest)

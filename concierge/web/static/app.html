@@ -34,6 +34,7 @@
   .row.needs { border-left-color:var(--blue); } .row.urgent { border-left-color:var(--amber); } .row.critical { border-left-color:var(--red); }
   .row .t { font-weight:600; display:flex; gap:8px; align-items:baseline; }
   .row .t span:first-of-type { flex:1; }
+  .row.left { border-left-color:var(--line); } .row.left a { color:inherit; text-decoration:none; display:block; } .row.left .need { color:var(--dim); font-weight:400; } h3.left { margin:22px 0 8px; font-size:15px; }
   .row.working { border-left-color:var(--green); animation:breathe 1.6s ease-in-out infinite; }
   .row .live { width:8px; height:8px; border-radius:50%; background:var(--green); flex:none; align-self:center; animation:pulse 1.2s ease-in-out infinite; }
   .need .working, .muted .working { color:var(--green); }
@@ -297,6 +298,16 @@ function age(iso) { const s = (Date.now() - new Date(iso)) / 1000;
 function head(title, back) { $("#title").textContent = title; $("#back").hidden = !back; }
 function poll(fn, ms) { clearInterval(timer); timer = setInterval(() => document.visibilityState === "visible" && fn(true), ms); }
 
+// Claude chats they started and left: quiet, at the bottom, never an alert.
+let chatsAll = false;
+function leftChats(list) {
+  if (!list.length) return "";
+  return `<h3 class="left">Claude chats you left <span class="muted">${list.length}</span></h3><div class="list">${(chatsAll ? list : list.slice(0, 5)).map(c => `<div class="row left">
+    <a href="${esc(c.link)}" ${c.open ? 'target="_blank" rel="noopener"' : `data-chat="${esc(c.sid)}"`}><div class="t"><span>${esc(c.title.slice(0, 90))}</span><span class="age">${age(c.when)}</span></div>
+    <div class="last">${c.asked ? "Asked you something" : "…" + esc(c.last.slice(-85))}</div></a>
+    <div class="need"><button class="mark" data-clear="${esc(c.sid)}">Clear</button>${c.open ? "Still open" : "Closed, tap to reopen"}</div></div>`).join("")}</div>
+    <p>${list.length > 5 ? `<button class="btn ghost" id="allchats">${chatsAll ? "Show 5" : `Show all ${list.length}`}</button> ` : ""}${chatsAll || list.length <= 5 ? `<button class="btn ghost" data-clear="">Clear all ${list.length}</button>` : ""}</p>`;
+}
 // --- home -------------------------------------------------------------------------------
 async function home(quiet) {
   head("Concierge", false);
@@ -320,6 +331,7 @@ async function home(quiet) {
         <div class="t">${t.working ? `<i class="live" title="Claude is working on this"></i>` : ""}<span>${esc(t.title)}</span><span class="age">${age(t.updated)}</span></div>
         <div class="need ${t.needs}">${t.working ? `<span class="working">Working</span> · ` : ""}${t.status === "closed" ? "Closed" + (t.needs !== "nothing" ? " · " + NEED[t.needs] : "") : NEED[t.needs]}${t.urgency !== "fyi" && t.needs !== "nothing" ? " · " + LVNAME[t.urgency] : ""}${t.floor ? " · turned down" : ""}${t.needs === "unread" ? `<button class="mark" data-read="${t.id}">Mark read</button>` : ""}</div>
         <div class="last">${t.last_author === "me" ? "You: " : ""}${esc(t.last)}</div></a>`).join("") || `<p class="muted">Nothing here.</p>`}</div>
+    ${leftChats(d.chats || [])}
     <p><button class="btn ghost" id="closed">${showClosed ? "Open threads" : "Closed threads"}</button></p>
     <button class="fab" id="fab" title="New thread">+</button>`;
   $("#main").querySelectorAll("[data-f]").forEach(b => b.onclick = () => { filter[b.dataset.f] = b.dataset.v; home(); });
@@ -328,6 +340,11 @@ async function home(quiet) {
     try { const r = await api("threads", {text: `Fix the ${s.name} MCP server. \`claude mcp list\` says: ${s.status}. If it needs me to sign in, send me the link with an ask, and if the sign-in lands on a localhost page my phone can't open, ask me to paste that page's address back. When it's working, run \`concierge mcp\` so the home strip clears.`});
       location.hash = `t=${r.id}`; } catch (e) { toast(e.message); b.disabled = false; b.textContent = "Fix"; }
   });
+  $("#main").querySelectorAll("[data-clear]").forEach(b => b.onclick = async () => {
+    try { await api("chats/clear", b.dataset.clear ? {sid: b.dataset.clear} : {all: true}, "Clear"); } catch (e) { toast(e.message); } home(); });
+  $("#main").querySelectorAll("[data-chat]").forEach(a => a.onclick = async e => { e.preventDefault(); toast("Opening the chat, about 20 seconds…");
+    try { location.href = (await api("chats/open", {sid: a.dataset.chat})).url; } catch (err) { toast(err.message); } });
+  if ($("#allchats")) $("#allchats").onclick = () => { chatsAll = !chatsAll; home(); };
   $("#closed").onclick = () => { showClosed = !showClosed; home(); };
   $("#main").querySelectorAll("[data-read]").forEach(b => b.onclick = async e => { e.preventDefault(); e.stopPropagation();
     try { await api(`threads/${b.dataset.read}/read`, {}, "Mark read"); } catch (err) { toast(err.message); } home(); });
@@ -383,7 +400,7 @@ async function thread(id, quiet) {
   let fresh = Math.max(0, flow.length - KEEP);
   for (let i = flow.length - 1; i >= 0 && flow[i].author === "me"; i--) fresh = Math.min(fresh, i);
   const fade = i => i >= fresh ? "" : ` style="--fade:${Math.max(.65, 1 - .07 * (fresh - i)).toFixed(2)}"`;
-  const job = t.job ? `<p class="muted">Claude chat: ${t.chat_url ? `<a href="${esc(t.chat_url)}" target="_blank" rel="noopener">${esc(t.job)} ↗</a>` : esc(t.job)}${t.status === "closed" ? "" : t.working ? ` · <span class="working">Working now</span>` : t.alive ? " · Waiting, session open" : ` · <b>Not running</b>`}</p>` : "";
+  const job = t.job ? `<p class="muted">Claude chat: ${t.chat_url ? `<a href="${esc(t.chat_url)}" target="_blank" rel="noopener">${t.job.startsWith("session:") ? "open" : esc(t.job)} ↗</a>` : esc(t.job)}${t.status === "closed" ? "" : t.working ? ` · <span class="working">Working now</span>` : t.alive ? " · Waiting, session open" : ` · <b>Not running</b>`}</p>` : "";
   const pin = t.summary ? `<div class="summary pin${pinOpen ? " open" : ""}" id="pin"><div class="who">Summary <span>${pinOpen ? "▴" : "▾"}</span></div><div class="txt">${linkify(t.summary)}</div>${pinOpen ? gal(t.summary) : ""}</div>` : "";
   const wasNew = current && current.id === t.id && prevCount && ms.length > prevCount;
   const atBottom = innerHeight + scrollY >= document.documentElement.scrollHeight - 80;
@@ -446,7 +463,7 @@ async function thread(id, quiet) {
 }
 function msg(m) {
   const who = {me:"You", job:"Claude", claude:"Claude (decided for you)", app:"Concierge"}[m.author] || m.author;
-  const states = {sent:"✓ sent", picked:"✓✓ picked up", acted:"✓✓ acted on", failed:"⚠ not delivered: " + (m.error || "")};
+  const states = {sent:"✓ sent", queued: m.error ? "⚠ not delivered yet: " + m.error : "✓ on its way to the chat", picked:"✓✓ picked up", acted:"✓✓ acted on", failed:"⚠ not delivered: " + (m.error || "")};
   return `<div class="msg ${m.author}">${m.author !== "me" ? `<div class="who"><span class="dot ${m.urgency}"></span>${who} · ${age(m.created)}</div>` : ""}${linkify(m.text)}${gal(m.text, m.context)}${deck(m)}${settled(m)}${basketDone(m)}${formDone(m)}${m.kind === "chat" && m.body && m.answer ? `<div class="em mine" style="margin-top:6px">${linkify(m.body)}</div>` : ""}${opts(m)}${m.author === "me" && m.state ? `<div class="state ${m.state}">${esc(states[m.state] || m.state)}</div>` : ""}</div>`;
 }
 async function act(action, body) {

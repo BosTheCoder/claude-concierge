@@ -1,0 +1,4 @@
+{
+  "description": "Any chat can ask its owner a decision with `concierge ask`; this hands the answer back.",
+  "modules": ["./register.ts"]
+}
