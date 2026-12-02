@@ -10,6 +10,13 @@ function fold(m, key, label) {
   const k = `${m.id}:${key}`;
   return `<details class="why" data-k="${k}" ${folds.has(k) ? "open" : ""}><summary>${label}</summary><div>${linkify(m[key])}</div></details>`;
 }
+// Once settled, a decision keeps everything they chose from: context, reasoning, and every option with the pick ticked.
+function settled(m) {
+  if (!m.options || m.answer === null || m.answer === undefined) return "";
+  const own = ["draft", "chat", "basket", "form", "pay", "close?"].includes(m.kind);  // these cards' options aren't a choice to look back on
+  const mark = o => `${o === m.answer ? "chosen" : ""}${o === m.recommend ? " rec" : ""}`;
+  return `${fold(m, "context", "Context")}${m.recommend ? fold(m, "why", `Why Claude picked “${esc(m.recommend)}”`) : ""}${own ? "" : `<div class="opts past">${m.options.map(o => `<div class="${mark(o)}">${esc(o)}</div>`).join("")}</div>`}`;
+}
 function opts(m) {
   if (!m.options) return "";
   if (m.answer !== null && m.answer !== undefined)
