@@ -14,9 +14,10 @@
 //   browser.js   Open the browser, for a sign-in or a payment        ask --browser <tab>
 //   facts.js     the same rows on every thread                       concierge facts
 //   usage.js     Claude usage bars at the top of the list            (automatic)
+//   markdown.js  the text in all of them: bold, links, bullets
 //   sendable.js  what email.js and message.js share: loading, the conversation, Send
 //
-// Classic scripts loaded before app.html's own: they share its globals (esc, linkify, api, current,
+// Classic scripts loaded before app.html's own: they share its globals (esc, api, current,
 // lastSig, thread, choose, age, toast) and only call them at render time.
 
 function card(m) {

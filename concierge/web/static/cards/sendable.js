@@ -6,7 +6,7 @@ const when = v => { const t = new Date(v); return isNaN(t) ? esc(v) : t.toLocale
 function bubble(s, k, x) {
   const long = x.text.length > 600 || x.text.split("\n").length > 12, open = s.ui.has(k);
   return `<div class="em ${x.mine ? "mine" : ""}"><div class="emh"><b>${esc(x.who)}</b> · ${when(x.at)}</div>
-    <div class="emt ${long && !open ? "clamp" : ""}">${linkify(x.text)}</div>${long ? `<button class="more" data-ui="${k}">${open ? "Show less" : "Show all"}</button>` : ""}</div>`;
+    <div class="emt ${long && !open ? "clamp" : ""}">${literal(x.text)}</div>${long ? `<button class="more" data-ui="${k}">${open ? "Show less" : "Show all"}</button>` : ""}</div>`;
 }
 // Newest `keep` open, the rest folded.
 function convo(s, items, keep, noun) {

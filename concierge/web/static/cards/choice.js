@@ -6,7 +6,7 @@ function deck(m) {
   if (!m.cards) return "";
   decks[m.id] = m;
   return `<div class="deck">${m.cards.map((c, i) => `<div class="dcard${c.title === m.recommend ? " rec" : ""}" data-deck="${m.id}" data-i="${i}">
-    ${c.images[0] ? `<img loading="lazy" src="${imgSrc(c.images[0])}" alt="">` : ""}<b>${esc(c.title)}</b><p>${esc(c.text)}</p></div>`).join("")}</div>`;
+    ${c.images[0] ? `<img loading="lazy" src="${imgSrc(c.images[0])}" alt="">` : ""}<b>${esc(c.title)}</b><p>${esc(unmark(c.text))}</p></div>`).join("")}</div>`;
 }
 function deckView(m, at) {
   const live = m.options && m.answer == null;
@@ -19,7 +19,7 @@ function deckView(m, at) {
   track.innerHTML = m.cards.map(c => `<div class="slide">${pics(c, 0, 1)}<h3>${esc(c.title)}${c.title === m.recommend ? ` <small style="color:var(--amber);font-size:13px">★ Claude's pick</small>` : ""}</h3><p>${linkify(c.text)}</p>${live && m.options.includes(c.title) ? `<button class="btn" data-pick="${esc(c.title)}">Pick “${esc(c.title)}”</button>` : ""}${pics(c, 1)}</div>`).join("");
   box.prepend(track); document.body.append(box);
   const n = () => { const i = Math.round(track.scrollLeft / track.clientWidth);
-    box.querySelector("span").textContent = `${i + 1} / ${m.cards.length} · ${m.cards[i].title}`; };
+    box.querySelector(".bar span").textContent = `${i + 1} / ${m.cards.length} · ${m.cards[i].title}`; };
   track.scrollLeft = at * track.clientWidth; n(); track.onscroll = n;
   history.pushState({deck: 1}, "");
   // A photo opened from a card pushes its own state: going back from it lands here, so stay open.

@@ -60,7 +60,7 @@
     border:0; background:var(--blue); color:#0e1116; font-size:30px; box-shadow:0 4px 14px #0008; cursor:pointer; }
   .muted { color:var(--dim); font-size:14px; }
   .facts { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:8px 12px; margin-bottom:10px; font-size:14px; }
-  .facts div { display:flex; gap:8px; } .facts b { color:var(--dim); font-weight:500; min-width:84px; } .facts span { min-width:0; overflow-wrap:anywhere; }
+  .facts div { display:flex; gap:8px; } .facts div > b { color:var(--dim); font-weight:500; min-width:84px; } .facts span { min-width:0; overflow-wrap:anywhere; }
   .summary { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:10px 12px; margin-bottom:10px;
     white-space:pre-wrap; overflow-wrap:anywhere; }
   .summary .who, .ask .who { font-size:12px; color:var(--dim); margin-bottom:4px; }
@@ -174,6 +174,11 @@
   .bline { font-size:14px; min-width:48px; text-align:right; }
   .btot { text-align:right; margin:6px 0 10px; font-size:14px; color:var(--dim); } .btot b { color:var(--ink); font-size:16px; }
   .deck { display:flex; gap:8px; overflow-x:auto; scroll-snap-type:x mandatory; margin:8px 0; white-space:normal; scrollbar-width:none; }
+  .mdli { display:block; padding-left:calc(var(--in, 0) * 1.1em + 1.1em); }
+  .mdli > i:first-child { display:inline-block; min-width:1.1em; margin-left:-1.1em; font-style:normal; }
+  .mdh { display:block; font-size:1.08em; margin-top:.3em; }
+  code { font-size:.9em; background:#ffffff14; border-radius:4px; padding:1px 4px; }
+  .mdpre { display:block; white-space:pre-wrap; padding:8px 10px; margin:4px 0; }
   .dcard { flex:none; width:78%; max-width:340px; scroll-snap-align:start; background:var(--bg); border:1px solid var(--line); border-radius:12px; overflow:hidden; cursor:pointer; }
   .dcard.rec { border-color:var(--amber); }
   .dcard img { width:100%; height:180px; object-fit:cover; display:block; background:var(--line); }
@@ -223,6 +228,7 @@
   <button class="icon" id="gear" title="Settings">⚙</button></header>
 <main id="main"></main>
 <script src="/claude/cards/index.js"></script>
+<script src="/claude/cards/markdown.js"></script>
 <script src="/claude/cards/photos.js"></script>
 <script src="/claude/cards/choice.js"></script>
 <script src="/claude/cards/decision.js"></script>
@@ -242,8 +248,6 @@ const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt
 // A photo (a GitHub link to an image, or a media: ref from --image) isn't shown as text: it's in
 // the strip gal() draws under the text. Lines that were only a photo go with it.
 const IMGURL = /^(https:\/\/github\.com\/\S+\.(png|jpe?g|webp|gif)(\?raw=true)?|media:\S+)$/i;
-const linkify = s => esc(String(s ?? "").split("\n").filter(l => !IMGURL.test(l.trim())).join("\n").replace(/\n+$/, ""))
-  .replace(/https?:\/\/[^\s<]+/g, u => IMGURL.test(u) ? "" : `<a href="${u}" target="_blank" rel="noopener">${u}</a>`);
 const LV = ["fyi","needs","urgent","critical"], LVNAME = {fyi:"FYI", needs:"Needs me", urgent:"Urgent", critical:"Critical"};
 const NEED = {decision:"Decision needed", unread:"To read", nothing:"Nothing needed"};
 const DAYS = ["Mon","Tue","Wed","Thu","Fri","Sat","Sun"];
@@ -333,7 +337,7 @@ async function home(quiet) {
     ${rows.map(t => `<a class="row ${t.urgency}${t.working ? " working" : ""}" href="#t=${t.id}">
         <div class="t">${t.working ? `<i class="live" title="Claude is working on this"></i>` : ""}<span>${esc(t.title)}</span><span class="age">${age(t.updated)}</span></div>
         <div class="need ${t.needs}">${t.working ? `<span class="working">Working</span> · ` : ""}${t.status === "closed" ? "Closed" + (t.needs !== "nothing" ? " · " + NEED[t.needs] : "") : NEED[t.needs]}${t.urgency !== "fyi" && t.needs !== "nothing" ? " · " + LVNAME[t.urgency] : ""}${t.floor ? " · turned down" : ""}${t.needs === "unread" ? `<button class="mark" data-read="${t.id}">Mark read</button>` : ""}</div>
-        <div class="last">${t.last_author === "me" ? "You: " : ""}${esc(t.last)}</div></a>`).join("") || `<p class="muted">Nothing here.</p>`}</div>
+        <div class="last">${t.last_author === "me" ? "You: " : ""}${esc(unmark(t.last))}</div></a>`).join("") || `<p class="muted">Nothing here.</p>`}</div>
     ${leftChats(d.chats || [])}
     <p><button class="btn ghost" id="closed">${showClosed ? "Open threads" : "Closed threads"}</button></p>
     <button class="fab" id="fab" title="New thread">+</button>`;
@@ -468,7 +472,7 @@ async function thread(id, quiet) {
 function msg(m) {
   const who = {me:"You", job:"Claude", claude:"Claude (decided for you)", app:"Concierge"}[m.author] || m.author;
   const states = {sent:"✓ sent", queued: m.error ? "⚠ not delivered yet: " + m.error : "✓ on its way to the chat", picked:"✓✓ picked up", acted:"✓✓ acted on", failed:"⚠ not delivered: " + (m.error || "")};
-  return `<div class="msg ${m.author}">${m.author !== "me" ? `<div class="who"><span class="dot ${m.urgency}"></span>${who} · ${age(m.created)}</div>` : ""}${linkify(m.text)}${gal(m.text, m.context)}${deck(m)}${settled(m)}${basketDone(m)}${formDone(m)}${m.kind === "chat" && m.body && m.answer ? `<div class="em mine" style="margin-top:6px">${linkify(m.body)}</div>` : ""}${opts(m)}${m.author === "me" && m.state ? `<div class="state ${m.state}">${esc(states[m.state] || m.state)}</div>` : ""}</div>`;
+  return `<div class="msg ${m.author}">${m.author !== "me" ? `<div class="who"><span class="dot ${m.urgency}"></span>${who} · ${age(m.created)}</div>` : ""}${linkify(m.text)}${gal(m.text, m.context)}${deck(m)}${settled(m)}${basketDone(m)}${formDone(m)}${m.kind === "chat" && m.body && m.answer ? `<div class="em mine" style="margin-top:6px">${literal(m.body)}</div>` : ""}${opts(m)}${m.author === "me" && m.state ? `<div class="state ${m.state}">${esc(states[m.state] || m.state)}</div>` : ""}</div>`;
 }
 async function act(action, body) {
   try { await api(`threads/${current.id}/${action}`, body); lastSig = ""; thread(current.id); }
