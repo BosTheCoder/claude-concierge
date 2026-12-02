@@ -511,6 +511,9 @@ def chat_ask_cmd(session: str, ref: str, questions: str = typer.Argument(..., he
     """chat-mod: a chat's question, on Decisions too. Prints the decision ids, or [] if it isn't one to show."""
     from concierge.app import threads
 
+    if not threads.DB_FILE.exists():  # this machine has the repo but doesn't run the app
+        print("[]")
+        return
     with threads.connect() as db:
         print(json.dumps(chats.ask(db, session, ref, json.loads(questions))))
 
