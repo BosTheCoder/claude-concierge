@@ -73,15 +73,16 @@ def _post_ntfy(topic: str, body: str) -> None:
     urllib.request.urlopen(req, timeout=10).close()
 
 
-def raise_alarm(db, level: str, title: str, body: str, open_url: str, *, at: datetime, sender=None) -> str | None:
+def raise_alarm(db, level: str, title: str, body: str, open_url: str, *, at: datetime,
+                msg: int | None = None, sender=None) -> str | None:
     """Store the alarm, then tell glance where to fetch it. Only the URL leaves the
     tailnet; glance refuses anything not on *.ts.net, and an id it can't fetch never fires."""
     app = config.SETTINGS.app
     if not app.base_url or not app.alarm_account:
         return None
     aid = hashlib.sha256(f"{title}|{body}|{at.timestamp()}".encode()).hexdigest()[:16]
-    db.execute("INSERT INTO alarms(id, level, title, body, open, created) VALUES (?,?,?,?,?,?)",
-               (aid, level, title, body[:400], open_url, at.astimezone(timezone.utc).isoformat(timespec="seconds")))
+    db.execute("INSERT INTO alarms(id, level, title, body, open, created, msg) VALUES (?,?,?,?,?,?,?)",
+               (aid, level, title, body[:400], open_url, at.astimezone(timezone.utc).isoformat(timespec="seconds"), msg))
     try:
         (sender or _post_ntfy)(alarm_topic(app.alarm_account), f"{app.base_url}/api/alarms/{aid}")
     except Exception as exc:  # noqa: BLE001 - the thread still shows it; say why it didn't ring

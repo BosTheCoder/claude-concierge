@@ -109,6 +109,8 @@
   .newchip button + button { padding-left:4px; }
   .newchip.quiet { background:var(--card); border:1px solid var(--line); } .newchip.quiet button { color:var(--ink); }
   #newdown { bottom:calc(var(--appbar, 0px) + env(safe-area-inset-bottom) + 76px); }
+  .flash { border-radius:14px; animation:flash 2.5s ease-out; }
+  @keyframes flash { 0%, 60% { box-shadow:0 0 0 3px var(--blue); } 100% { box-shadow:0 0 0 3px transparent; } }
   .newline { display:flex; align-items:center; gap:10px; margin:14px 0 6px; color:var(--blue); font-size:13px; font-weight:600; }
   .newline::before, .newline::after { content:""; flex:1; border-top:1px solid var(--blue); opacity:.5; }
   .msg { max-width:88%; margin:8px 0; padding:8px 11px; border-radius:12px; background:var(--card); border:1px solid var(--line);
@@ -512,7 +514,11 @@ async function thread(id, quiet) {
     aboutId = +b.dataset.about; aboutBar(); $("#say").focus(); });
   aboutBar();
   // Opened: to the bottom. A refresh while at the bottom stays there; scrolled up, it stays put.
-  if (!quiet || atBottom) { toBottom(); $("#main").querySelectorAll("img").forEach(i => i.complete || i.addEventListener("load", () => stick && toBottom(), {once:true})); }
+  // From an alarm (?d=): to that decision, once.
+  const d = new URLSearchParams(location.search).get("d"), ask = !quiet && d && $("#main").querySelector(`[data-mid="${+d}"]`);
+  if (d) history.replaceState(null, "", location.pathname + location.hash);
+  if (ask) { stick = false; ask.scrollIntoView({block: "center"}); ask.classList.add("flash"); }
+  else if (!quiet || atBottom) { toBottom(); $("#main").querySelectorAll("img").forEach(i => i.complete || i.addEventListener("load", () => stick && toBottom(), {once:true})); }
   else scrollTo(0, y);
   looked(); if (!quiet) setTimeout(looked, 700);
   poll(() => thread(id, true), 3000);

@@ -1,3 +1,4 @@
+import contextlib
 from datetime import date, datetime, timedelta, timezone
 
 import pytest
@@ -133,7 +134,9 @@ def test_the_app_api_refuses_a_bad_answer_and_serves_alarms(db, clock, monkeypat
     threads.answer(db, mid, "A", submitter=lambda *_: None)
     assert app_api.post(f"/api/threads/{th['id']}/answer", {"msg": mid, "choice": "B"})[0] == 400
     status, alarm = app_api.get("/api/alarms/" + alarms[0][1].rsplit("/", 1)[1], {})
-    assert (status, alarm["level"], alarm["open"]) == (200, "urgent", f"https://box.example.ts.net/app#t={th['id']}")
+    assert (status, alarm["level"], alarm["open"]) == (200, "urgent", f"https://box.example.ts.net/app?d={mid}#t={th['id']}")
+    assert "buttons" not in alarm                # only a reminder is answered from the alarm page
+    assert app_api.post("/api/alarms/" + alarm["id"], {"button": "B"})[0] == 400
     assert alarm["from"] == "Concierge"   # glance labels and tints alarms by it
     assert app_api.get("/api/alarms/nope", {})[0] == 404
 
@@ -469,6 +472,32 @@ def test_a_reminder_rings_until_answered(db, clock):
     n = len(out)
     threads.tick(db, sender=sender)
     assert len(out) == n
+
+
+def test_a_reminders_alarm_has_its_buttons_until_one_is_pressed(db, clock, monkeypatch, tmp_path):
+    from concierge.web import app_api
+
+    out, at_ring = [], []
+    monkeypatch.setattr(threads, "DB_FILE", tmp_path / "t.db")  # the API opens its own connection
+
+    def sender(topic, url):  # glance can fetch it the moment it rings
+        out.append(url.rsplit("/", 1)[1])
+        at_ring.append(app_api.get("/api/alarms/" + out[-1], {})[1].get("buttons"))
+    th = threads.find_or_create(db, job="A6", title="Card", pane="concierge:A6")
+    mid = threads.remind(db, th, "Give Yohn the card", every=15, done="Yes, given", sender=sender)
+    assert at_ring == [["Yes, given", threads.REMIND_STOP]]
+    url = "/api/alarms/" + out[0]
+
+    def bg(fn, *a, grace):  # on its worker a refusal never reaches the phone, so the route has to refuse
+        with contextlib.suppress(ValueError):
+            fn(db, *a, submitter=lambda *_: None)
+    monkeypatch.setattr(app_api, "_bg", bg)
+    assert app_api.post(url, {"button": "Not yet"})[0] == 400  # the phone's own Dismiss, never an answer
+    assert app_api.post(url, {"button": "Yes, given"})[0] == 200
+    assert next(m for m in threads.detail(db, th["id"])["messages"] if m["id"] == mid)["answer"] == "Yes, given"
+    assert app_api.post(url, {"button": "Yes, given"})[0] == 200  # pressed on the PC too
+    assert app_api.post(url, {"button": "Stop reminding me"})[0] == 400
+    assert "buttons" not in app_api.get(url, {})[1]
 
 
 def test_a_reminder_stops_when_set_aside_or_its_thread_closes(db, clock):

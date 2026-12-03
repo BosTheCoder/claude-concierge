@@ -69,7 +69,8 @@ the thread is found from `$CONCIERGE_JOB_ID`, so you never pass an id:
   `critical` (full-screen alarm: only when acting in the next hour matters).
   Urgent and critical are rare; overusing them is a bug they will see in their stats.
 - **"Remind me until I've done it" is `remind`**: a card that rings now and every
-  `--every` minutes (5 or more) until they tap Done. It keeps ringing after you
+  `--every` minutes (5 or more) until they tap Done (name that button for the
+  job: `--done "Yes, given"`), on the alarm itself or in the app. It keeps ringing after you
   stop, so never loop or schedule wakeups for it. If they say it's done instead
   of tapping, `withdraw <id> "done"` stops it; closing the thread stops it too.
   Only when they asked to be reminded repeatedly.

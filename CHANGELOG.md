@@ -6,6 +6,7 @@ afterwards, on the commit where each stage was complete.
 ## Unreleased
 
 - **Remind me until it's done.** `concierge remind "Give Yohn the card" --every 15` rings the phone now and every 15 minutes until you tap Done (or Stop reminding me, or Not now). It carries on after the job has stopped, and respects modes.
+- **Answer a reminder from the alarm.** The alarm page (Glance 1.31) shows the reminder's own buttons, such as *Yes, given* and *Stop reminding me*, with *Not yet* to close it. `--done` names the first one. Open on any decision's alarm now lands on that decision.
 - **A closed thread reopens when you use it.** Sending a message, answering a decision or sending a card in a closed thread opens it again straight away, instead of showing *Working · Closed*. Not now leaves it closed.
 - **Photos and Paste.** Next to 📎, 🖼️ opens the phone's photos and 📋 (phones only) adds the picture you copied.
 - **Sort the home list, and see the counts without opening a thread.** The list now puts the latest reply first (a reply is something Claude said: your own message, or a rewritten summary, doesn't move a thread). Sort has two more: *Decisions first* (the old order) and *Oldest decision*, for clearing stale ones. Each row shows *3 new* since you last opened it, how many replies there have been and how many decisions are open. The Decisions filter shows the total. Mark read is on every row with something new, FYI included.

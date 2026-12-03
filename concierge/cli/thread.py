@@ -163,20 +163,21 @@ def remind_cmd(
     text: str = typer.Argument(..., help='What they must do: "Give Yohn the card"'),
     every: int = typer.Option(15, help="Minutes between rings, 5 or more"),
     urgency: str = typer.Option("urgent", help="needs | urgent | critical"),
+    done: str = typer.Option("Done", help='The button that says it\'s done: "Yes, given"'),
     context: str = typer.Option(None, help="Anything they need to do it"),
     thread: str = typer.Option(None),
 ):
-    """Ring their phone now and every --every minutes until they tap Done. It keeps ringing after your job
+    """Ring their phone now and every --every minutes until they tap --done, on the alarm itself or in the app. It keeps ringing after your job
     stops. If they tell you it's done instead of tapping, `concierge withdraw <id> "done"` stops it."""
     from concierge.app import threads
 
     with threads.connect() as db:
         th = _open_thread(db, thread)
         try:
-            mid = threads.remind(db, th, text, every=every, urgency=urgency, context=context)
+            mid = threads.remind(db, th, text, every=every, urgency=urgency, done=done, context=context)
         except ValueError as exc:
             raise typer.BadParameter(str(exc)) from exc
-    typer.echo(f"reminding in thread {th['id']} every {every} min (decision {mid}) until they tap Done")
+    typer.echo(f"reminding in thread {th['id']} every {every} min (decision {mid}) until they tap {done}")
     _nudge_summary(th)
 
 

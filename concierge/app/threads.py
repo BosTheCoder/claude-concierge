@@ -31,7 +31,7 @@ DB_FILE = config.REPO / "state" / "threads.db"
 LEVELS = ("fyi", "needs", "urgent", "critical")
 QUIET_DAYS = 3
 CARDS = ("draft", "chat", "basket", "form", "pay", "signin")  # an email / a chat message they edit and send themselves / a basket they choose / a form page they check / a payment / a site to sign in to
-REMIND_OPTIONS = ("Done", "Stop reminding me")
+REMIND_STOP = "Stop reminding me"
 UNDO_SECONDS = 10  # their answer waits this long before it goes to the job, so Undo can take it back quietly
 # The facts card has the same rows on every thread, in this order. A job that wants
 # another row is told these; anything else belongs in the summary.
@@ -84,7 +84,7 @@ def connect(path: Path | None = None) -> sqlite3.Connection:
     db.executescript(SCHEMA)
     for table, col in (("threads", "summary"), ("messages", "context"), ("messages", "why"), ("messages", "revised"),
                        ("messages", "ref"), ("messages", "body"), ("messages", "cards"), ("messages", "retry"),
-                       ("messages", "every"), ("messages", "rang")):
+                       ("messages", "every"), ("messages", "rang"), ("alarms", "msg")):
         if col not in {c["name"] for c in db.execute(f"PRAGMA table_info({table})")}:
             db.execute(f"ALTER TABLE {table} ADD COLUMN {col} TEXT")
     if "read_upto" not in {c["name"] for c in db.execute("PRAGMA table_info(threads)")}:
@@ -112,8 +112,9 @@ def _set_kv(db, key: str, value: str) -> None:
                (key, value))
 
 
-def thread_url(thread_id: int) -> str:
-    return f"{config.SETTINGS.app.base_url}/app#t={thread_id}"
+def thread_url(thread_id: int, decision: int | None = None) -> str:
+    """With a decision, the page opens scrolled to it (a query, so a tab left open reloads)."""
+    return f"{config.SETTINGS.app.base_url}/app{f'?d={decision}' if decision else ''}#t={thread_id}"
 
 
 def _alert(db, thread: sqlite3.Row, msg_id: int, urgency: str, text: str, *, sender=None) -> None:
@@ -126,7 +127,9 @@ def _alert(db, thread: sqlite3.Row, msg_id: int, urgency: str, text: str, *, sen
     if mode and level not in json.loads(mode["allow"]):
         db.execute("UPDATE messages SET held=1 WHERE id=?", (msg_id,))
         return
-    alerts.raise_alarm(db, level, thread["title"], text, thread_url(thread["id"]), at=now(), sender=sender)
+    asks = db.execute("SELECT options FROM messages WHERE id=?", (msg_id,)).fetchone()["options"]
+    alerts.raise_alarm(db, level, thread["title"], text, thread_url(thread["id"], msg_id if asks else None),
+                       at=now(), msg=msg_id, sender=sender)
 
 
 # --- threads and messages -------------------------------------------------------------
@@ -155,17 +158,18 @@ def find_or_create(db, *, job: str | None, title: str | None, pane: str | None =
 def post(db, thread: sqlite3.Row, text: str, *, author: str = "job", urgency: str = "fyi",
          options: list[str] | None = None, recommend: str | None = None, kind: str = "msg",
          context: str | None = None, why: str | None = None, ref: str | None = None, body: str | None = None,
-         cards: list[dict] | None = None, sender=None) -> int:
+         cards: list[dict] | None = None, every: int | None = None, sender=None) -> int:
     if urgency not in LEVELS:
         raise ValueError(f"urgency must be one of {', '.join(LEVELS)}")
     if options and recommend and recommend not in options:
         raise ValueError("--recommend must be one of the options")
     t = _iso(now())
     cur = db.execute(
-        "INSERT INTO messages(thread, author, text, urgency, kind, options, recommend, context, why, ref, body, cards, created) "
-        "VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)",
+        "INSERT INTO messages(thread, author, text, urgency, kind, options, recommend, context, why, ref, body, cards, created, "
+        "every, rang) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
         (thread["id"], author, text, urgency, kind, json.dumps(options) if options else None, recommend,
-         context, why, ref, body, json.dumps(cards) if cards else None, t))
+         context, why, ref, body, json.dumps(cards) if cards else None, t,
+         str(every) if every else None, t if every else None))
     db.execute("UPDATE threads SET updated=?, status=CASE WHEN status='closed' AND ?='job' THEN 'open' ELSE status END "
                "WHERE id=?", (t, author, thread["id"]))
     if author != "me":
@@ -705,17 +709,27 @@ def _unpark(db, msg_id: int) -> None:
                "WHERE id=? AND answered_by='parked'", (msg_id,))
 
 
-def remind(db, thread: sqlite3.Row, text: str, *, every: int, urgency: str = "urgent", context: str | None = None,
-           sender=None) -> int:
+def remind(db, thread: sqlite3.Row, text: str, *, every: int, urgency: str = "urgent", done: str = "Done",
+           context: str | None = None, sender=None) -> int:
     """A card that rings again every `every` minutes until they answer it. The tick rings it, not the job,
     so it keeps going after the job has stopped, or the PC has restarted."""
     if every < 5:
         raise ValueError("the tick is every 5 minutes: --every must be 5 or more")
     if urgency == "fyi":
         raise ValueError("fyi never rings: use needs, urgent or critical")
-    mid = post(db, thread, text, urgency=urgency, options=list(REMIND_OPTIONS), context=context, sender=sender)
-    db.execute("UPDATE messages SET every=?, rang=? WHERE id=?", (str(every), _iso(now()), mid))
-    return mid
+    return post(db, thread, text, urgency=urgency, options=[done, REMIND_STOP], context=context, every=every,
+                sender=sender)
+
+
+def alarm(db, aid: str) -> dict | None:
+    """What glance fetches. A reminder still waiting puts its options on the alarm page as buttons; anything
+    else is answered in the app (Open), where there's a screen's worth of context and nothing to hit by accident."""
+    a = db.execute("SELECT * FROM alarms WHERE id=?", (aid,)).fetchone()
+    if not a:
+        return None
+    out = {k: a[k] for k in ("id", "level", "title", "body", "open")} | {"from": "Concierge"}
+    m = db.execute("SELECT * FROM messages WHERE id=? AND every IS NOT NULL AND answer IS NULL", (a["msg"],)).fetchone()
+    return out | ({"buttons": json.loads(m["options"]), "dismiss": "Not yet", "replaces": f"reminder-{m['id']}"} if m else {})
 
 
 def _ring_reminders(db, t: datetime, *, sender=None) -> list[str]:
@@ -994,8 +1008,9 @@ def tick(db, *, at: datetime | None = None, sender=None) -> str:
         alerts.raise_alarm(db, "needs" if len(release) > 1 else top["urgency"],
                     f"{len(release)} waiting" if len(release) > 1 else top["title"],
                     "; ".join(sorted({m["title"] for m in release}))[:400] if len(release) > 1 else top["text"],
-                    thread_url(top["thread"]) if len(release) == 1 else f"{config.SETTINGS.app.base_url}/app",
-                    at=t, sender=sender)
+                    thread_url(top["thread"], top["id"] if top["options"] else None) if len(release) == 1
+                    else f"{config.SETTINGS.app.base_url}/app",
+                    at=t, msg=top["id"] if len(release) == 1 else None, sender=sender)
         said.append(f"released {len(release)} held")
     said += _ring_reminders(db, t, sender=sender)
     # An answer whose worker died in its undo window (dashboard restart) still goes.

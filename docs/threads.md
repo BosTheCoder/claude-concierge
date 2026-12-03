@@ -94,7 +94,11 @@ The home list's "Nothing needed" row closes every open thread that needs nothing
 `glance-` + sha256("glance-alarm:" + account)[:20]. Glance fetches the JSON over the
 tailnet and shows it: Needs me a notification, Urgent loud through Do Not Disturb,
 Critical a full-screen page. Nothing but the URL leaves the tailnet, and an id glance
-can't fetch never fires. `mirror_to_telegram` also copies every alert to Telegram.
+can't fetch never fires. Tapping Open on a decision's alarm lands on that decision
+(`/app?d=<id>#t=<thread>`). A reminder's alarm also carries its options as `buttons`:
+Glance posts the one they press back to the same URL, and it counts as a tap in the
+app. Only reminders, so nothing else can be answered by a stray tap on a lock
+screen. `mirror_to_telegram` also copies every alert to Telegram.
 
 A thread turned down never alerts above FYI. Modes (Settings) hold back what they
 don't let through; `ensure-up`'s threads tick releases it as one alert when the mode

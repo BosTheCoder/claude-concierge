@@ -33,12 +33,13 @@ self.addEventListener("fetch", e => {
 });
 
 async function read(req, e) {
+  const u = new URL(req.url), key = u.searchParams.has("d") ? u.origin + u.pathname : req;  // ?d= only picks where to scroll: one copy
   const net = fetch(req).then(r => {
-    if (r.ok && r.status === 200) { const copy = r.clone(); e.waitUntil(caches.open(PAGES).then(c => c.put(req, copy))); }
+    if (r.ok && r.status === 200) { const copy = r.clone(); e.waitUntil(caches.open(PAGES).then(c => c.put(key, copy))); }
     e.waitUntil(flush());  // the network is back: send anything waiting
     return r;
   });
-  const old = () => caches.match(req, {ignoreVary: true});
+  const old = () => caches.match(key, {ignoreVary: true});
   if (req.mode !== "navigate") return net.catch(async () => (await old()) || Response.error());
   // A page on a weak signal: show the last copy after 4 s (or as soon as the network fails), not a blank screen.
   const late = Promise.race([new Promise(ok => setTimeout(ok, 4000)), net.catch(() => {})]).then(old);

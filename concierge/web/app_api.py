@@ -209,8 +209,8 @@ def get(path: str, query: dict) -> tuple[int, dict]:
         if path == "/api/skills":  # the composer's "/" autocomplete
             return 200, {"skills": skills.available()}
         if path.startswith("/api/alarms/"):
-            row = db.execute("SELECT * FROM alarms WHERE id=?", (path.rsplit("/", 1)[1],)).fetchone()
-            return (200, {**{k: row[k] for k in ("id", "level", "title", "body", "open")}, "from": "Concierge"}) if row else (404, {"error": "no"})
+            found = threads.alarm(db, path.rsplit("/", 1)[1])
+            return (200, found) if found else (404, {"error": "no"})
         if path == "/api/inbox/waiting":
             try:
                 return 200, {"waiting": inbox_waiting.waiting()}
@@ -310,6 +310,16 @@ def post(path: str, body: dict, *, lock=None, finish=None) -> tuple[int, dict]:
             else:
                 db.execute("INSERT INTO modes(name, allow, start_day, start_time, end_day, end_time, enabled) "
                            "VALUES (?,?,?,?,?,?,?)", fields)
+            return 200, {"ok": True}
+        if path.startswith("/api/alarms/"):  # a button on glance's alarm page: the same tap as in the app
+            aid, button = path.rsplit("/", 1)[1], _text(body, "button")
+            row = db.execute("SELECT m.* FROM alarms a JOIN messages m ON m.id=a.msg WHERE a.id=? "
+                             "AND m.every IS NOT NULL", (aid,)).fetchone()
+            if not row or button not in json.loads(row["options"]):
+                return 400, {"ok": False, "error": "not a button on this alarm"}
+            if row["answer"] != button:  # pressed twice, or on both devices: already done
+                threads._decision(db, row["id"])  # refuse now (400) rather than on the worker
+                _bg(threads.answer, row["id"], button, grace=threads.UNDO_SECONDS)
             return 200, {"ok": True}
         if path == "/api/chats/open":
             return 200, {"ok": True, "url": chats.carry_on(_text(body, "sid"))}

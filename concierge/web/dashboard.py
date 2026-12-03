@@ -168,7 +168,7 @@ def handler_for(sampler: Sampler):
             if route == "/api/recording":  # an mp4 of up to recording.MAX_BYTES, streamed to disk
                 self._json(*endpoints.recording_request(self))
                 return
-            if route.startswith(("/api/threads", "/api/settings", "/api/delegations", "/api/inbox/", "/api/chats/")):
+            if route.startswith(("/api/threads", "/api/alarms/", "/api/settings", "/api/delegations", "/api/inbox/", "/api/chats/")):
                 files = route == "/api/threads" or route.endswith("/say")  # these carry attachments
                 raw = self._body(app_api.MAX_UPLOAD_BODY if files else endpoints.MAX_BODY)
                 if raw is None:
