@@ -34,7 +34,7 @@ from pathlib import Path
 from concierge.claude import sessions
 from concierge.core import config, settings as settings_mod, tmuxctl
 from concierge.extras import practice, taskchats
-from concierge.web import app_api, endpoints, proxies, tailnet
+from concierge.web import app_api, endpoints, proxies, tailnet, themes
 from concierge.web.sampler import Sampler
 
 DEFAULT_PORT = config.DASHBOARD_PORT
@@ -53,8 +53,9 @@ FILES = {
     "/claude.js": "claude.js", "/appbar.js": "appbar.js", "/search.js": "search.js", "/sw.js": "sw.js",
     "/icon-512.png": "icon-512.png",
 }
-CARD = re.compile(r"^/cards/[a-z]+\.js$")  # one file per card kind, see static/cards/index.js
-TYPES = {".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".png": "image/png"}
+CARD = re.compile(r"^/(?:cards/[a-z]+\.js|fonts/[a-z-]+\.woff2)$")  # cards: one file per kind, see static/cards/index.js
+TYPES = {".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".png": "image/png", ".woff2": "font/woff2"}
+UNTHEMED = {"overlay.html"}  # the voice screen draws its own look
 
 def handler_for(sampler: Sampler):
     class Handler(BaseHTTPRequestHandler):
@@ -110,7 +111,10 @@ def handler_for(sampler: Sampler):
                 return False
             # The app's offline worker: the header lets it cover the whole address.
             extra = (("Service-Worker-Allowed", "/"),) if name == "sw.js" else ()
-            self._send(200, path.read_bytes(), TYPES[path.suffix], extra=extra)
+            body = path.read_bytes()
+            if path.suffix == ".html" and name not in UNTHEMED:
+                body = themes.page(body.decode()).encode()
+            self._send(200, body, TYPES[path.suffix], "max-age=31536000" if path.suffix == ".woff2" else "no-store", extra)
             return True
 
         def do_GET(self) -> None:  # noqa: N802 - BaseHTTPRequestHandler's name

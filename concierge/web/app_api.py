@@ -20,6 +20,7 @@ from concierge.app import alerts, chatdraft, chats, emaildraft, mcp, paycard, si
 from concierge.core import config, registry
 from concierge.extras import inbox_waiting
 from concierge.jobs import skills, spawn
+from concierge.web import themes
 
 APP_HTML = Path(__file__).with_name("static") / "app.html"
 ROUTE = re.compile(r"^/api/threads/(\d+)(?:/(\w+))?$")
@@ -36,6 +37,7 @@ def manifest(prefix: str = "") -> str:
     """The one phone app. On the tailnet's main address (prefix /claude) its scope is the whole
     address, so every productivity page there (Tasks, Brief, Money, Inbox) is a pane of it, joined by
     appbar.js. Served bare on :18787 it is the older install, kept working until it is reinstalled."""
+    bg = themes.current()["colors"]["bg"]
     shortcuts = [{"name": "New thread", "url": f"{prefix}/app#new"}]
     if prefix:  # long-press the icon: straight to a pane
         app = config.SETTINGS.app
@@ -44,7 +46,7 @@ def manifest(prefix: str = "") -> str:
                        *app.shortcuts)]
     return json.dumps({
         "id": f"{prefix}/app", "name": "Concierge", "short_name": "Concierge", "start_url": f"{prefix}/app", "scope": "/",
-        "display": "standalone", "background_color": "#0e1116", "theme_color": "#0e1116",
+        "display": "standalone", "background_color": bg, "theme_color": bg,
         "icons": [{"src": f"{prefix}/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any"}],
         "shortcuts": shortcuts,
         # The phone's share sheet: share text, a link, photos or files to Concierge and New thread opens
@@ -220,7 +222,9 @@ def get(path: str, query: dict) -> tuple[int, dict]:
                 return 200, {"waiting": [], "error": f"{type(exc).__name__}: {exc}"}
         if path == "/api/settings/appbar":
             extra = [{"id": n.lower(), "name": n, "href": u, "icon": i} for n, u, i in config.SETTINGS.app.panes]
-            return 200, json.loads(threads._kv(db, "appbar") or "{}") | {"extra": extra}
+            return 200, json.loads(threads._kv(db, "appbar") or "{}") | {"extra": extra, "look": themes.bar(themes.current())}
+        if path == "/api/settings/themes":
+            return 200, {"themes": themes.every(), "chosen": themes.current()["id"]}
         if path == "/api/settings":
             return 200, {"rules": threads._kv(db, "rules"),
                          "delegations": [dict(d) for d in db.execute(
@@ -300,6 +304,9 @@ def post(path: str, body: dict, *, lock=None, finish=None) -> tuple[int, dict]:
             return 200, {"ok": True, "closed": threads.close_quiet(db, float(body.get("days") or 0))}
         if path == "/api/settings/rules":
             threads._set_kv(db, "rules", _text(body, "rules", required=False))
+            return 200, {"ok": True}
+        if path == "/api/settings/theme":
+            themes.choose(_text(body, "id"))
             return 200, {"ok": True}
         if path == "/api/settings/mode":
             allow = [lv for lv in body.get("allow") or [] if lv in threads.LEVELS]

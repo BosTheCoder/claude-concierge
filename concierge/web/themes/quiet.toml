@@ -1,0 +1,25 @@
+# The one every other theme starts from: a setting another theme leaves out is taken from here.
+name = "Quiet"
+font = "geist"
+size = 16
+corners = 16
+home = "quiet"
+filter = "quiet"
+bar = "quiet"
+
+[colors]
+bg = "#1b1c1f"
+card = "#26272b"
+raised = "#303237"
+line = "#3a3c42"
+ink = "#f3f3f1"
+soft = "#c9cacd"
+dim = "#9a9ca3"
+accent = "#a5b4ff"
+accent-ink = "#14172b"
+urgent = "#ff7d68"
+warn = "#f0b45a"
+good = "#7fcf98"
+faint = "#6b6e76"
+mine = "#3a3f5c"
+mine-ink = "#ffffff"

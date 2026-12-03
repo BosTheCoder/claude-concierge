@@ -7,4 +7,7 @@ __pycache__/
 # committed; concierge.example.toml is the template.
 concierge.toml
 
+# This installation's own themes (docs/themes.md).
+/themes/
+
 logs/
