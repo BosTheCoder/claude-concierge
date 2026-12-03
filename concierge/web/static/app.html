@@ -34,6 +34,7 @@
   .icon .badge { position:absolute; top:7px; right:7px; width:9px; height:9px; border-radius:50%; background:var(--urgent); box-shadow:0 0 0 3px var(--bg); }
   .ring { width:26px; height:26px; border-radius:50%; background:conic-gradient(var(--ring, var(--accent)) calc(var(--pct) * 1%), var(--line) 0); -webkit-mask:radial-gradient(circle 9px, transparent 97%, #000); mask:radial-gradient(circle 9px, transparent 97%, #000); }
   .pill { font-size:12px; padding:2px 8px; border-radius:99px; background:color-mix(in srgb, var(--warn) 16%, transparent); color:var(--warn); white-space:nowrap; }
+  main > h2:first-child { margin-top:8px; }
   main { padding:4px 20px 110px; max-width:720px; margin:0 auto; }
   .chips { display:flex; gap:6px; overflow-x:auto; padding:2px 0 8px; scrollbar-width:none; }
   .chip { border:0; background:var(--raised); border-radius:99px; padding:8px 14px; font-size:15px; cursor:pointer; white-space:nowrap; }
@@ -50,16 +51,16 @@
   .acts button.close { background:var(--accent); color:var(--accent-ink); font-weight:600; }
   .row .t { font-weight:600; display:flex; gap:8px; align-items:baseline; }
   .row .t span:first-of-type { flex:1; }
-  .row.left a { color:inherit; text-decoration:none; display:block; } .row.left .need { color:var(--dim); font-weight:400; } h3.left { margin:30px 0 4px; font-size:17px; font-weight:600; }
+  .chatrow { padding:11px 0; } .chatrow a { color:inherit; text-decoration:none; display:block; } .chatrow .t { display:flex; gap:10px; justify-content:space-between; } .chatrow .age, .chatrow .last, .chatrow .need { color:var(--dim); font-size:15px; overflow-wrap:anywhere; } .chatrow .need { display:flex; justify-content:space-between; flex-direction:row-reverse; } h3.left { margin:30px 0 4px; font-size:17px; font-weight:600; }
   .row .live { width:8px; height:8px; border-radius:50%; background:var(--good); flex:none; align-self:center; animation:pulse 1.2s ease-in-out infinite; }
-  .need .working, .muted .working { color:var(--good); }
+  .need .working, .muted .working, .st .working { color:var(--good); }
   @keyframes pulse { 50% { opacity:.25; transform:scale(.7); } }
   /* Where a working thread is up to: steps as a bar, what Claude is doing as moving text. */
   .shimmer { background:linear-gradient(100deg, var(--good) 35%, var(--ink) 50%, var(--good) 65%) 0 0/250% 100%; -webkit-background-clip:text; background-clip:text; color:transparent !important; animation:sweep 2.2s linear infinite; }
   .prog { margin:18px 0; padding:16px 18px; background:var(--card); border-radius:var(--r-l); }
   .prog summary { list-style:none; cursor:pointer; } .prog summary::-webkit-details-marker { display:none; }
   .doing { display:flex; gap:10px; align-items:center; font-size:15px; font-weight:600; } .doing span { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-  .orbit { width:16px; height:16px; flex:none; border-radius:50%; background:conic-gradient(from 0deg, transparent 25%, var(--good)); -webkit-mask:radial-gradient(closest-side, transparent 64%, #000 68%); mask:radial-gradient(closest-side, transparent 64%, #000 68%); animation:spin .9s linear infinite; }
+  .orbit { display:inline-block; width:16px; height:16px; flex:none; border-radius:50%; background:conic-gradient(from 0deg, transparent 25%, var(--good)); -webkit-mask:radial-gradient(closest-side, transparent 64%, #000 68%); mask:radial-gradient(closest-side, transparent 64%, #000 68%); animation:spin .9s linear infinite; }
   .segs { display:flex; gap:4px; } .doing + .segs { margin-top:11px; }
   .segs i { flex:1; height:5px; border-radius:99px; background:var(--line); position:relative; overflow:hidden; }
   .segs i.done { background:var(--good); } .segs i.now { background:color-mix(in srgb, var(--good) 35%, var(--line)); }
@@ -165,16 +166,22 @@
     padding:26px 14px calc(env(safe-area-inset-bottom) + 10px); display:flex; gap:6px; align-items:flex-end; z-index:4; }
   .composer textarea { flex:1; min-width:0; resize:none; background:var(--raised); border:0; border-radius:var(--r-l); padding:11px 16px; min-height:46px; max-height:140px; }
   .composer .send { width:46px; height:46px; flex:none; border:0; border-radius:50%; background:var(--accent); color:var(--accent-ink); display:grid; place-items:center; cursor:pointer; } .composer .send:disabled { opacity:.5; }
+  .looks { display:grid; grid-template-columns:repeat(auto-fill, minmax(92px, 1fr)); gap:14px 10px; margin:10px 0 } .looks .broken { grid-column:1/-1; margin:0 }
+  .look { all:unset; cursor:pointer; text-align:center; font-size:14px; color:var(--dim) } .look[aria-pressed=true] { color:var(--ink); font-weight:600 }
+  .mini { display:flex; flex-direction:column; gap:6px; height:150px; padding:12px 10px; margin-bottom:8px; border-radius:18px; box-sizing:border-box; box-shadow:0 0 0 1px var(--line); background-size:100% 100% !important }
+  .look[aria-pressed=true] .mini { box-shadow:0 0 0 2px var(--bg), 0 0 0 4px var(--accent) } .look:focus-visible .mini { outline:2px solid var(--ink); outline-offset:5px }
+  .mini i { display:block; border-radius:var(--c) } .mini .h { width:55%; height:8px; background:var(--i); margin-bottom:4px } .mini .r { height:20px; background:var(--k); border-left:0 }
+  .mini .u { background:linear-gradient(90deg, var(--u) 6px, var(--k) 6px) } .mini .b { margin-top:auto; height:14px; border-radius:9px; background:radial-gradient(circle at 50% 50%, var(--a) 6px, var(--k) 6.5px) }
   .barlist { list-style:none; margin:8px 0; padding:0; border:1px solid var(--line); border-radius:var(--r); overflow:hidden; background:var(--card) }
   .barlist li { display:flex; align-items:center; gap:10px; padding:6px 6px 6px 12px; border-top:1px solid var(--line); min-height:44px }
   .barlist li:first-child { border-top:0 }
-  .barlist li b { width:24px; text-align:center; font-size:20px; font-weight:400 }
+  .barlist li b { width:24px; text-align:center; font-size:20px; font-weight:400 } .barlist svg { display:block; width:23px; height:23px; fill:none; stroke:currentColor; stroke-width:1.7; stroke-linecap:round; stroke-linejoin:round }
   .barlist li span { flex:1 }
   .barlist li.more { background:var(--bg); color:var(--dim); font-size:13px; min-height:30px; padding:4px 12px; text-transform:uppercase; letter-spacing:.06em }
   .barlist button, .stepper button { min-width:44px; min-height:40px; background:transparent; color:var(--ink); border:1px solid var(--line); border-radius:var(--r); font-size:18px; cursor:pointer }
   .barlist button:disabled, .stepper button:disabled { opacity:.3; cursor:default }
   .stepper { display:flex; align-items:center; gap:12px } .stepper output { min-width:1.5em; text-align:center; font-size:18px; font-weight:600 }
-  .btn { background:var(--accent); color:var(--accent-ink); border:0; border-radius:var(--r); padding:11px 16px; font-weight:600; cursor:pointer; }
+  .btn { display:inline-flex; align-items:center; justify-content:center; gap:8px; background:var(--accent); color:var(--accent-ink); border:0; border-radius:var(--r); padding:11px 16px; font-weight:600; cursor:pointer; }
   .btn.ghost { background:var(--raised); color:var(--ink); font-weight:450; }
   .btn:disabled { opacity:.5; }
   .sheet { background:var(--card); border-radius:var(--r-l); padding:16px; margin:12px 0; }
@@ -182,7 +189,7 @@
   .sheet textarea, .sheet input, .sheet select { width:100%; background:var(--bg); border:1px solid var(--line); border-radius:var(--r-s); padding:8px 10px; }
   h2 { font-size:19px; margin:30px 0 8px; font-weight:600; letter-spacing:-.012em; }
   /* The sheet that slides up (cards/sheet.js). On a desktop it is a window in the middle. */
-  dialog.up { position:fixed; inset:auto 0 0; margin:0 auto; width:100%; max-width:560px; max-height:88dvh; overflow-y:auto; border:0; color:inherit; background:var(--card);
+  dialog.up { outline:0; position:fixed; inset:auto 0 0; margin:0 auto; width:100%; max-width:560px; max-height:88dvh; overflow-y:auto; border:0; color:inherit; background:var(--card);
     border-radius:var(--r-xl) var(--r-xl) 0 0; padding:12px 22px calc(env(safe-area-inset-bottom) + 28px); animation:rise .26s cubic-bezier(.2,.9,.25,1); }
   dialog.up::backdrop { background:rgb(0 0 0/.55); animation:fadein .2s; }
   @keyframes rise { from { transform:translateY(40%); opacity:0; } } @keyframes fadein { from { opacity:0; } }
@@ -399,7 +406,7 @@ function poll(fn, ms) { clearInterval(timer); timer = setInterval(() => document
 let chatsAll = false;
 function leftChats(list) {
   if (!list.length) return "";
-  return `<h3 class="left">Claude chats you left <span class="muted">${list.length}</span></h3><div class="list">${(chatsAll ? list : list.slice(0, 5)).map(c => `<div class="row left">
+  return `<h3 class="left">Claude chats you left <span class="muted">${list.length}</span></h3><div class="list">${(chatsAll ? list : list.slice(0, 5)).map(c => `<div class="chatrow">
     <a href="${esc(c.link)}" ${c.open ? 'target="_blank" rel="noopener"' : `data-chat="${esc(c.sid)}"`}><div class="t"><span>${esc(c.title.slice(0, 90))}</span><span class="age">${age(c.when)}</span></div>
     <div class="last">${c.asked ? "Asked you something" : "…" + esc(c.last.slice(-85))}</div></a>
     <div class="need"><button class="mark" data-clear="${esc(c.sid)}">Clear</button>${c.open ? "Still open" : "Closed, tap to reopen"}</div></div>`).join("")}</div>
@@ -456,7 +463,7 @@ function setFilter(key, v) {
 function filterSheet() {
   openSheet(`<h2>Filter</h2><div class="lab">Show</div>${seg("need", SHOW, filter.need)}<div class="lab">Urgency</div>${seg("urg", URG, filter.urg)}
     <div class="lab">Order</div>${seg("sort", {latest:"Latest", decisions:"Decisions", oldest:"Oldest"}, sortBy)}
-    <div class="lab">Threads</div>${seg("closed", {"":"Open", 1:"Open and closed"}, showClosed ? 1 : "")}<button class="go" id="showN">Show ${matching(lastHome).length}</button>`, d => {
+    <div class="lab">Threads</div>${seg("closed", {"":"Open", yes:"Open and closed"}, showClosed ? "yes" : "")}<button class="go" id="showN">Show ${matching(lastHome).length}</button>`, d => {
     d.querySelectorAll("[data-seg] button").forEach(b => b.onclick = async () => {
       b.parentElement.querySelectorAll("button").forEach(x => x.ariaPressed = x === b);
       await setFilter(b.parentElement.dataset.seg, b.dataset.v);
@@ -492,6 +499,7 @@ const QUIETDAYS = {0:"any time", 1:"1 day", 3:"3 days", 7:"a week", 14:"2 weeks"
 function quietLine(d) {
   const n = quietRows(d.threads).length;
   if (homeQ || showClosed || !d.threads.some(t => t.needs === "nothing")) return "";
+  if (!n && sweepDays === 3) return "";
   return `<div class="quietline"><button id="swd">${n} ${n === 1 ? "has" : "have"} needed nothing for ${QUIETDAYS[sweepDays]}</button>${n ? `<button id="sweep">${Date.now() < sweepArmed ? `Sure? Close ${n}` : "Close"}</button>` : ""}</div>`;
 }
 let homeN = 0, homeShown = 0, searchSoon;  // homeShown: an answer older than what's on screen is dropped
@@ -659,7 +667,7 @@ async function thread(id, quiet) {
   $("#main").querySelectorAll(".msg.old").forEach(m => m.onclick = () => m.classList.add("lit"));
   $("#main").querySelectorAll("details.why, details.prog").forEach(d => d.ontoggle = () => d.open ? folds.add(d.dataset.k) : folds.delete(d.dataset.k));
   if (!$(".composer")) { document.body.insertAdjacentHTML("beforeend",
-    `<div class="composer"><div class="thumbs" id="saythumbs"></div>${attachBtns("clip", false)}<textarea id="say" rows="1" placeholder="Message, or / for a skill"></textarea><button class="send" id="send" aria-label="Send">${icon("up")}</button></div>`);
+    `<div class="composer"><div class="thumbs" id="saythumbs"></div>${attachBtns("clip", false)}<textarea id="say" rows="1" placeholder="Message"></textarea><button class="send" id="send" aria-label="Send">${icon("up")}</button></div>`);
     slashMenu($("#say")); sayFiles = attacher($("#say"), document.body, $("#saythumbs"), $(".composer")); }
   $("#say").value = draft;
   $("#send").onclick = () => send(); $("#say").oninput = e => { e.target.style.height = "auto"; e.target.style.height = e.target.scrollHeight + "px"; };
@@ -710,7 +718,7 @@ async function act(action, body) {
 // "Ask about this": their next message is tied to that decision, shown above the box until sent or dropped.
 function aboutBar() {
   $(".composer .about")?.remove();
-  if ($("#say")) $("#say").placeholder = "Message, or / for a skill";
+  if ($("#say")) $("#say").placeholder = "Message";
   const d = current && aboutId && current.messages.find(m => m.id === aboutId);
   if (!d) return;
   const note = d.answer != null && ["me", "claude"].includes(d.answered_by);
@@ -887,7 +895,7 @@ function attacher(ta, zone, thumbs, bar) {
 const attachBtns = (cls, words) => `<label class="${cls}" aria-label="Add photos">${icon("photo")}${words ? " Photos" : ""}<input type="file" accept="image/*" data-pick multiple hidden></label>`
   + (words ? " " : "") + `<label class="${cls}" aria-label="Attach files">${icon("clip")}${words ? " Files" : ""}<input type="file" data-pick multiple hidden></label>`
   + (navigator.clipboard?.read && matchMedia("(pointer: coarse)").matches
-    ? (words ? " " : "") + `<button type="button" class="${cls}" data-paste aria-label="Paste picture">📋${words ? " Paste" : ""}</button>` : "");
+    ? (words ? " " : "") + `<button type="button" class="${cls}" data-paste aria-label="Paste picture">${icon("paste")}${words ? " Paste" : ""}</button>` : "");
 const readURL = b => new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = no; r.readAsDataURL(b); });
 
 // An image as {name, data: a data: URL, img}. Small ones go as they are (screenshots stay sharp); big photos are
@@ -917,6 +925,7 @@ async function settings() {
       <label><input type="checkbox" class="m_on" ${m.enabled !== 0 ? "checked" : ""}> On</label>
       <p><button class="btn m_save">Save</button> ${m.id ? `<button class="btn ghost m_del">Delete</button>` : ""}</p></div>`;
   $("#main").innerHTML = `
+    <h2>Look</h2><div id="looks" class="looks"></div>
     <h2>Bottom bar</h2><div id="barcfg"></div>
     <h2>Start button</h2><p class="muted">Which side Start sits on, in New thread and Tasks. Just for this device.</p>
     <select id="startside" class="btn ghost" aria-label="Start button side"><option value="right">Right</option><option value="left">Left</option></select>
@@ -928,6 +937,7 @@ async function settings() {
     ${s.modes.map(modeRow).join("")}<button class="btn ghost" id="addmode">Add a mode</button>
     <h2>Alerts per week</h2><table><tr><th>Week</th>${LV.map(l => `<th>${LVNAME[l]}</th>`).join("")}</tr>
       ${s.stats.map(w => `<tr><td>${esc(w.week)}</td>${LV.map(l => `<td>${w[l]}</td>`).join("")}</tr>`).join("") || `<tr><td colspan="5" class="muted">No messages yet</td></tr>`}</table>`;
+  lookSettings();
   barSettings();
   $("#startside").value = localStorage.getItem("startside") === "left" ? "left" : "right";
   $("#startside").onchange = e => { localStorage.setItem("startside", e.target.value); startSide(e.target.value); toast("Saved"); };
@@ -937,6 +947,24 @@ async function settings() {
   wireModes();
 }
 // The phone's bottom bar: which panes sit in it, in what order. appbar.js owns the panes and saving.
+// Every theme as a small picture of itself; a tap switches the whole app, on every device.
+async function lookSettings() {
+  const {themes, chosen} = await api("settings/themes");
+  const box = $("#looks");
+  if (!box) return;
+  box.innerHTML = themes.map(t => t.error ? `<p class="muted broken"><b>${esc(t.name)}</b> can't be used: ${esc(t.error)}</p>` : `
+    <button class="look" data-id="${esc(t.id)}" aria-pressed="${t.id === chosen}">
+      <span class="mini" aria-hidden="true" style="background:${esc(t.backdrop || t.colors.bg)};--k:${esc(t.colors.card)};--i:${esc(t.colors.ink)};--d:${esc(t.colors.dim)};--a:${esc(t.colors.accent)};--u:${esc(t.colors.urgent)};--c:${t.corners / 3}px">
+        <i class="h"></i><i class="r u"></i><i class="r"></i><i class="r"></i><i class="b"></i></span>${esc(t.name)}</button>`).join("");
+  box.querySelectorAll(".look").forEach(b => b.onclick = async () => {
+    try {
+      await api("settings/theme", {id: b.dataset.id});
+      // The pages kept for offline are in the old look: fetch them again before redrawing.
+      await Promise.all(["app", "tasks", "practice", "review"].map(p => fetch(`/claude/${p}`, {cache: "reload"}).catch(() => {})));
+      location.reload();
+    } catch (e) { toast(e.message); }
+  });
+}
 async function barSettings() {
   const box = $("#barcfg");
   if (!window.appbar && document.readyState === "loading") await new Promise(r => addEventListener("DOMContentLoaded", r, {once: true}));

@@ -13,7 +13,7 @@ from datetime import timedelta
 from pathlib import Path
 
 from concierge.web import app_api
-from concierge.app import chatdraft, emaildraft, signin, threads, usage
+from concierge.app import chatdraft, chats, emaildraft, mcp, signin, threads, usage
 from concierge.core import config
 
 PHOTOS = Path(__file__).resolve().parent.parent / "docs" / "demo"
@@ -165,6 +165,12 @@ def run(port: int = 8765) -> None:
     threads.doing = lambda _pane: "Running the checkout tests, 31 of 50"
     tmp = Path(tempfile.mkdtemp(prefix="concierge-demo-"))
     threads.DB_FILE, app_api.MEDIA = tmp / "threads.db", tmp / "media"
+    chats.idle = lambda _db: [
+        {"sid": "demo-1", "title": "Plan the garden beds", "when": (threads.now() - timedelta(hours=20)).isoformat(),
+         "last": "Raised beds first, then the path.", "asked": False, "open": False, "link": "#"},
+        {"sid": "demo-2", "title": "Which laptop for video editing", "when": (threads.now() - timedelta(days=2)).isoformat(),
+         "last": "", "asked": True, "open": False, "link": "#"}]
+    mcp.get = lambda: {"at": threads.now().isoformat(), "down": [{"name": "calendar", "status": "Needs authentication", "ok": False}], "error": None}
     # Made-up Claude usage, Gmail draft and chat: nothing is read from your accounts, and Send does nothing.
     usage.get = lambda: {"bars": [{"name": "Session", "pct": 34, "resets": _soon(3), "elapsed": 40},
                                   {"name": "Week", "pct": 58, "resets": _soon(72), "elapsed": 55}]}
@@ -191,4 +197,7 @@ def run(port: int = 8765) -> None:
 if __name__ == "__main__":
     import sys
 
-    run(int(sys.argv[1]) if len(sys.argv) > 1 else 8765)
+    try:
+        run(int(sys.argv[1]) if len(sys.argv) > 1 else 8765)
+    except OSError as e:
+        sys.exit(f"{e.strerror}. Try another port: just demo 8790")
