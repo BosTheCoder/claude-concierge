@@ -1,1 +1,8 @@
-.bar3 { display:flex; align-items:center; gap:8px; } .bar3 .seg { flex:1; }
+.bar3 { display:flex; align-items:center; gap:4px; margin:0 -12px 0 -2px; }
+.bar3 .seg { flex:1; background:var(--card); }
+.bar3 .seg button { flex:1 1 0; font-size:16px; }
+.bar3 .seg button[aria-pressed=true] { font-weight:500; }
+.bar3 .seg span { margin-left:2px; opacity:.75; }
+.bar3 .seg, dialog.up .seg { border-radius:18px; }
+dialog.up .seg button { min-height:43px; border-radius:14px; }
+dialog.up .go { border-radius:18px; } dialog.up .grab { background:var(--sel); }
