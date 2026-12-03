@@ -36,7 +36,10 @@
     {id: "browser", href: "/claude/vault/", icon: svg('<rect x="3.5" y="5" width="17" height="14" rx="4"/><path d="M3.5 9.5h17"/>'), name: "Browser"},
     {id: "apps", href: "/", icon: svg('<rect x="4.5" y="4.5" width="6" height="6" rx="2"/><rect x="13.5" y="4.5" width="6" height="6" rx="2"/><rect x="4.5" y="13.5" width="6" height="6" rx="2"/><rect x="13.5" y="13.5" width="6" height="6" rx="2"/>'), name: "Apps"},  // the tailnet home page: every app they have
   ];
-  const panesOf = cfg => [...BUILT_IN.slice(0, -1), ...(cfg.extra || []), BUILT_IN.at(-1)];
+  // Two common pane symbols come out of the phone's font as emoji; drawn here they match the rest.
+  const DRAWN = {"✉": svg('<rect x="3.5" y="5.5" width="17" height="13" rx="3.5"/><path d="m4.5 8 7.5 5.5L19.5 8"/>'),
+    "☀": svg('<circle cx="12" cy="12" r="3.6"/><path d="M12 4v1.5M12 18.5V20M4 12h1.5M18.5 12H20M6.3 6.3l1.1 1.1M16.6 16.6l1.1 1.1M17.7 6.3l-1.1 1.1M7.4 16.6l-1.1 1.1"/>')};
+  const panesOf = cfg => [...BUILT_IN.slice(0, -1), ...(cfg.extra || []).map(p => ({...p, icon: DRAWN[p.icon] || p.icon})), BUILT_IN.at(-1)];
   const PANES = panesOf(cached());
   // A pane's link with target=_blank (Brief → Inbox chat) would open a Chrome tab on top of the installed app.
   // Open it in place instead, as a pane. Ctrl/Cmd/Shift-click still gets a new tab.

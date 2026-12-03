@@ -492,7 +492,7 @@ function paintStatus(d) {
 }
 // Parts every home layout draws its rows with.
 const needLine = t => `${t.working ? `<span class="working shimmer">${esc(stepNow(t) || "Working")}</span>` : t.status === "closed" ? "Closed" + (t.needs !== "nothing" ? ", " + needText(t) : "") : needText(t)}`;
-const lastLine = t => `${t.last_author === "me" ? "You: " : ""}${esc(unmark(t.last))}`;
+const lastLine = t => t.last ? `${t.last_author === "me" ? "You: " : ""}${esc(unmark(t.last))}` : needText(t);
 // A row (inner must be one element, normally <a class="row" href="#t=ID" draggable="false">) with its swipe-left actions.
 const swipeRow = (t, inner) => `<div class="swipe" data-id="${t.id}">${inner}${swipeActs(t)}</div>`;
 const QUIETDAYS = {0:"any time", 1:"1 day", 3:"3 days", 7:"a week", 14:"2 weeks"};
