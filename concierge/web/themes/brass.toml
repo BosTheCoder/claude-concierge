@@ -1,0 +1,27 @@
+name = "Brass"
+font = "jost"
+size = 17
+corners = 18
+home = "brass"
+filter = "brass"
+bar = "brass"
+background = "radial-gradient(120% 420px at 50% -60px, #17513f, #0a2b23)"
+
+[colors]
+bg = "#0a2b23"
+card = "#113b30"
+raised = "#1a4a3d"
+line = "#4b7a69"
+ink = "#f7eedb"
+soft = "#d9d8c4"
+dim = "#9dbaa9"
+faint = "#4b7a69"
+accent = "#dfbb74"
+accent-ink = "#2a1d05"
+urgent = "#ff6e4f"
+warn = "#f0b45a"
+good = "#8fcfa0"
+mine = "#dfbb74"
+mine-ink = "#2a1d05"
+selected = "#dfbb74"
+selected-ink = "#2a1d05"

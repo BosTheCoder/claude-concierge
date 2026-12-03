@@ -1,0 +1,16 @@
+/* The bell for New stands in the middle, whatever sits either side: with an odd number of panes the side with
+   one more shares the same width. The engine's own bell, on Concierge, becomes lines so there is one bell. */
+#appbar { background:#071f19; box-shadow:inset 0 1px 0 color-mix(in srgb, var(--line) 35%, transparent); padding:10px 6px calc(env(safe-area-inset-bottom) + 17px); align-items:center; }
+#appbar span { font-size:12px; }
+#appbar .new { order:0; flex:0 0 88px; min-height:0; height:54px; }
+#appbar .new b { position:relative; width:70px; height:70px; margin-top:-30px; background:radial-gradient(circle at 35% 27%, #fdedc2, var(--accent) 46%, #a98243); box-shadow:0 0 0 7px #071f19, 0 4px 20px rgb(0 0 0/.35); }
+#appbar:has(> :nth-child(4):last-child) > :has(~ .new) { flex-grow:2; }
+#appbar:has(> :nth-child(6):last-child) > :has(~ .new) { flex-grow:3; } #appbar:has(> :nth-child(6):last-child) > .new ~ * { flex-grow:2; }
+#appbar:has(> :nth-child(8):last-child) > :has(~ .new) { flex-grow:4; } #appbar:has(> :nth-child(8):last-child) > .new ~ * { flex-grow:3; }
+#appbar :is(.new, [href="/claude/app"]) svg { display:none; }
+#appbar :is(.new, [href="/claude/app"]) b::before { content:""; display:block; width:23px; height:23px; background:currentColor; mask:var(--br-icon) center/contain no-repeat; }
+#appbar [href="/claude/app"] { --br-icon:url('data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="black" stroke-width="1.8" stroke-linecap="round"><path d="M4.500 6.500h15M4.500 12h15M4.500 17.500h9"/></svg>'); }
+#appbar .new { --br-icon:url('data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="black" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3.500 18h17M5.500 18a6.500 6.500 0 0 1 13 0M12 11.500V8.500M10 8.500h4"/></svg>'); }
+#appbar .new b::before { width:32px; height:32px; }
+@media (min-width:700px) { #appbar { padding-bottom:calc(env(safe-area-inset-bottom) + 10px); } }
+@media (max-width:699px) { body.inthread { --appbar:0px; --appbar-room:0px; } body.inthread #appbar { display:none; } }
