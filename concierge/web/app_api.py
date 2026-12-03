@@ -219,6 +219,8 @@ def get(path: str, query: dict) -> tuple[int, dict]:
         if path == "/api/settings/appbar":
             extra = [{"id": n.lower(), "name": n, "href": u, "icon": i} for n, u, i in config.SETTINGS.app.panes]
             return 200, json.loads(threads._kv(db, "appbar") or "{}") | {"extra": extra}
+        if path == "/api/settings/keys":
+            return 200, {"keys": json.loads(threads._kv(db, "keys") or "{}")}
         if path == "/api/settings":
             return 200, {"rules": threads._kv(db, "rules"),
                          "delegations": [dict(d) for d in db.execute(
@@ -338,6 +340,14 @@ def post(path: str, body: dict, *, lock=None, finish=None) -> tuple[int, dict]:
                     or not isinstance(main, int) or not 1 <= main <= 6):
                 return 400, {"ok": False, "error": "order: a list of pane ids; main: 1 to 6"}
             threads._set_kv(db, "appbar", json.dumps({"order": list(dict.fromkeys(order)), "main": main}))
+            return 200, {"ok": True}
+        if path == "/api/settings/keys":
+            # Only the shortcuts they changed, {action id: key, or "" for none}; keys.js owns the defaults.
+            keys = body.get("keys")
+            if (not isinstance(keys, dict) or len(keys) > 500
+                    or not all(0 < len(i) <= 120 and isinstance(k, str) and len(k) <= 40 for i, k in keys.items())):
+                return 400, {"ok": False, "error": "keys: up to 500 of action id to key"}
+            threads._set_kv(db, "keys", json.dumps(keys))
             return 200, {"ok": True}
         if path == "/api/settings/mode/delete":
             db.execute("DELETE FROM modes WHERE id=?", (int(body["id"]),))

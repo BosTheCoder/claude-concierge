@@ -13,6 +13,8 @@
       if (b) { e.preventDefault(); b.click(); return; }
     }
   });
+  // Shortcuts and the action panel, on every pane.
+  if (document.currentScript) document.head.append(Object.assign(document.createElement("script"), {src: document.currentScript.src.replace("appbar.js", "keys.js")}));
   if (location.port || document.getElementById("appbar")) return;  // :18787 etc. are other addresses
   // Every pane, by id. Which sit in the bar, in what order, is theirs: Concierge → Settings → Bottom bar
   // saves {order, main} to the concierge (kv "appbar"); this page keeps a copy so the bar draws at once.
@@ -94,12 +96,13 @@
       background:#1d2026; border:1px solid #2c3038; box-shadow:0 8px 30px rgba(0,0,0,.45);
       font:12px/1.2 system-ui, -apple-system, sans-serif }
     #appbar-more[hidden] { display:none }
-    #appbar-more a { display:flex; flex-direction:column; align-items:center; gap:6px; padding:12px 2px; min-height:48px;
+    #appbar-more button { all:unset; cursor:pointer; box-sizing:border-box; text-align:center; font:inherit }
+    #appbar-more a, #appbar-more button { display:flex; flex-direction:column; align-items:center; gap:6px; padding:12px 2px; min-height:48px;
       color:#c8ccd2; text-decoration:none; border-radius:12px }
-    #appbar-more a b { font-size:24px; font-weight:400; line-height:1 }
+    #appbar-more a b, #appbar-more button b { font-size:24px; font-weight:400; line-height:1 }
     #appbar-more a[aria-current=page] { color:#8ab4f8; font-weight:600; background:#262a31 }
     html.appbar-light #appbar-more { background:#fff; border-color:#e6e3dd; box-shadow:0 8px 30px rgba(0,0,0,.15) }
-    html.appbar-light #appbar-more a { color:#3c4043 } html.appbar-light #appbar-more a[aria-current=page] { color:#1a73e8; background:#eef3fd }
+    html.appbar-light #appbar-more :is(a, button) { color:#3c4043 } html.appbar-light #appbar-more a[aria-current=page] { color:#1a73e8; background:#eef3fd }
     #appbar-scrim { position:fixed; inset:0; z-index:2147483000; background:rgba(0,0,0,.25) } #appbar-scrim[hidden] { display:none }`;
   const nav = document.createElement("nav");
   nav.id = "appbar";
@@ -113,16 +116,17 @@
   const openMore = on => {
     if (!more) return;
     sheet.hidden = scrim.hidden = !on; more.setAttribute("aria-expanded", String(on));
-    if (on) sheet.querySelector("a")?.focus();
+    if (on) sheet.querySelector("a, button")?.focus();
   };
   const render = ({panes, main}) => {
     const all = panes.length <= main + 1;  // one spare pane goes in the bar rather than behind More
     const bar = all ? panes : panes.slice(0, main), rest = all ? [] : panes.slice(main);
     const inRest = rest.includes(here);
-    nav.innerHTML = bar.map(link_).join("") + (rest.length ?
+    nav.innerHTML = bar.map(link_).join("") +
       `<button type="button" aria-haspopup="true" aria-expanded="false" aria-controls="appbar-more"${inRest ? ' aria-current="page"' : ""}>` +
-      `<b aria-hidden="true">${inRest ? here.icon : "⋯"}</b>${inRest ? here.name : "More"}</button>` : "");
-    sheet.innerHTML = rest.map(link_).join("");
+      `<b aria-hidden="true">${inRest ? here.icon : "⋯"}</b>${inRest ? here.name : "More"}</button>`;
+    sheet.innerHTML = rest.map(link_).join("") + `<button type="button"><b aria-hidden="true">⌘</b>Actions</button>`;
+    sheet.querySelector("button").addEventListener("click", () => { openMore(false); window.conciergeKeys?.panel(); });
     sheet.hidden = scrim.hidden = true;
     more = nav.querySelector("button");
     more?.addEventListener("click", () => openMore(sheet.hidden));

@@ -50,7 +50,7 @@ FILES = {
     "/review": "review.html", "/review/": "review.html",
     "/practice": "practice.html", "/practice/": "practice.html",
     "/overlay": "overlay.html",
-    "/claude.js": "claude.js", "/appbar.js": "appbar.js", "/search.js": "search.js", "/sw.js": "sw.js",
+    "/claude.js": "claude.js", "/appbar.js": "appbar.js", "/search.js": "search.js", "/keys.js": "keys.js", "/sw.js": "sw.js",
     "/icon-512.png": "icon-512.png",
 }
 CARD = re.compile(r"^/cards/[a-z]+\.js$")  # one file per card kind, see static/cards/index.js
