@@ -136,7 +136,7 @@ def _alert(db, thread: sqlite3.Row, msg_id: int, urgency: str, text: str, *, sen
 def find_or_create(db, *, job: str | None, title: str | None, pane: str | None = None,
                    thread_id: int | None = None) -> sqlite3.Row:
     """The thread a job means. By id if given; else the job's open thread with that
-    title (or its only open thread); else a new one."""
+    title (or its only open thread), else its closed one with that title; else a new one."""
     if thread_id is not None:
         row = db.execute("SELECT * FROM threads WHERE id=?", (thread_id,)).fetchone()
         if not row:
@@ -149,6 +149,10 @@ def find_or_create(db, *, job: str | None, title: str | None, pane: str | None =
         return rows[0]
     if not title:
         raise KeyError("no open thread for this job; give it a title with --thread")
+    # The oldest: before 2026-12-03 a closed thread could be copied, and the first is the one they wrote in.
+    row = db.execute("SELECT * FROM threads WHERE job IS ? AND title=? ORDER BY id LIMIT 1", (job, title)).fetchone()
+    if row:
+        return row
     t = _iso(now())
     cur = db.execute("INSERT INTO threads(title, job, pane, created, updated) VALUES (?,?,?,?,?)",
                      (title, job, pane, t, t))

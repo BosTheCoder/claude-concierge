@@ -456,6 +456,17 @@ def test_what_they_send_reopens_a_closed_thread_but_not_now_leaves_it(db, clock)
     assert status() == "open"
 
 
+def test_a_job_writing_after_its_thread_closed_uses_that_thread(db, clock):
+    th = threads.find_or_create(db, job="A1", title="Hoodies", pane="p")
+    threads.close(db, th["id"])
+    again = threads.find_or_create(db, job="A1", title="Hoodies", pane="p")
+    threads.set_summary(db, again["id"], "Done.")   # a summary after closing asks nothing: it stays closed
+    assert again["id"] == th["id"] and threads.detail(db, th["id"])["status"] == "closed"
+    threads.post(db, again, "one more thing", sender=lambda *_: None)
+    assert threads.detail(db, th["id"])["status"] == "open"
+    assert threads.find_or_create(db, job="A2", title="Hoodies", pane="q")["id"] != th["id"]
+
+
 def test_a_reminder_rings_until_answered(db, clock):
     out, sender = sent_alarms()
     th = threads.find_or_create(db, job="A6", title="Card", pane="concierge:A6")
