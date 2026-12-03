@@ -65,7 +65,7 @@ if (typeof module === "object" && module.exports) { module.exports = {combo, typ
 if (window.conciergeKeys || window.top !== window) return;
 
 // ---- Where they are.
-const B = location.port ? "" : "/claude";  // the concierge's own port serves these pages without the prefix
+const B = location.port && !/^\/claude(\/|$)/.test(location.pathname) ? "" : "/claude";  // the concierge's own port serves these pages with or without the prefix
 const trim = s => s.replace(/\/$/, "");
 const page = {"/app": "app", "/tasks": "tasks", "/practice": "practice", "/review": "review", "": "sessions"}[
   trim(location.pathname).startsWith(B) ? trim(location.pathname).slice(B.length) : "?"] || trim(location.pathname);
