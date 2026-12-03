@@ -1,5 +1,5 @@
 :root { --br-well:#061e18; --br-brass:linear-gradient(165deg, #f3d79b, var(--accent) 45%, #c09a52); --br-hole:radial-gradient(circle 4.5px at 50% 11px, var(--br-well) 93%, transparent); }
-header:not(:has(#back:not([hidden]))) { padding:calc(env(safe-area-inset-top) + 14px) 10px 9px 22px; }
+header:not(:has(#back:not([hidden]))) { padding:calc(env(safe-area-inset-top) + 14px) max(10px, calc(50vw - 352px)) 9px max(22px, calc(50vw - 340px)); }
 header h1 { font-size:31px; font-weight:400; letter-spacing:-.01em; }
 .ring { --line:#4b7a69; } dialog.up .grab { background:var(--line); }
 .icon .badge { box-shadow:0 0 0 3px var(--br-well); }
