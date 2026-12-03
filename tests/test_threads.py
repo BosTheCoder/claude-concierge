@@ -406,3 +406,33 @@ def test_opening_a_thread_reads_it_but_only_scrolling_makes_it_seen(db, clock, m
     assert threads.detail(db, th["id"])["seen_upto"] == ids[1]
     assert app_api.post(f"/api/threads/{th['id']}/read", {})[0] == 200
     assert threads.detail(db, th["id"])["seen_upto"] == ids[2]
+
+
+def test_home_sorts_by_latest_reply_and_counts_replies_and_decisions(db, clock):
+    quiet = lambda *_: None
+    stale = threads.find_or_create(db, job="A1", title="Stale", pane="p")
+    asked = [threads.post(db, stale, q, urgency="needs", options=["Y", "N"], sender=quiet) for q in ("a?", "b?")]
+    newer = threads.find_or_create(db, job="A2", title="Newer", pane="q")
+    ask2 = threads.post(db, newer, "c?", urgency="needs", options=["Y", "N"], sender=quiet)
+    chat = threads.find_or_create(db, job="A3", title="FYI", pane="r")
+    fyi = threads.post(db, chat, "done", sender=quiet)
+    for i, mid in enumerate([*asked, ask2, fyi]):
+        db.execute("UPDATE messages SET created=? WHERE id=?", (f"2026-11-0{i + 1}T09:00:00+00:00", mid))
+    db.execute("UPDATE threads SET created='2026-10-01T09:00:00+00:00'")
+    order = lambda sort: [t["title"] for t in threads.home(db, sort=sort)]
+    assert order("latest") == ["FYI", "Newer", "Stale"]
+    assert order("decisions") == ["Newer", "Stale", "FYI"]
+    assert order("oldest") == ["Stale", "Newer", "FYI"]
+    # Their own message and a summary rewrite aren't replies.
+    threads.post(db, stale, "any news?", author="me", sender=quiet)
+    threads.set_summary(db, stale["id"], "still waiting")
+    assert order("latest") == ["FYI", "Newer", "Stale"]
+    row = {t["title"]: t for t in threads.home(db)}
+    assert (row["Stale"]["replies"], row["Stale"]["new"], row["Stale"]["decisions"]) == (2, 2, 2)
+    threads.mark_read(db, chat["id"])
+    row = {t["title"]: t for t in threads.home(db)}
+    assert (row["FYI"]["replies"], row["FYI"]["new"], row["FYI"]["decisions"]) == (1, 0, 0)
+    # A revised decision is fresh again: up the latest list, and no longer the oldest.
+    threads.revise(db, asked[0], text="a, now?")
+    threads.revise(db, asked[1], text="b, now?")
+    assert order("latest")[0] == "Stale" and order("oldest")[0] == "Newer"

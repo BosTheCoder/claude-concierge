@@ -845,7 +845,15 @@ def summary(db, row: sqlite3.Row) -> dict:
         urgency = row["floor"]
     last = db.execute("SELECT text, author FROM messages WHERE thread=? ORDER BY id DESC LIMIT 1",
                       (row["id"],)).fetchone()
-    return {"id": row["id"], "title": row["title"], "status": row["status"], "needs": needs,
+    # What Claude said, apart from what the owner wrote and the app's own "Close it?". A summary or facts
+    # rewrite, or their own message, isn't a reply. A revised decision counts from when it was revised.
+    said = db.execute("SELECT COUNT(*) AS replies, MAX(MAX(created, COALESCE(revised, ''))) AS at, "
+                      "COALESCE(SUM(id > ? AND COALESCE(answered_by, '')!='me'), 0) AS new FROM messages "
+                      "WHERE thread=? AND author!='me' AND kind!='close?'", (row["read_upto"], row["id"])).fetchone()
+    waiting = open_decisions(db, row["id"])
+    return {"replies": said["replies"], "new": said["new"], "replied": said["at"] or row["created"],
+            "decisions": len(waiting), "asked": min((m["revised"] or m["created"] for m in waiting), default=None),
+            "id": row["id"], "title": row["title"], "status": row["status"], "needs": needs,
             "urgency": urgency, "floor": row["floor"], "updated": row["updated"], "job": row["job"],
             "pane": row["pane"], "last": (last["text"][:160] if last else ""), "last_author": last["author"] if last else None}
 
@@ -853,7 +861,9 @@ def summary(db, row: sqlite3.Row) -> dict:
 ORDER = {"decision": 0, "unread": 1, "nothing": 2}
 
 
-def home(db, *, q: str = "", closed: bool = False) -> list[dict]:
+def home(db, *, q: str = "", closed: bool = False, sort: str = "latest") -> list[dict]:
+    """The home list. Sorts: `latest` reply first; `decisions` first, then to read, then the rest; `oldest`
+    decision first, to clear the stale ones. A thread with no reply yet counts from when it was started."""
     if q:
         like = f"%{q}%"
         rows = db.execute("SELECT DISTINCT t.* FROM threads t LEFT JOIN messages m ON m.thread=t.id "
@@ -867,9 +877,11 @@ def home(db, *, q: str = "", closed: bool = False) -> list[dict]:
                           f"WHERE m.thread=t.id AND {UNREAD}) ORDER BY updated DESC LIMIT 200").fetchall()
     out = [summary(db, r) for r in rows]
     if not q and not closed:
-        # Newest first, then (stable) what it needs and how urgent.
-        out.sort(key=lambda s: s["updated"], reverse=True)
-        out.sort(key=lambda s: (ORDER[s["needs"]], -LEVELS.index(s["urgency"])))
+        out.sort(key=lambda s: s["replied"], reverse=True)  # the other sorts are stable on top of this
+        if sort == "decisions":
+            out.sort(key=lambda s: (ORDER[s["needs"]], -LEVELS.index(s["urgency"])))
+        elif sort == "oldest":
+            out.sort(key=lambda s: s["asked"] or "~")  # "~" is after any date: nothing waiting goes last
     return out
 
 

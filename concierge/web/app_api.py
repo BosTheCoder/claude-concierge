@@ -176,8 +176,9 @@ def get(path: str, query: dict) -> tuple[int, dict]:
     try:
         if path == "/api/threads":
             q, closed = (query.get("q") or [""])[0][:200], bool(query.get("closed"))
+            sort = (query.get("sort") or ["latest"])[0]
             chats.reconcile(db)
-            return 200, {"threads": threads.mark_working(threads.home(db, q=q, closed=closed)),
+            return 200, {"threads": threads.mark_working(threads.home(db, q=q, closed=closed, sort=sort)),
                          "chats": [] if q or closed else chats.idle(db),
                          "brief": brief(), "usage": usage.get(), "mcp": mcp.get(),
                          "mode": (m := alerts.active_mode(db, threads.now())) and m["name"]}

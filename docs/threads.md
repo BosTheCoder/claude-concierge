@@ -80,6 +80,10 @@ opened: fetching a thread in the app marks it read up to what it showed, and Mar
 the row does it without opening. A thread the job closed stays on the home list, marked
 Closed, until then, so its last word can't vanish into Closed threads unseen.
 
+## Sorting the home list
+
+*Latest reply* (the default), *Decisions first* (then to read, then the rest, by urgency) or *Oldest decision*. The choice is kept on the device. A reply is anything Claude posted or a decision it revised; your own messages and summary or fact rewrites don't count. A row's *new* count is replies since you last opened the thread or tapped Mark read, FYI ones included.
+
 ## Closing quiet threads in bulk
 
 The home list's "Nothing needed" row closes every open thread that needs nothing from you, at any age or only those quiet 1, 3, 7 or 14 days; a second tap confirms. A thread whose Claude is mid-turn stays open, and a job that posts later reopens its thread.
