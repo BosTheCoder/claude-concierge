@@ -2,16 +2,16 @@
 // A card's colour comes from the last digit of its decision's id, so home/deck.css can give the same decision
 // the same colour in its thread. Urgent ones are always orange and come first.
 const HOME = {
-  rank: t => Math.max(0, LV.indexOf(t.urgency) - 1),  // critical 2, urgent 1
+  rank: x => Math.max(0, LV.indexOf(x.urgency) - 1),  // critical 2, urgent 1
   cards: rows => homeQ ? [] : rows.filter(t => t.status !== "closed").flatMap(t => t.open.map(m => [t, m]))
-    .sort(([a], [b]) => HOME.rank(b) - HOME.rank(a)),
-  color: (t, id) => HOME.rank(t) ? "hot" : `c${id % 10 % 4}`,
+    .sort(([, a], [, b]) => HOME.rank(b) - HOME.rank(a)),
+  color: x => HOME.rank(x) ? "hot" : `c${x.id % 10 % 4}`,
   card: ([t, m]) => {
     const all = m.kind === "msg" ? m.options || [] : [], text = unmark(m.text).trim();
     // At most three on the card, Claude's pick always among them. The rest are in the thread.
     const few = all.length < 4 ? all : all.filter((o, i) => i < 2 || o === m.recommend).slice(0, 3);
-    return `<article class="dk-card ${HOME.color(t, m.id)}">
-      <a class="dk-read" href="#t=${t.id}"><span class="dk-top"><span>${esc(t.title)}</span>${HOME.rank(t) ? `<b>${URG[t.urgency]}</b>` : ""}</span>
+    return `<article class="dk-card ${HOME.color(m)}">
+      <a class="dk-read" href="#t=${t.id}"><span class="dk-top"><span>${esc(t.title)}</span>${HOME.rank(m) ? `<b>${URG[m.urgency]}</b>` : ""}</span>
         <span class="dk-q${text.length > 70 ? " long" : ""}">${esc(text)}</span></a>
       <div class="opts">${few.map(o => `<button data-k="${m.id}:${all.indexOf(o)}" class="${o === m.recommend ? "rec" : ""}"><span>${esc(o)}</span></button>`).join("")}
         ${few.length < all.length || !all.length ? `<a href="#t=${t.id}">${all.length ? `${all.length - few.length} more` : "Open"}${icon("next")}</a>` : ""}</div></article>`;
@@ -19,7 +19,7 @@ const HOME = {
   row: t => {
     const n = t.decisions || t.new;
     return swipeRow(t, `<a draggable="false" class="row dk-row" href="#t=${t.id}">
-      <span class="dk-n ${t.working || !n ? "" : HOME.color(t, t.id)}">${t.working ? `<i class="orbit"></i>` : n || icon("check")}</span>
+      <span class="dk-n ${t.working || !n ? "" : HOME.color(t)}">${t.working ? `<i class="orbit"></i>` : n || icon("check")}</span>
       <span class="t">${esc(t.title)}</span><span class="age">${age(t.updated)}</span>
       <span class="last">${t.working || t.status === "closed" ? needLine(t) : t.open[0] ? esc(unmark(t.open[0].text)) : lastLine(t)}</span></a>`);
   },

@@ -4,7 +4,7 @@ function mailCard(m) {
   if (!s) return head;
   const {d, e} = s, mine = new Set(d.aliases.map(a => a.email.toLowerCase()));
   const items = (d.thread || []).map(x => ({who: x.from, at: x.date, text: x.text, mine: mine.has(x.email.toLowerCase())}));
-  return `<div class="ask mail" data-mail="${m.id}">${head}${convo(s, items, 1, "email")}
+  return `<div class="ask mail ${m.urgency}" data-ask="${m.id}" data-mail="${m.id}">${head}${convo(s, items, 1, "email")}
     <label>From</label><select data-f="from">${d.aliases.map(a => `<option value="${esc(a.email)}" ${a.email === e.from ? "selected" : ""}>${esc(a.email)}${a.name ? ` · ${esc(a.name)}` : ""}</option>`).join("")}</select>
     <label>To</label><input data-f="to" value="${esc(e.to)}" autocomplete="off">
     <label>Cc</label><input data-f="cc" value="${esc(e.cc)}" autocomplete="off">

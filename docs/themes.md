@@ -8,7 +8,7 @@ Sessions, the bottom bar) without writing code. Pick one in Settings → Look.
 1. Create `themes/` at the top of this repo if it isn't there. It is git-ignored, so yours stay private.
 2. Put a file in it, say `themes/mine.toml`. The file's name is the theme's id.
 3. Write only what you want to be different. Anything you leave out comes from
-   [Quiet](../concierge/web/themes/quiet.toml).
+   [Quiet](../concierge/web/themes/quiet.toml). The ones that come with the app are in the same folder.
 
 ```toml
 name = "Mine"
@@ -69,7 +69,7 @@ the name.
 const HOME = {
   html: (rows, d) => "...",   // the list. rows: the threads to show, already filtered and sorted. d: everything from /api/threads
   wire: d => {},              // optional: attach taps after it is drawn
-  title: d => "...",          // optional: replaces "Concierge" at the top
+  title: d => "...",          // optional: replaces "Concierge" at the top. On a FILTER instead, tapping it opens the filter sheet
 };
 ```
 
@@ -93,7 +93,7 @@ Both can use these, from `app.html` and `cards/`:
 
 A thread `t` has `id`, `title`, `urgency` (`critical`, `urgent`, `needs`, `fyi`), `needs`
 (`decision`, `unread` or `nothing`), `decisions` (how many are open), `open` (those decisions: `id`,
-`text`, `kind`, `options`, `recommend`), `new` (unread messages),
+`text`, `kind`, `urgency`, `options`, `recommend`), `new` (unread messages),
 `updated`, `last`, `working` (an agent is on it now) and `steps`. Everything in the app shares one page, so wrap your
 own helpers inside `HOME` or `FILTER`, and start your CSS rules with a class of your own.
 
@@ -109,8 +109,15 @@ every theme draws them. What to aim at:
 | Home | `.list`, `.brief` (the morning brief), `.swipe`, `.row`, `.orbit` (working) |
 | Thread | `.top`, `.summary.pin`, `.facts`, `.stepper` (progress), `.msg.job`, `.msg.me`, `.composer` |
 | Decision | `.ask`, `.q` (question), `.why` (context and reasons), `.opts button`, `.opts .rec` (Claude's pick), `.askrow`; once answered `.opts.past .chosen`, `.answered` |
+| | Both carry `data-ask="<id>"` and the urgency as a class (`.ask.urgent`); once answered it is `.msg.done` |
 | Other cards | `.ask.pay`, `.ask.basket`, `.ask.form`, `.ask.mail`, `.ask.signin` |
 | Sheets | `dialog.up`, `.choice`, `.seg` |
+
+Home is drawn again every 10 seconds, so keep any sideways scroll and the focus yourself (`home/deck.js`
+does). To recolour one card, set `--card --raised --bg --line --ink --soft --dim --accent --accent-ink`
+on it. From 1100px wide, `main` is a grid: `.side` (search and filter) on the left, `.list` on the right.
+A home that has no swipeable row for a thread must still link to it. Class names are shared, so start
+yours with a prefix of your own, as Deck does with `dk-`.
 
 **A bar** is only CSS: `static/bar/<name>.css`, for `#appbar` in [`appbar.js`](../concierge/web/static/appbar.js).
 

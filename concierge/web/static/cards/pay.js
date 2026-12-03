@@ -14,7 +14,7 @@ function payCard(m) {
   const card = typed ? `<div class="pcard">${f("number", "Card number", "cc-number", `inputmode="numeric" placeholder="1234 5678 9012 3456"`)}
       <div class="prow"><div>${f("exp", "Expiry", "cc-exp", `inputmode="numeric" placeholder="MM/YY"`)}</div><div>${f("cvc", "Security code", "cc-csc", `inputmode="numeric" placeholder="123"`)}</div></div>
       ${f("name", "Name on card", "cc-name", "")}<small>Goes straight into the checkout. Claude never sees it, and it isn't saved.</small></div>` : "";
-  return `<div class="ask pay" data-pay="${m.id}"><div class="who"><span class="dot ${m.urgency}"></span> Payment to approve · ${age(m.created)}</div>
+  return `<div class="ask pay ${m.urgency}" data-ask="${m.id}" data-pay="${m.id}"><div class="who"><span class="dot ${m.urgency}"></span> Payment to approve · ${age(m.created)}</div>
     <div class="pamt"><b>${amt}</b> to ${esc(s.p.to)}</div>${linkify(m.text)}${fold(m, "context", "Context")}
     <div class="pways">${ways}</div>${card}${s.method === "I'll pay in the browser" ? vaultBtn(m) : ""}
     <div class="askrow"><button class="btn" data-pgo="${m.id}">${s.method === "I'll pay in the browser" ? "I'm paying in the browser" : `Pay ${amt}`}</button></div>

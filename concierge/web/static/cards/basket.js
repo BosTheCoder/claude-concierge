@@ -24,7 +24,7 @@ function basketRows(b, qty, live) {
 function basketCard(m) {
   const s = cartOf(m), c = s.b.currency || "£", total = cartTotal(s);
   const changed = s.b.items.some(i => s.qty[i.id] !== i.qty), count = Object.values(s.qty).reduce((a, n) => a + n, 0);
-  return `<div class="ask basket" data-basket="${m.id}"><div class="who"><span class="dot ${m.urgency}"></span> Basket to pay for · ${age(m.created)}</div>
+  return `<div class="ask basket ${m.urgency}" data-ask="${m.id}" data-basket="${m.id}"><div class="who"><span class="dot ${m.urgency}"></span> Basket to pay for · ${age(m.created)}</div>
     ${linkify(m.text)}${fold(m, "context", "Context")}
     <div class="blist">${basketRows(s.b, s.qty, true)}</div>
     <div class="btot">${count} item${count === 1 ? "" : "s"} · ${money(c, total - (s.b.extras || []).reduce((t, x) => t + x.amount, 0))}

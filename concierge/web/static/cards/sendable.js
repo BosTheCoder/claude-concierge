@@ -19,8 +19,8 @@ function convo(s, items, keep, noun) {
 function cardShell(m, label, loading) {
   const s = mails[m.id], head = `<div class="who"><span class="dot ${m.urgency}"></span> ${label} · ${age(m.created)}</div>`;
   const about = `<button class="btn ghost" data-about="${m.id}">Ask Claude to change it</button><button class="btn ghost" data-aside="${m.id}">Not now</button>`;
-  if (!s) { loadCard(m.id, m.kind); return [null, `<div class="ask mail">${head}${linkify(m.text)}<p class="muted">${loading}</p></div>`]; }
-  if (s.err) return [null, `<div class="ask mail">${head}${linkify(m.text)}<p class="muted">⚠ ${esc(s.err)}</p>
+  if (!s) { loadCard(m.id, m.kind); return [null, `<div class="ask mail ${m.urgency}" data-ask="${m.id}">${head}${linkify(m.text)}<p class="muted">${loading}</p></div>`]; }
+  if (s.err) return [null, `<div class="ask mail ${m.urgency}" data-ask="${m.id}">${head}${linkify(m.text)}<p class="muted">⚠ ${esc(s.err)}</p>
     <div class="askrow"><button class="btn ghost" data-mailretry="${m.id}">Try again</button>${about}</div></div>`];
   return [s, head, about];
 }

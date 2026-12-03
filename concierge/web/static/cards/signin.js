@@ -9,7 +9,7 @@ function signinCard(m) {
   const f = (k, label, ac, extra) => `<label for="si${k}${m.id}">${label}</label><input id="si${k}${m.id}" name="${ac}" data-si="${k}" data-sid="${m.id}" value="${esc(s[k])}" autocomplete="${ac}" autocapitalize="none" autocorrect="off" spellcheck="false" ${s.busy ? "disabled" : ""} ${extra}>`;
   const boxes = c.step === "code" ? f("code", "Code", "one-time-code", `inputmode="text"`)
     : f("username", "Username or email", "username", "") + f("password", "Password", "current-password", `type="password"`);
-  return `<form class="ask signin" data-signin="${m.id}"><div class="who"><span class="dot ${m.urgency}"></span> ${c.step === "code" ? "Code to sign in" : "Sign in"} · ${age(m.created)}</div>
+  return `<form class="ask signin ${m.urgency}" data-ask="${m.id}" data-signin="${m.id}"><div class="who"><span class="dot ${m.urgency}"></span> ${c.step === "code" ? "Code to sign in" : "Sign in"} · ${age(m.created)}</div>
     <div class="sisite">🔒 <b>${esc(c.site)}</b>${also.length ? `<small>also goes to ${esc(also.join(", "))}</small>` : ""}</div>${linkify(m.text)}${fold(m, "context", "Context")}
     ${c.problem ? `<div class="siwrong">${esc(c.problem)}</div>` : ""}
     <div class="pcard">${boxes}<small>Goes straight to ${esc(c.site)}. Claude never sees it, and it isn't saved.</small></div>

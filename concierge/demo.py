@@ -118,6 +118,15 @@ SAMPLES = [
         "context": "The flat next door went for £1,600 last month.", "why": "Moving costs more than the rise."}),
       ("job", "Ask for new blinds while we're at it?",
        {"options": ["Yes", "No"], "recommend": "Yes", "urgency": "urgent", "why": "They're broken and it's free to ask."})]),
+    ("Pick a venue for the birthday", 22,
+     "Six places have space for 14 on the 20th.",
+     {"Next": "Pick one", "Due": "Sunday", "Money": "£25 to £60 a head"},
+     [("job", "Six venues can take 14 people on Saturday the 20th from 19:00. All have step-free access and can do "
+       "vegetarian food. Which should I hold with a deposit?",
+       {"options": ["The Old Boathouse, £48 a head", "Casa Verde, £35", "Rooftop at the Mill, £60", "Number Nine, £42",
+                    "The Print Room, £39", "None of these, keep looking"], "recommend": "The Print Room, £39",
+        "urgency": "needs", "context": "Holding costs £50, refunded up to 7 days before.",
+        "why": "Own room, good reviews for groups, and close to the station."})]),
     ("Card payment blocked", 2,
      "The bank stopped a £300 payment it thinks isn't yours.",
      {"Next": "Say if it was you", "Waiting on": "You", "Money": "£300"},
@@ -212,7 +221,7 @@ def run(port: int = 8765) -> None:
 
     endpoints.SPAWN_ORIGINS |= {f"http://127.0.0.1:{port}", f"http://localhost:{port}"}
 
-    print(f"demo app: http://127.0.0.1:{port}/app  (made-up data in {threads.DB_FILE})")
+    print(f"demo app: http://127.0.0.1:{port}/claude/app  (made-up data in {threads.DB_FILE})")
     dashboard.serve(port=port, exposed=False)
 
 

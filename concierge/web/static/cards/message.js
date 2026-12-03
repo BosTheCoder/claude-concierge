@@ -6,7 +6,7 @@ function chatCard(m) {
   if (!s) return head;
   const {d, e} = s, net = NET[(d.network || "").toLowerCase()] || d.network;
   const items = d.messages.map(x => ({who: x.from, at: x.ts, text: x.text, mine: x.mine}));
-  return `<div class="ask mail" data-mail="${m.id}">${head}<div class="chathead"><b>${esc(d.title)}</b>${net ? ` · ${esc(net)}` : ""}</div>
+  return `<div class="ask mail ${m.urgency}" data-ask="${m.id}" data-mail="${m.id}">${head}<div class="chathead"><b>${esc(d.title)}</b>${net ? ` · ${esc(net)}` : ""}</div>
     ${convo(s, items, 6, "message")}
     <textarea class="body" data-f="text" rows="${Math.min(12, Math.max(3, e.text.split("\n").length + 1))}">${esc(e.text)}</textarea>
     ${refineRow(m.id, s)}

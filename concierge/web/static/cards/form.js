@@ -15,7 +15,7 @@ function formCard(m) {
       : `<input ${at} value="${esc(v)}" autocomplete="off">`;
     return `<label>${i + 1}. ${esc(x.label)}${x.guess ? `<span class="ftag">Claude's guess</span>` : ""}${v !== x.value ? `<span class="ftag">changed</span>` : ""}</label>${ctl}`;
   }).join("");
-  return `<div class="ask form" data-form="${m.id}"><div class="who"><span class="dot ${m.urgency}"></span> Form to check · ${age(m.created)}</div>
+  return `<div class="ask form ${m.urgency}" data-ask="${m.id}" data-form="${m.id}"><div class="who"><span class="dot ${m.urgency}"></span> Form to check · ${age(m.created)}</div>
     ${linkify(m.text)}${fold(m, "context", "Context")}${rows}
     <div class="askrow" style="margin-top:12px"><button class="btn" data-fsave="${m.id}">Save this page</button></div>
     <div class="askrow"><button class="btn ghost" data-about="${m.id}">Ask Claude about it</button><button class="btn ghost" data-aside="${m.id}">Not now</button></div></div>`;

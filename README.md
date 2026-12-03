@@ -41,8 +41,7 @@ spawned and no alert is sent.
 git clone https://github.com/BosTheCoder/claude-concierge
 cd claude-concierge
 uv sync
-cp concierge.example.toml concierge.toml
-just demo          # then open http://127.0.0.1:8765/app at phone width
+just demo          # then open http://127.0.0.1:8765/claude/app at phone width
 ```
 
 ## Set it up

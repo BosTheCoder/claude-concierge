@@ -1,15 +1,11 @@
 /* Card colours. --b is the card, --i its ink: on home by class, in a thread by the last digit of the decision's id
    (its buttons carry it), so a decision is the same colour in both. Orange is urgent's alone. */
 .c0 { --b:#4655ff; --i:#fff; } .c1 { --b:#c7f0d2; --i:#06280f; } .c2 { --b:#d4c4ff; --i:#1b0b4a; } .c3 { --b:#ffd65a; --i:#2b1e00; } .hot { --b:#ff5b3a; --i:#1f0500; }
-.ask:is(:has([data-about$="0"]), :has([data-about$="4"]), :has([data-about$="8"])) { --b:#4655ff; --i:#fff; }
-.ask:is(:has([data-about$="1"]), :has([data-about$="5"]), :has([data-about$="9"])) { --b:#c7f0d2; --i:#06280f; }
-.ask:is(:has([data-about$="2"]), :has([data-about$="6"])) { --b:#d4c4ff; --i:#1b0b4a; }
-.ask:is(:has([data-about$="3"]), :has([data-about$="7"])) { --b:#ffd65a; --i:#2b1e00; }
-.msg:not(.old):has(> .opts.past [data-undo]):is(:has([data-undo$="0"]), :has([data-undo$="4"]), :has([data-undo$="8"])) { --b:#4655ff; --i:#fff; }
-.msg:not(.old):has(> .opts.past [data-undo]):is(:has([data-undo$="1"]), :has([data-undo$="5"]), :has([data-undo$="9"])) { --b:#c7f0d2; --i:#06280f; }
-.msg:not(.old):has(> .opts.past [data-undo]):is(:has([data-undo$="2"]), :has([data-undo$="6"])) { --b:#d4c4ff; --i:#1b0b4a; }
-.msg:not(.old):has(> .opts.past [data-undo]):is(:has([data-undo$="3"]), :has([data-undo$="7"])) { --b:#ffd65a; --i:#2b1e00; }
-:is(.ask, .msg):has(> .who .dot:is(.urgent, .critical)) { --b:#ff5b3a !important; --i:#1f0500 !important; }
+:is(.ask, .msg.done):is([data-ask$="0"], [data-ask$="4"], [data-ask$="8"]) { --b:#4655ff; --i:#fff; }
+:is(.ask, .msg.done):is([data-ask$="1"], [data-ask$="5"], [data-ask$="9"]) { --b:#c7f0d2; --i:#06280f; }
+:is(.ask, .msg.done):is([data-ask$="2"], [data-ask$="6"]) { --b:#d4c4ff; --i:#1b0b4a; }
+:is(.ask, .msg.done):is([data-ask$="3"], [data-ask$="7"]) { --b:#ffd65a; --i:#2b1e00; }
+:is(.ask, .msg.done):is(.urgent, .critical) { --b:#ff5b3a; --i:#1f0500; }
 /* Inside a coloured card the theme's own colours become the card's, so everything in it is drawn right. */
 .dk-card, .ask:has(> .q), .msg:not(.old):has(> .opts.past [data-undo]) { --card:var(--b); --ink:var(--i); --soft:var(--i); --dim:color-mix(in srgb, var(--i) 84%, var(--b)); --warn:var(--i); --good:var(--i);
   --accent:var(--i); --accent-ink:var(--b); --raised:color-mix(in srgb, #000 17%, var(--b)); --bg:color-mix(in srgb, #fff 30%, var(--b)); --line:color-mix(in srgb, var(--i) 30%, var(--b)); background:var(--b); color:var(--i); }
