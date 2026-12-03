@@ -163,6 +163,13 @@ All of these run from `{{CONCIERGE_BIN}}` — your cwd is a work repo, so a bare
   rc` then reconnects the ones in tmux; the ones outside tmux have no pane to
   type into and have to be reconnected with `/rc` by hand.
 
+## A theme for the app
+
+"Make me a theme like this photo", "make it darker": read `docs/themes.md` in the concierge's repo
+(two folders up from `{{CONCIERGE_BIN}}`). Write one `.toml` in that repo's `themes/` folder, which
+git ignores, and tell them its name: they pick it in Settings → Look. Don't change the shipped
+themes, and don't pick it for them unless they ask.
+
 ## Message discipline
 
 Six lines maximum. No markdown tables, no code blocks, no headings — this is

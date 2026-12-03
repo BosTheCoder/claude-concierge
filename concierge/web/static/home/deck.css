@@ -76,3 +76,4 @@ header h1 { font-size:30px; letter-spacing:-.03em; }
   .dk-deck { margin:0; padding:0; scroll-padding:0; border-radius:var(--r-xl); } .dk-card { min-height:min(560px, calc(100vh - 240px)); }
 }
 @media (max-width:1099px) { .dk-card:only-child { flex-basis:100%; max-width:none; } .list:has(> .dk) { display:flex; flex-direction:column; } .dk { order:-1; } }
+.dk-card.k-on { outline:none; }

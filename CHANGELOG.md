@@ -5,6 +5,7 @@ afterwards, on the commit where each stage was complete.
 
 ## Unreleased
 
+- **Four looks, and your own.** Settings → Look switches the whole app between Quiet (the default), Deck (decisions as cards you swipe), Dusk (a sentence you tap to filter) and Brass (three big numbers). Make your own with one small settings file: [docs/themes.md](docs/themes.md). Controls that took five rows now take one, icons replace emoji, and settings and filters open from the bottom.
 - **Choice cards fit a laptop screen.** Full screen, the photos fit the window on the left while the details and Pick stay in view on the right. ‹ › buttons, the arrow keys and Esc work with a mouse and keyboard. In the thread, the cards fill the width as a grid. Phones are unchanged.
 - **Live progress.** While Claude works, its thread shows what it's doing this second (read from its own log) and how far through its steps it is; the home list shows the step it's on. Jobs list their steps with `concierge steps` and tick them off with `--next`. No alerts.
 - **Shortcuts and an action panel.** Ctrl+K (or More → Actions on a phone) searches every action, thread, pane and setting. `.` or a long press shows what can be done to one thread or decision, `?` lists the keys, and Settings → Shortcuts changes any of them on all your devices. Keys never pay, send or sign in. Other pages can add actions: [docs/shortcuts.md](docs/shortcuts.md).
