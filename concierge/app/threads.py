@@ -931,7 +931,10 @@ def summary(db, row: sqlite3.Row) -> dict:
                       "WHERE thread=? AND author!='me' AND kind!='close?'", (row["read_upto"], row["id"])).fetchone()
     waiting = open_decisions(db, row["id"])
     return {"replies": said["replies"], "new": said["new"], "replied": said["at"] or row["created"],
-            "decisions": len(waiting), "asked": min((m["revised"] or m["created"] for m in waiting), default=None),
+            "decisions": len(waiting),
+            "open": [{"id": m["id"], "text": m["text"], "kind": m["kind"], "options": json.loads(m["options"]),
+                      "recommend": m["recommend"]} for m in waiting],
+            "asked": min((m["revised"] or m["created"] for m in waiting), default=None),
             "id": row["id"], "title": row["title"], "status": row["status"], "needs": needs,
             "urgency": urgency, "floor": row["floor"], "updated": row["updated"], "job": row["job"],
             "steps": json.loads(row["steps"] or "null"), "pane": row["pane"], "last": (last["text"][:160] if last else ""), "last_author": last["author"] if last else None}

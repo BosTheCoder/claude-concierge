@@ -87,10 +87,12 @@ Both can use these, from `app.html` and `cards/`:
 | `count(d, need)` | How many threads a choice would show |
 | `SHOW`, `URG`, `SORT` | The choices and their words |
 | `seg(key, choices, chosen)` | A switch |
+| `answer(t, t.open[0], option)` | Answers a decision from the list, with Undo. Only when its `kind` is `msg`: the rest (pay, sign in, drafts) need their own card, so link to the thread |
 | `choiceSheet(title, choices, chosen, pick)`, `openSheet(html, wire)`, `filterSheet()` | Sheets from the bottom |
 
 A thread `t` has `id`, `title`, `urgency` (`critical`, `urgent`, `needs`, `fyi`), `needs`
-(`decision`, `unread` or `nothing`), `decisions` (how many are open), `new` (unread messages),
+(`decision`, `unread` or `nothing`), `decisions` (how many are open), `open` (those decisions: `id`,
+`text`, `kind`, `options`, `recommend`), `new` (unread messages),
 `updated`, `last`, `working` (an agent is on it now) and `steps`. Everything in the app shares one page, so wrap your
 own helpers inside `HOME` or `FILTER`, and start your CSS rules with a class of your own.
 

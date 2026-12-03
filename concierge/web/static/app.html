@@ -754,6 +754,15 @@ async function choose(id, choice) {
     setTimeout(() => { lastSig = ""; thread(current.id); }, 400); }
   catch (e) { toast(e.message); }
 }
+// For a home layout: answer a thread's decision from the list. `m` is one of t.open.
+async function answer(t, m, choice) {
+  try { const r = await api(`threads/${t.id}/answer`, {msg:m.id, choice}, `Answer “${choice}” in “${t.title}”`);
+    toast(r.queued ? `No signal: “${choice}” sends when you're back online` : `“${choice}” goes in 10s`, r.queued ? null : async () => {
+      try { await api(`threads/${t.id}/undo`, {msg:m.id}, `Undo in “${t.title}”`); toast("Taken back"); } catch (e) { toast(e.message); }
+      home(true); });
+    home(true); }
+  catch (e) { toast(e.message); }
+}
 // Answers tapped with no signal, still in sw.js's outbox: shown as chosen, and Undo just takes them out.
 async function waitingAnswers() {
   const out = {};
