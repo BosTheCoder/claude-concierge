@@ -35,14 +35,13 @@
   .dock { position:fixed; left:0; right:0; bottom:var(--appbar, 0px); z-index:4; padding:10px 16px calc(env(safe-area-inset-bottom) + 10px);
     background:var(--bg); border-top:1px solid var(--line) }
   .dock > div { max-width:640px; margin:0 auto; display:flex; gap:8px }
-  .btn { flex:1; min-height:52px; border:0; border-radius:14px; background:var(--accent); color:#fff; font:inherit; font-weight:650; cursor:pointer }
+  .btn { flex:1; min-height:52px; border:0; border-radius:14px; background:var(--accent); color:var(--accent-ink, #fff); font:inherit; font-weight:650; cursor:pointer }
   .btn.ghost { background:var(--card); color:inherit; border:1px solid var(--line) }
   .btn:disabled { opacity:.5 }
   .small { min-height:44px; font-size:15px; font-weight:600; width:100%; margin:4px 0 }
-  .rate { flex:1; min-height:64px; border:0; border-radius:14px; color:#fff; font:inherit; font-weight:700; cursor:pointer;
+  .rate { flex:1; min-height:64px; border:0; border-radius:14px; color:var(--bg); font:inherit; font-weight:700; cursor:pointer;
     display:flex; flex-direction:column; align-items:center; justify-content:center; gap:2px }
   .rate span { font-size:12px; font-weight:500; opacity:.9 }
-  @media (prefers-color-scheme: dark) { .rate { color:#14161a } }
   .Again { background:var(--again) } .Hard { background:var(--hard) } .Good { background:var(--good) } .Easy { background:var(--easy) }
   .toast { position:fixed; left:50%; transform:translateX(-50%); bottom:calc(var(--appbar, 0px) + 100px); z-index:9;
     background:var(--fg); color:var(--bg); padding:10px 16px; border-radius:20px; font-size:15px; transition:opacity .3s }

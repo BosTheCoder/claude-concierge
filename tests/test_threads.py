@@ -161,9 +161,10 @@ def test_the_home_list_names_the_mode_in_force(db, clock, monkeypatch, tmp_path)
 
 def test_the_bottom_bar_layout_round_trips_and_refuses_junk():
     from concierge.web import app_api
-    assert app_api.get("/api/settings/appbar", {}) == (200, {"extra": []})
+    bar = lambda: {k: v for k, v in app_api.get("/api/settings/appbar", {})[1].items() if k != "look"}  # noqa: E731
+    assert bar() == {"extra": []}
     assert app_api.post("/api/settings/appbar", {"order": ["review", "tasks", "review"], "main": 2})[0] == 200
-    assert app_api.get("/api/settings/appbar", {}) == (200, {"order": ["review", "tasks"], "main": 2, "extra": []})
+    assert bar() == {"order": ["review", "tasks"], "main": 2, "extra": []}
     for bad in ({"order": "tasks", "main": 2}, {"order": ["tasks"], "main": 9}, {"order": [], "main": 2}):
         assert app_api.post("/api/settings/appbar", bad)[0] == 400
     assert app_api.get("/api/settings/appbar", {})[1]["main"] == 2
