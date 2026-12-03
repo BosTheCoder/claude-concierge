@@ -43,6 +43,7 @@ const HOME = {
     deck.querySelectorAll(".opts button").forEach(b => b.onclick = () => {
       const [id, i] = b.dataset.k.split(":").map(Number), [t, m] = HOME.cards(d.threads).find(([, m]) => m.id === id);
       deck.querySelectorAll(`[data-k^="${id}:"]`).forEach(x => x.disabled = true);
+      swipedAt = 0;  // they may have just swiped here: draw the answer now all the same
       answer(t, m, m.options[i]);
     });
     if (HOME.key) $(`.dk [data-k="${HOME.key}"]`)?.focus({preventScroll: true});

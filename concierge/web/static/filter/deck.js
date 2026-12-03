@@ -2,7 +2,7 @@
 const FILTER = {
   html: () => "",
   title: d => {
-    const n = HOME.cards(matching(d)).length, unread = matching(d).filter(t => t.needs === "unread").length;
-    return `<button class="dk-title">${filter.need === "unread" ? `${unread} new` : n ? `${n} to decide` : "Nothing to decide"}${icon("down")}</button>`;
+    const rows = matching(d), n = HOME.cards(rows).length;
+    return `<button class="dk-title">${homeQ ? `${rows.length} found` : rows.length && rows.every(t => t.status === "closed") ? `${rows.length} closed` : filter.need === "unread" ? `${rows.length} new` : n ? `${n} to decide` : "Nothing to decide"}${icon("down")}</button>`;
   },
 };
