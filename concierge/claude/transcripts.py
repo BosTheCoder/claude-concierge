@@ -89,6 +89,39 @@ def transcript_path(slug: str, uuid: str) -> Path | None:
     return candidate if candidate.exists() else None
 
 
+DOING = {"Bash": "Running a command", "WebSearch": "Searching the web", "WebFetch": "Reading a web page",
+         "Skill": "Reading a skill", "Agent": "Working with a helper", "Task": "Working with a helper",
+         "Grep": "Searching the files", "Glob": "Searching the files"}
+
+
+def doing(uuid: str, tail: int = 64_000) -> str | None:
+    """What a session is doing this second, from the last tool it used. Its own words for it when it gave
+    some, else the file's name or the kind of tool: never the raw command, which can hold anything."""
+    path = next(TRANSCRIPTS.glob(f"*/{uuid}.jsonl"), None)
+    if not path:
+        return None
+    with path.open("rb") as handle:
+        handle.seek(max(0, path.stat().st_size - tail))
+        lines = handle.read().splitlines()
+    for line in reversed(lines):
+        try:
+            row = json.loads(line)
+        except ValueError:
+            continue
+        content = (row.get("message") or {}).get("content") if row.get("type") == "assistant" else None
+        use = next((c for c in reversed(content) if isinstance(c, dict) and c.get("type") == "tool_use"),
+                   None) if isinstance(content, list) else None
+        if not use:
+            continue
+        name, given = use.get("name", ""), use.get("input") or {}
+        if text := given.get("description"):
+            return str(text)[:120]
+        if given.get("file_path"):
+            return f"{'Reading' if name == 'Read' else 'Editing'} {Path(given['file_path']).name}"
+        return DOING.get(name) or ("Using the browser" if "browser" in name or "chrome" in name else "Working")
+    return None
+
+
 _TITLES: dict[str, str] = {}
 
 

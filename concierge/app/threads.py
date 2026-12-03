@@ -24,7 +24,7 @@ from pathlib import Path
 
 from concierge.core import config, tmuxctl
 from concierge.app import alerts, chats, signin
-from concierge.claude import sessions
+from concierge.claude import sessions, transcripts
 from concierge.jobs import skills
 
 DB_FILE = config.REPO / "state" / "threads.db"
@@ -82,7 +82,7 @@ def connect(path: Path | None = None) -> sqlite3.Connection:
     db.row_factory = sqlite3.Row
     db.execute("PRAGMA journal_mode=WAL")
     db.executescript(SCHEMA)
-    for table, col in (("threads", "summary"), ("messages", "context"), ("messages", "why"), ("messages", "revised"),
+    for table, col in (("threads", "summary"), ("threads", "steps"), ("messages", "context"), ("messages", "why"), ("messages", "revised"),
                        ("messages", "ref"), ("messages", "body"), ("messages", "cards"), ("messages", "retry"),
                        ("messages", "every"), ("messages", "rang"), ("alarms", "msg")):
         if col not in {c["name"] for c in db.execute(f"PRAGMA table_info({table})")}:
@@ -200,6 +200,22 @@ def set_facts(db, thread_id: int, facts: dict) -> dict:
 def set_summary(db, thread_id: int, text: str) -> None:
     """What they read first: what this is, where it stands, what happens next."""
     db.execute("UPDATE threads SET summary=?, updated=? WHERE id=?", (text.strip() or None, _iso(now()), thread_id))
+
+
+def set_steps(db, thread_id: int, steps: list[str] | None = None, *, on: int | None = None) -> dict | None:
+    """The job's steps, for the progress in the app. A new list starts at step 1; `on` moves to that step
+    (1-based), one past the last is all done, and None moves to the next. Never an alert, and not a reply."""
+    if steps is not None:
+        steps = [s.strip()[:80] for s in steps if s.strip()][:20]
+        new = {"list": steps, "on": min(max(1, on or 1), len(steps) + 1)} if steps else None
+    else:
+        row = db.execute("SELECT steps FROM threads WHERE id=?", (thread_id,)).fetchone()
+        new = json.loads(row["steps"] or "null")
+        if not new:
+            raise ValueError('no steps yet. List them first: concierge steps "First" "Second"')
+        new["on"] = min(max(1, new["on"] + 1 if on is None else on), len(new["list"]) + 1)
+    db.execute("UPDATE threads SET steps=? WHERE id=?", (json.dumps(new) if new else None, thread_id))
+    return new
 
 
 def close(db, thread_id: int) -> None:
@@ -918,7 +934,7 @@ def summary(db, row: sqlite3.Row) -> dict:
             "decisions": len(waiting), "asked": min((m["revised"] or m["created"] for m in waiting), default=None),
             "id": row["id"], "title": row["title"], "status": row["status"], "needs": needs,
             "urgency": urgency, "floor": row["floor"], "updated": row["updated"], "job": row["job"],
-            "pane": row["pane"], "last": (last["text"][:160] if last else ""), "last_author": last["author"] if last else None}
+            "steps": json.loads(row["steps"] or "null"), "pane": row["pane"], "last": (last["text"][:160] if last else ""), "last_author": last["author"] if last else None}
 
 
 ORDER = {"decision": 0, "unread": 1, "nothing": 2}
@@ -979,6 +995,12 @@ def mark_working(rows: list[dict], *, live_panes=None, read=None) -> list[dict]:
         t["working"] = busy.get(pane, False)
         t["alive"] = chats.alive(pane[5:]) if chats.is_chat(pane) else pane in live_panes
     return rows
+
+
+def doing(pane: str) -> str | None:
+    """What the thread's Claude is doing this second, or None. Reads its own log, so it costs nothing."""
+    uuid = pane[5:] if chats.is_chat(pane) else sessions.pane_read(pane)[1]
+    return transcripts.doing(uuid) if uuid else None
 
 
 def detail(db, thread_id: int) -> dict:

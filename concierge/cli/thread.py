@@ -516,6 +516,33 @@ def summary_cmd(text: str, thread: str = typer.Option(None)):
     typer.echo(f"summary set on thread {th['id']}")
 
 
+@app.command("steps")
+def steps_cmd(
+    steps: list[str] = typer.Argument(None, help='Your steps in order, e.g. "Find plumbers" "Get quotes" "Book one". Starts on the first.'),
+    next_: bool = typer.Option(False, "--next", help="The current step is done: move to the next"),
+    on: int = typer.Option(None, "--on", help="Move to this step (1 is the first; one past the last is all done)"),
+    clear: bool = typer.Option(False, "--clear", help="Take the steps off the thread"),
+    thread: str = typer.Option(None),
+):
+    """Show how far along you are, as a live progress list on your thread. Never an alert."""
+    from concierge.app import threads
+
+    if bool(steps) + next_ + clear + (on is not None and not steps) != 1:
+        raise typer.BadParameter("give a list of steps, or one of --next, --on N, --clear")
+    with threads.connect() as db:
+        th = _open_thread(db, thread)
+        try:
+            now = threads.set_steps(db, th["id"], [] if clear else steps or None, on=on)
+        except ValueError as exc:
+            raise typer.BadParameter(str(exc)) from exc
+    if not now:
+        typer.echo("steps cleared")
+    elif now["on"] > len(now["list"]):
+        typer.echo(f"all {len(now['list'])} steps done")
+    else:
+        typer.echo(f"step {now['on']} of {len(now['list'])}: {now['list'][now['on'] - 1]}")
+
+
 def _nudge_summary(th) -> None:
     if not th["summary"]:
         typer.echo("This thread has no summary yet. They read the summary first and the history only if they "

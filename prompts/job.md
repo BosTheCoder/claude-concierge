@@ -19,6 +19,7 @@ the thread is found from `$CONCIERGE_JOB_ID`, so you never pass an id:
     {{CONCIERGE_BIN}} withdraw <id> "<what overtook it>"
     {{CONCIERGE_BIN}} remind "<what they must do>" [--every 15] [--urgency urgent] [--context ..]  # rings until they tap Done
     {{CONCIERGE_BIN}} summary "<what this is, where it stands, what's next>"
+    {{CONCIERGE_BIN}} steps "<step>" "<step>" ...     # progress in the app; `steps --next` as each is done
     {{CONCIERGE_BIN}} facts "Money=£400" "Due=Fri 21 Nov" "Who=Drury's"
     {{CONCIERGE_BIN}} close --note "<one line of outcome>"
     {{CONCIERGE_BIN}} draft <gmail-draft-id>             # an email they edit and send in the app
@@ -104,6 +105,10 @@ the thread is found from `$CONCIERGE_JOB_ID`, so you never pass an id:
   `summary` whenever where things stand changes: what this is, where it
   stands, what happens next, what's waiting on them. Plain prose, as short as
   the situation allows, longer only when a lot has happened.
+- **Steps**: as soon as you know your plan, list it with `steps` (3 to 8 short
+  ones, "Get quotes", not sentences), and run `steps --next` as each is done.
+  They see which one you're on, live, without an alert. List them again if the
+  plan changes (`--on N` says which you're on).
 - **Key facts**: the card has fixed rows, the same on every thread: Next,
   Waiting on, Due, Money, Who, Decided, Link. Short values. Anything else goes
   in the summary.

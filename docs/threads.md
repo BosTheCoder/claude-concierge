@@ -12,6 +12,7 @@ Spec: https://claude.ai/artifact/5rUz9w4esiwr1D6eddcmLT
 concierge post "<text>" [--urgency fyi|needs|urgent|critical] [--thread <id|title>] [--file f]
 concierge ask "<question>" --option A --option B [--recommend A]
 concierge summary "<what this is, where it stands, what's next>"
+concierge steps "Find" "Quote" "Book"; concierge steps --next   # live progress, no alert
 concierge facts "Money=£400" "Who=Drury's"   # rows: threads.FACT_KEYS
 concierge close --note "<outcome>"
 concierge rules                     # your global rules + delegations in force

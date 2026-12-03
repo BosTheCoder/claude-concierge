@@ -200,6 +200,8 @@ def get(path: str, query: dict) -> tuple[int, dict]:
                 # The app shows them everything it fetched, so that's read (up to what came back).
                 threads.mark_read(db, d["id"], max((x["id"] for x in d["messages"]), default=0))
                 sid = d["pane"][5:] if chats.is_chat(d["pane"]) else None
+                if d.get("working"):
+                    d["doing"] = threads.doing(d["pane"])
                 return 200, d | {"chat_url": chats.link(sid) if sid else (registry.load().get(d["job"] or "") or {}).get("rc_url"),
                                  "usage": usage.get()}
             except KeyError:

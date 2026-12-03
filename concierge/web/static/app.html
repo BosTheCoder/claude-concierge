@@ -47,7 +47,24 @@
   .need .working, .muted .working { color:var(--green); }
   @keyframes pulse { 50% { opacity:.25; transform:scale(.7); } }
   @keyframes breathe { 50% { border-left-color:#1d5a2a; } }
-  @media (prefers-reduced-motion: reduce) { .row.working, .row .live { animation:none; } }
+  /* Where a working thread is up to: steps as a bar, what Claude is doing as moving text. */
+  .shimmer { background:linear-gradient(100deg, var(--green) 35%, var(--ink) 50%, var(--green) 65%) 0 0/250% 100%; -webkit-background-clip:text; background-clip:text; color:transparent !important; animation:sweep 2.2s linear infinite; }
+  .prog { margin:14px 0; padding:12px 14px; background:var(--card); border:1px solid var(--line); border-radius:14px; }
+  .prog summary { list-style:none; cursor:pointer; } .prog summary::-webkit-details-marker { display:none; }
+  .doing { display:flex; gap:10px; align-items:center; font-size:15px; font-weight:600; } .doing span { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .orbit { width:16px; height:16px; flex:none; border-radius:50%; background:conic-gradient(from 0deg, transparent 25%, var(--green)); -webkit-mask:radial-gradient(closest-side, transparent 64%, #000 68%); mask:radial-gradient(closest-side, transparent 64%, #000 68%); animation:spin .9s linear infinite; }
+  .segs { display:flex; gap:4px; } .doing + .segs { margin-top:11px; }
+  .segs i { flex:1; height:5px; border-radius:99px; background:var(--line); position:relative; overflow:hidden; }
+  .segs i.done { background:var(--green); } .segs i.now { background:color-mix(in srgb, var(--green) 35%, var(--line)); }
+  .on .segs i.now::after { content:""; position:absolute; inset:0; border-radius:99px; background:linear-gradient(90deg, transparent, var(--green), transparent); animation:glide 1.3s ease-in-out infinite; }
+  .stepline { display:flex; gap:8px; margin-top:8px; font-size:14px; color:var(--dim); } .stepline span:first-child { flex:1; } .stepline .n { white-space:nowrap; }
+  .prog ol { list-style:none; margin:10px 0 0; padding:0; font-size:15px; } .prog li { padding:4px 0 4px 26px; position:relative; color:var(--dim); }
+  .prog li::before { content:""; position:absolute; left:3px; top:9px; width:9px; height:9px; border-radius:50%; border:2px solid var(--line); }
+  .prog li.done::before { background:var(--green); border-color:var(--green); } .prog li.now { color:var(--ink); font-weight:600; } .prog li.now::before { border-color:var(--green); }
+  @keyframes sweep { from { background-position:125% 0; } to { background-position:-125% 0; } }
+  @keyframes spin { to { transform:rotate(1turn); } }
+  @keyframes glide { from { transform:translateX(-100%); } to { transform:translateX(100%); } }
+  @media (prefers-reduced-motion: reduce) { .row.working, .row .live, .shimmer, .orbit, .segs i::after { animation:none !important; } .shimmer { background:none; color:var(--green) !important; } }
   .row .need { font-size:13px; font-weight:600; margin-top:2px; }
   .need.decision { color:var(--amber); } .need.unread { color:var(--blue); } .need .mark { float:right; background:none; border:0; color:var(--blue); font-size:13px; padding:0 0 0 12px; cursor:pointer; } .need.nothing { color:var(--dim); font-weight:400; }
   .row .last { color:var(--dim); font-size:14px; margin-top:3px; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; }
@@ -280,6 +297,7 @@
 <script src="/claude/cards/browser.js"></script>
 <script src="/claude/cards/facts.js"></script>
 <script src="/claude/cards/usage.js"></script>
+<script src="/claude/cards/progress.js"></script>
 <script src="/claude/cards/sendable.js"></script>
 <script src="/claude/cards/email.js"></script>
 <script src="/claude/cards/message.js"></script>
@@ -438,7 +456,7 @@ async function home(quiet) {
     <div class="list">${!homeQ && !showClosed ? mcpStrip(d.mcp) + usageCard(d.usage) : ""}${d.brief && !homeQ && !showClosed ? `<a class="brief" href="${esc(d.brief.url)}"><b>Morning Brief</b> · ${esc(d.brief.date || "")}${d.brief.red ? ` · ${d.brief.red} red` : ""}<br><span class="muted">${esc(d.brief.headline)}</span></a>` : ""}
     ${rows.map(t => `<div class="swipe" data-id="${t.id}"><a draggable="false" class="row ${t.urgency}${t.working ? " working" : ""}" href="#t=${t.id}">
         <div class="t">${t.working ? `<i class="live" title="Claude is working on this"></i>` : ""}<span>${esc(t.title)}</span>${t.new ? `<b class="new">${t.new} new</b>` : ""}<span class="age">${age(t.replied)}</span></div>
-        <div class="need ${t.needs}">${t.working ? `<span class="working">Working</span> · ` : ""}${t.status === "closed" ? "Closed" + (t.needs !== "nothing" ? " · " + needText(t) : "") : needText(t)}${t.urgency !== "fyi" && t.needs !== "nothing" ? " · " + LVNAME[t.urgency] : ""}${t.floor ? " · turned down" : ""}${t.replies ? `<span class="count"> · ${t.replies === 1 ? "1 reply" : t.replies + " replies"}</span>` : ""}${t.new ? `<button class="mark" data-read="${t.id}">Mark read</button>` : ""}</div>
+        <div class="need ${t.needs}">${t.working ? `<span class="working shimmer">${esc(stepNow(t) || "Working")}</span> · ` : ""}${t.status === "closed" ? "Closed" + (t.needs !== "nothing" ? " · " + needText(t) : "") : needText(t)}${t.urgency !== "fyi" && t.needs !== "nothing" ? " · " + LVNAME[t.urgency] : ""}${t.floor ? " · turned down" : ""}${t.replies ? `<span class="count"> · ${t.replies === 1 ? "1 reply" : t.replies + " replies"}</span>` : ""}${t.new ? `<button class="mark" data-read="${t.id}">Mark read</button>` : ""}</div>
         <div class="last">${t.last_author === "me" ? "You: " : ""}${esc(unmark(t.last))}</div></a>${swipeActs(t)}</div>`).join("") || `<p class="muted">Nothing here.</p>`}</div>
     ${leftChats(d.chats || [])}
     <p><button class="btn ghost" id="closed">${showClosed ? "Open threads" : "Closed threads"}</button></p>
@@ -531,8 +549,8 @@ async function thread(id, quiet) {
   for (const m of t.messages) if (offline[m.id] && m.answer == null)
     Object.assign(m, {answer: offline[m.id].choice, answered_by: "me", answered_at: offline[m.id].at, state: "offline"});
   if (quiet && lastSig && document.activeElement?.closest(".pcard")) return;  // typing on a card: a redraw would close the keyboard
-  const sig = JSON.stringify([t.messages, t.facts, t.summary, t.status, t.floor, t.delegation, t.working, t.alive, t.usage]);
-  if (quiet && sig === lastSig) { lineDue = false; return; }
+  const sig = JSON.stringify([t.messages, t.facts, t.summary, t.status, t.floor, t.delegation, t.working, t.alive, t.usage, t.steps]);
+  if (quiet && sig === lastSig) { lineDue = false; if ($("#doing")) $("#doing").textContent = doingText(t); return; }
   if (!current || current.id !== t.id) { pinOpen = false; aboutId = null; seenIds = new Set(); seenUpto = 0; lineAt = null; lineDue = true; }
   if (!quiet) holdUntil = Date.now() + 600;
   lastSig = sig; current = t; seenUpto = Math.max(seenUpto, t.seen_upto ?? Infinity);  // further on: seen on another device
@@ -569,13 +587,14 @@ async function thread(id, quiet) {
     ${factsCard(t.other_facts)}
     <div class="chat">${flow.map((m, i) => (i === line ? `<div class="newline">New</div>` : "") + msg(m).replace('<div class="msg ', `<div data-mid="${m.id}"${fade(i)} class="msg ${i < fresh ? "old " : ""}`)).join("")}</div>
     ${t.status === "closed" ? `<p class="muted">Closed. Send a message to reopen it.</p>` : ""}
+    ${progressCard(t)}
     ${open.filter(m => m.kind !== "close?").length > 1 ? `<div class="askrow"><button class="btn ghost" id="asideall">Not now on all ${open.filter(m => m.kind !== "close?").length}</button></div>` : ""}
     ${open.map(m => `<div data-mid="${m.id}">${card(m)}</div>`).join("")}
     <div id="sheet"></div>`;
   document.documentElement.style.setProperty("--headh", $("header").offsetHeight + "px");
   if ($("#pin")) $("#pin").onclick = e => { if (e.target.closest("a, img")) return; pinOpen = !pinOpen; lastSig = ""; thread(current.id, true); };
   $("#main").querySelectorAll(".msg.old").forEach(m => m.onclick = () => m.classList.add("lit"));
-  $("#main").querySelectorAll("details.why").forEach(d => d.ontoggle = () => d.open ? folds.add(d.dataset.k) : folds.delete(d.dataset.k));
+  $("#main").querySelectorAll("details.why, details.prog").forEach(d => d.ontoggle = () => d.open ? folds.add(d.dataset.k) : folds.delete(d.dataset.k));
   if (!$(".composer")) { document.body.insertAdjacentHTML("beforeend",
     `<div class="composer"><div class="thumbs" id="saythumbs"></div>${attachBtns("clip", false)}<textarea id="say" rows="1" placeholder="Message, or / for a skill"></textarea><button class="btn" id="send">Send</button></div>`);
     slashMenu($("#say")); sayFiles = attacher($("#say"), document.body, $("#saythumbs"), $(".composer")); }

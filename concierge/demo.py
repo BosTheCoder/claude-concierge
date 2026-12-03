@@ -122,6 +122,8 @@ def seed(db, media: Path) -> None:
         th = threads.find_or_create(db, job=f"D{i}", title=title, pane=f"demo-none:D{i}")
         threads.set_summary(db, th["id"], summary)
         threads.set_facts(db, th["id"], facts)
+        if i == 2:  # the one that's working
+            threads.set_steps(db, th["id"], ["Reproduce it", "Find the race", "Fix it", "Run the tests 50 times", "Open the pull request"], on=4)
         for author, text, x in msgs:
             text += "".join("\n" + app_api.store_media(PHOTOS / f, root=media) for f in x.get("photos", []))
             threads.post(db, th, text, author=author, urgency=x.get("urgency", "fyi"), options=x.get("options"),
@@ -160,6 +162,7 @@ def run(port: int = 8765) -> None:
         config.SETTINGS, app=dataclasses.replace(config.SETTINGS.app, base_url="", brief_runs=""))
     # The sample jobs have no sessions: say the checkout fix is mid-turn and the rest are waiting.
     threads.mark_working = lambda rows, **_: [t | {"working": t["job"] == "D2", "alive": True} for t in rows]
+    threads.doing = lambda _pane: "Running the checkout tests, 31 of 50"
     tmp = Path(tempfile.mkdtemp(prefix="concierge-demo-"))
     threads.DB_FILE, app_api.MEDIA = tmp / "threads.db", tmp / "media"
     # Made-up Claude usage, Gmail draft and chat: nothing is read from your accounts, and Send does nothing.
