@@ -1,0 +1,28 @@
+name = "Dusk"
+font = "instrument-sans"
+size = 16
+corners = 17
+home = "dusk"
+filter = "dusk"
+bar = "dusk"
+# A touch darker from 46vh to 90vh than a plain evening sky, so words over it stay readable.
+background = "linear-gradient(180deg, #0b232c 0, #154048 46vh, #3b5a5a 80vh, #c98a74 114vh)"
+
+[colors]
+bg = "#12343a"
+card = "#1b4148"
+raised = "#2a5259"
+line = "#5f8388"
+ink = "#fdf8f4"
+soft = "#d8e4e2"
+dim = "#c0d5d3"
+faint = "#5f8388"
+accent = "#ffc9b0"
+accent-ink = "#3b1a12"
+urgent = "#ff8f70"
+warn = "#ffb37a"
+good = "#a8d8b9"
+mine = "#e9a08a"
+mine-ink = "#33130b"
+selected = "#3d6a72"
+selected-ink = "#fdf8f4"
