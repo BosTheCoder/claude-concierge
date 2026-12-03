@@ -208,7 +208,7 @@ def page(html: str) -> str:
             f"html body{{font-family:var(--font);font-size:var(--size);background:transparent}}"
             f"body::before{{content:'';position:fixed;inset:0;z-index:-1;background:var(--backdrop);pointer-events:none}}</style>")
     if "<!--home-->" in html:  # app.html: the chosen home layout and filter
-        head += f"<style>{_piece('home', t['home'], '.css')}{_piece('filter', t['filter'], '.css')}</style>"
+        head += f"<style>{(STATIC / 'shared.css').read_text(encoding='utf-8')}{_piece('home', t['home'], '.css')}{_piece('filter', t['filter'], '.css')}</style>"
         html = html.replace("<!--home-->", f"<script>{_piece('home', t['home'], '.js')}\n{_piece('filter', t['filter'], '.js')}</script>", 1)
     html = re.sub(r'(<meta name="theme-color" content=")[^"]*', rf"\g<1>{t['colors']['bg']}", html)
     html = re.sub(r'(<meta name="color-scheme" content=")[^"]*', rf"\g<1>{t['scheme']}", html)

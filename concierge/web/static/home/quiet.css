@@ -1,15 +1,3 @@
-/* Quiet's rows, and the rest of how Quiet dresses the app. */
-header { padding:calc(env(safe-area-inset-top) + 14px) 10px 6px 20px; gap:12px; }
-header:has(#back:not([hidden])) { padding:calc(env(safe-area-inset-top) + 8px) 8px 0 7px; min-height:52px; }
-header h1 { font-size:31px; letter-spacing:-.035em; }
-.ring { --line:var(--sel); }
-#status .badge { top:5px; right:5px; }
-
-.brief { position:relative; background:none; padding:6px 0 0 36px; margin:10px 0 11px; font-size:0; line-height:0; }
-.brief .muted { font-size:16px; line-height:22px; color:var(--soft); }
-.brief::before { content:""; position:absolute; left:1px; top:8px; width:20px; height:20px; background:var(--warn);
-  mask:url('data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="black" stroke-width="2.2" stroke-linecap="round"><path d="M3 19h18M7 19a5 5 0 0 1 10 0M12 5v4M4.5 9.5l2 2M19.5 9.5l-2 2"/></svg>') center/contain no-repeat; }
-
 /* The dot hangs in the page's left margin, level with the title. */
 .swipe:has(.qrow) { margin-left:-6px; }
 .qrow { --good:var(--accent); display:grid; grid-template-columns:24px 1fr auto; align-items:center; padding:13px 0 11px; }
@@ -20,46 +8,3 @@ header h1 { font-size:31px; letter-spacing:-.035em; }
 .qrow .new { display:inline-block; background:var(--raised); color:var(--ink); border-radius:8px; padding:0 7px; line-height:20px; font-size:14px; font-weight:600; margin-right:8px; }
 .qrow .last { grid-column:2/4; display:block; font-size:16px; line-height:24px; margin-top:1px; white-space:nowrap; text-overflow:ellipsis; }
 .qrow .last .working { display:block; overflow:hidden; text-overflow:ellipsis; }
-
-/* A thread. Who said it and when waits beside the bubble for a tap or the mouse, unless it is urgent. */
-.top h1 { margin:0; } .top .st { margin-bottom:6px; } .st .ask1 { color:inherit; font-weight:400; }
-.summary { line-height:23px; }
-@media (max-width:1099px) { main:has(> .chat) { padding-inline:18px; } .summary.pin { margin:0 -18px; padding:8px 18px; } }
-.known:has(*) { margin:10px 0 26px; } .facts { font-size:16px; gap:13px 18px; } .facts div > b { padding-bottom:1px; } .facts span { font-weight:600; }
-.msg { margin:8px 0; }
-.msg.job { position:relative; }
-.msg.job:not(:has(> .opts.past)) > .who:not(:has(.urgent, .critical)) { position:absolute; left:calc(100% + 8px); bottom:4px; width:44px; display:block; opacity:0; transition:opacity .2s; }
-.msg.job > .who .dot:not(.urgent, .critical) { display:none; } .msg.job:hover > .who { opacity:1 !important; }
-.ask { margin:20px 0 8px; }
-.ask > .q { line-height:25px; } :is(.ask > .who:has(+ .q), .msg:has(> .opts.past) > .who):not(:has(.urgent, .critical)) { display:none; }
-details.why { border:0; margin-top:8px; padding:0; } details.why + details.why { margin-top:0; }
-details.why summary { color:var(--dim); font-size:15px; list-style:none; display:flex; align-items:center; gap:10px; padding:6px 0; } details.why summary::-webkit-details-marker { display:none; }
-details.why summary::after { content:""; width:7px; height:7px; margin:-4px 4px 0; border:solid; border-width:0 1.6px 1.6px 0; transform:rotate(45deg); flex:none; }
-details.why[open] summary::after { transform:rotate(225deg); margin-top:4px; }
-.opts { margin-top:8px; } .opts button { min-height:53px; border-radius:17px; align-items:center; font-weight:600; }
-.opts .rec::after { content:"Claude’s pick"; font-size:14px; }
-
-/* Answered: the card stays, what they didn't choose fades, and Undo sits on what they chose. */
-.msg:has(> .opts.past) { position:relative; anchor-scope:--chosen; max-width:none; border-radius:var(--r-l); padding:20px 18px 14px; font-size:20px; line-height:25px; font-weight:600; }
-.msg > .opts.past, .msg > .opts.past ~ *, .msg:has(> .opts.past) > :is(.who, .why) { font-size:16px; font-weight:400; }
-.msg > .opts.past div { min-height:53px; border-radius:17px; padding:0 16px; align-items:center; font-size:16px; font-weight:600; color:var(--ink); opacity:.4; }
-.msg > .opts.past .chosen { anchor-name:--chosen; background:var(--accent); color:var(--accent-ink); opacity:1; box-shadow:none; } .msg > .opts.past .chosen::before { content:none; }
-.msg > .opts.past .chosen.rec::after { content:none; }
-.opts.past + .answered { display:flex; align-items:center; justify-content:space-between; gap:12px; margin-top:10px; font-size:15px !important; }
-.opts.past + .answered:not(.claude) { color:var(--dim); }
-.opts.past + .answered .btn { background:none; color:inherit; font-size:15px; padding:10px 6px; flex:none; }
-/* ponytail: a browser without anchor positioning leaves Undo in the line below */
-@supports (anchor-name:--a) { .opts.past + .answered [data-undo] { position:absolute; position-anchor:--chosen; right:anchor(right); top:anchor(top); height:53px; padding:0 16px; color:var(--accent-ink); opacity:.8; font-size:14px; font-weight:400; } }
-
-/* The message box: the attach buttons sit inside its left end. */
-.composer { padding:20px 12px calc(env(safe-area-inset-bottom) + 18px); gap:0; }
-.composer textarea { min-height:50px; border-radius:0 25px 25px 0; padding:13px 16px 13px 6px; }
-.composer .clip { align-self:stretch; height:auto; min-width:34px; background:var(--raised); place-items:end center; padding-bottom:14px; }
-.composer .clip:nth-child(1 of .clip) { border-radius:25px 0 0 25px; padding-left:12px; }
-.composer .send { width:44px; height:44px; margin:0 0 3px 6px; }
-
-/* Status: each limit is a line of text over its bar. */
-.usage { display:block; }
-.usage .u { display:grid; grid-template-columns:1fr auto; gap:7px; margin-bottom:16px; color:var(--dim); } .usage .u b { font-weight:400; }
-.usage .bar { grid-area:2/1/3/3; background:var(--raised); } .usage .bar i:not(.amber, .red) { background:var(--accent); }
-.mcp { background:none; padding:0; } .mcp .btn { border-radius:22px; padding:11px 20px; font-weight:450; } .usage .bar s { top:0; bottom:0; } .mcp > b { font-weight:400; color:var(--dim); }

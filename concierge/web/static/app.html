@@ -536,7 +536,7 @@ async function home(quiet) {
   paintHome(`
     <div class="side"><input class="search" id="q" type="search" enterkeyhint="search" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" placeholder="Search threads, open and closed" value="${esc(homeQ)}">
     ${FILTER.html(d)}</div>
-    <div class="list">${d.brief && plain ? `<a class="brief" href="${esc(d.brief.url)}"><b>Morning Brief</b> ${esc(d.brief.date || "")}${d.brief.red ? `, ${d.brief.red} red` : ""}<br><span class="muted">${esc(d.brief.headline)}</span></a>` : ""}
+    <div class="list">${d.brief && plain ? `<a class="brief" href="${esc(d.brief.url)}"><b>Morning Brief ${esc(d.brief.date || "")}<br></b><span class="muted">${esc(d.brief.headline)}</span>${d.brief.red ? ` <span class="red">${d.brief.red} urgent</span>` : ""}</a>` : ""}
     ${HOME.html(rows, d)}${rows.length ? "" : `<p class="muted">${homeQ ? "Nothing matches." : filtered() ? "Nothing here. Change the filter to see the rest." : "No threads yet. Start one with +."}</p>`}</div>
     ${quietLine(d)}${leftChats(d.chats || [])}
     ${showClosed ? `<p><button class="btn ghost" id="closed">Hide closed threads</button></p>` : ""}

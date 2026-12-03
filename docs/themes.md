@@ -81,12 +81,13 @@ Both can use these, from `app.html` and `cards/`:
 | | |
 |---|---|
 | `swipeRow(t, html)` | Wraps a row so it can be swiped. Use it for every thread |
-| `needLine(t)`, `lastLine(t)` | What the thread needs from you; its last message |
+| `t.open[0]?.text` | The question it is waiting on |
+| `needLine(t)`, `lastLine(t)` | What the thread needs in a word or two ("1 decision", "To read", or what the agent is doing now); its last message |
 | `age(t.updated)`, `esc(text)`, `icon(name)` | Time ago; safe text; an icon |
 | `filter`, `setFilter(key, value)` | What's chosen now; change it. Keys: `need`, `urg`, `sort`, `closed` |
 | `count(d, need)` | How many threads a choice would show |
 | `SHOW`, `URG`, `SORT` | The choices and their words |
-| `seg(key, choices, chosen)` | A switch |
+| `seg(key, choices, chosen)` | A switch. `choices` is `{value: "Word"}` or `{value: ["Word", count]}`. You attach its taps in `wire` |
 | `answer(t, t.open[0], option)` | Answers a decision from the list, with Undo. Only when its `kind` is `msg`: the rest (pay, sign in, drafts) need their own card, so link to the thread |
 | `choiceSheet(title, choices, chosen, pick)`, `openSheet(html, wire)`, `filterSheet()` | Sheets from the bottom |
 
@@ -96,7 +97,23 @@ A thread `t` has `id`, `title`, `urgency` (`critical`, `urgent`, `needs`, `fyi`)
 `updated`, `last`, `working` (an agent is on it now) and `steps`. Everything in the app shares one page, so wrap your
 own helpers inside `HOME` or `FILTER`, and start your CSS rules with a class of your own.
 
+`home/<name>.css` is on the page for every screen, so a thread, the header and the sheets can be
+restyled there too. It comes after [`shared.css`](../concierge/web/static/shared.css), which holds how
+every theme draws them. What to aim at:
+
+| | |
+|---|---|
+| Colours | `--bg --card --raised --line --ink --soft --dim --faint --accent --accent-ink --urgent --warn --good --mine --mine-ink --sel --sel-ink` |
+| Corners | `--r` from the theme, and `--r-s --r-l --r-xl` worked out from it |
+| Header | `header`, `header h1`, `#back`, `#status` (the usage ring) |
+| Home | `.list`, `.brief` (the morning brief), `.swipe`, `.row`, `.orbit` (working) |
+| Thread | `.top`, `.summary.pin`, `.facts`, `.stepper` (progress), `.msg.job`, `.msg.me`, `.composer` |
+| Decision | `.ask`, `.q` (question), `.why` (context and reasons), `.opts button`, `.opts .rec` (Claude's pick), `.askrow`; once answered `.opts.past .chosen`, `.answered` |
+| Other cards | `.ask.pay`, `.ask.basket`, `.ask.form`, `.ask.mail`, `.ask.signin` |
+| Sheets | `dialog.up`, `.choice`, `.seg` |
+
 **A bar** is only CSS: `static/bar/<name>.css`, for `#appbar` in [`appbar.js`](../concierge/web/static/appbar.js).
 
 Whatever it looks like, an urgent thread must stand out, every thread must be reachable, and it must
-work at phone width and on a wide screen. Check with `just demo` and `uv run pytest -q`.
+work at phone width and on a wide screen. Check with `just demo` (no `concierge.toml` needed; answers there go nowhere, and a
+restart resets it) and `uv run pytest -q`.

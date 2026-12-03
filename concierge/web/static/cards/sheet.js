@@ -23,7 +23,7 @@ function openSheet(html, wire) {
 const closeSheet = () => document.querySelector("dialog.up")?.close();
 // One of a few: {value: label}. seg() is a row of them, choiceSheet() a list that closes once picked.
 const seg = (key, options, current) => `<div class="seg" role="group" data-seg="${key}">${Object.entries(options).map(([v, n]) =>
-  `<button data-v="${v}" aria-pressed="${v === String(current)}">${esc(n)}</button>`).join("")}</div>`;
+  `<button data-v="${v}" aria-pressed="${v === String(current)}">${Array.isArray(n) ? `${esc(n[0])} <span>${n[1]}</span>` : esc(n)}</button>`).join("")}</div>`;
 const choiceSheet = (title, options, current, pick) => openSheet(`<h2>${esc(title)}</h2>${Object.entries(options).map(([v, n]) =>
   `<button class="choice" data-v="${v}" aria-pressed="${v === String(current)}">${esc(n)}${v === String(current) ? icon("check") : ""}</button>`).join("")}`,
   d => d.querySelectorAll(".choice").forEach(b => b.onclick = () => { d.close(); pick(b.dataset.v); }));

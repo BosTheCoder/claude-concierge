@@ -129,7 +129,7 @@
   // The concierge's copy wins: one layout on every device.
   fetch(API).then(r => r.ok ? r.json() : null).then(cfg => {
     if (!cfg) return;
-    if (JSON.stringify(cfg) !== JSON.stringify(cached())) { remember(cfg); dress(cfg); render(arrange(cfg)); }
+    if (JSON.stringify(cfg) !== JSON.stringify(cached())) { remember(cfg); dress(cfg); render(arrange(cfg)); update(); }
   }).catch(() => {});
   scrim.addEventListener("click", () => openMore(false));
   addEventListener("keydown", e => { if (e.key === "Escape" && !sheet.hidden) { openMore(false); more?.focus(); } });

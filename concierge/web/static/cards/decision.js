@@ -15,7 +15,7 @@ function settled(m) {
   if (!m.options || m.answer === null || m.answer === undefined) return "";
   const own = ["draft", "chat", "basket", "form", "pay", "signin", "close?"].includes(m.kind);  // these cards' options aren't a choice to look back on
   const mark = o => `${o === m.answer ? "chosen" : ""}${o === m.recommend ? " rec" : ""}`;
-  return `${fold(m, "context", "Context")}${m.recommend ? fold(m, "why", `Why Claude picked “${esc(m.recommend)}”`) : ""}${own ? "" : `<div class="opts past">${m.options.map(o => `<div class="${mark(o)}">${esc(o)}</div>`).join("")}</div>`}`;
+  return `${fold(m, "context", "Context")}${m.recommend ? fold(m, "why", `Why Claude picked “${esc(m.recommend)}”`) : ""}${own ? "" : `<div class="opts past">${m.options.map(o => `<div class="${mark(o)}">${esc(o)}${o === m.answer && !["claude", "withdrawn", "parked"].includes(m.answered_by) ? ` <button class="btn" data-undo="${m.id}">Undo</button>` : ""}</div>`).join("")}</div>`}`;
 }
 function opts(m) {
   if (!m.options) return "";

@@ -15,6 +15,7 @@ from pathlib import Path
 from concierge.web import app_api
 from concierge.app import chatdraft, chats, emaildraft, mcp, signin, threads, usage
 from concierge.core import config
+from concierge.extras import ticktick
 
 PHOTOS = Path(__file__).resolve().parent.parent / "docs" / "demo"
 
@@ -55,7 +56,7 @@ SAMPLES = [
      {"Next": "Pay the fee", "Waiting on": "You", "Money": "£88.50", "Due": "Before the Feb trip"},
      [("job", "Form's done and the photo passed. It's waiting at the card step in the browser for you.",
        {"options": ["Paid", "Not now"], "recommend": "Paid", "urgency": "needs",
-        "context": "Browser: http://127.0.0.1:8765/vault/?tab=passport"})]),
+        "context": "Browser: {app}/vault/?tab=passport"})]),
     ("Dinner for Saturday", 300,
      "Booked a table for four at 19:30. Confirmation is in your inbox.",
      {"Decided": "Saturday 19:30, 4 people", "Who": "Ottolenghi Spitalfields"},
@@ -87,14 +88,14 @@ SAMPLES = [
      [("job", "ASDA groceries, Wed 2 Dec 6-7pm",
        {"kind": "pay", "options": ["Monzo ending 6101 (saved at ASDA)", "PayPal", "Type a card", "I'll pay in the browser"],
         "recommend": "Monzo ending 6101 (saved at ASDA)", "urgency": "needs",
-        "context": "Delivery £3.50 included. Browser: http://127.0.0.1:8765/vault/?tab=asda",
+        "context": "Delivery £3.50 included. Browser: {app}/vault/?tab=asda",
         "body": json.dumps({"amount": 24.38, "currency": "£", "to": "ASDA", "tab": "asda.com/checkout", "submit": "Place order"})})]),
     ("Where's my ASOS parcel", 5,
      "ASOS wants a sign-in before it shows the order.",
      {"Next": "Sign in", "Waiting on": "You"},
      [("job", "Sign in to ASOS to check your order",
        {"kind": "signin", "options": ["Sign in", "I've signed in in the browser"], "urgency": "needs",
-        "context": "Browser: http://127.0.0.1:8765/vault/?tab=asos",
+        "context": "Browser: {app}/vault/?tab=asos",
         "body": json.dumps({"site": "my.asos.com", "hosts": ["my.asos.com"], "target": "demo", "url": "https://my.asos.com/",
                             "step": "password", "tab": "asos"})})]),
     ("Visa form", 12,
@@ -107,6 +108,22 @@ SAMPLES = [
             {"label": "Country of birth", "value": "United Kingdom"},
             {"label": "Nationality at birth", "value": "British", "guess": True},
             {"label": "Marital status", "value": "Single", "choices": ["Single", "Married", "Divorced", "Widowed"], "guess": True}]})})]),
+    ("Landlord wants an answer today", 3,
+     "The landlord offered to renew at £1,450, up £70. They need a yes or no by 18:00.",
+     {"Next": "Answer by 18:00", "Waiting on": "You", "Money": "£1,450 a month", "Due": "Today 18:00"},
+     [("me", "Can you get them to drop it a bit?", {}),
+      ("job", "They came down from £1,480. That's their last offer.", {}),
+      ("job", "Renew at £1,450?",
+       {"options": ["Renew", "Give notice", "Ask for £1,420"], "recommend": "Renew", "urgency": "urgent",
+        "context": "The flat next door went for £1,600 last month.", "why": "Moving costs more than the rise."}),
+      ("job", "Ask for new blinds while we're at it?",
+       {"options": ["Yes", "No"], "recommend": "Yes", "urgency": "urgent", "why": "They're broken and it's free to ask."})]),
+    ("Card payment blocked", 2,
+     "The bank stopped a £300 payment it thinks isn't yours.",
+     {"Next": "Say if it was you", "Waiting on": "You", "Money": "£300"},
+     [("job", "Did you pay £300 to Skyline Travel?",
+       {"options": ["Yes, let it through", "No, block the card"], "urgency": "critical",
+        "context": "Tried at 14:02 in a shop you haven't used before."})]),
     ("Five-a-side on Thursday", 50,
      "Sam asked if you're in for Thursday. Your calendar is free after 18:30.",
      {"Next": "Reply to Sam", "Who": "Sam"},
@@ -116,7 +133,7 @@ SAMPLES = [
 ]
 
 
-def seed(db, media: Path) -> None:
+def seed(db, media: Path, app: str = "http://127.0.0.1:8765") -> None:
     now = threads.now()
     for i, (title, ago, summary, facts, msgs) in enumerate(SAMPLES):
         th = threads.find_or_create(db, job=f"D{i}", title=title, pane=f"demo-none:D{i}")
@@ -127,12 +144,14 @@ def seed(db, media: Path) -> None:
         for author, text, x in msgs:
             text += "".join("\n" + app_api.store_media(PHOTOS / f, root=media) for f in x.get("photos", []))
             threads.post(db, th, text, author=author, urgency=x.get("urgency", "fyi"), options=x.get("options"),
-                         recommend=x.get("recommend"), context=x.get("context"), why=x.get("why"),
+                         recommend=x.get("recommend"), context=x.get("context", "").replace("{app}", app) or None, why=x.get("why"),
                          cards=x.get("cards"), kind=x.get("kind", "msg"), ref=x.get("ref"), body=x.get("body"))
         # Backdate, so the list reads like a real day.
         at = threads._iso(now - timedelta(minutes=ago))
         db.execute("UPDATE threads SET created=?, updated=? WHERE id=?", (at, at, th["id"]))
         db.execute("UPDATE messages SET created=? WHERE thread=?", (at, th["id"]))
+    blinds = db.execute("SELECT id, thread FROM messages WHERE text LIKE 'Ask for new blinds%'").fetchone()
+    db.execute("UPDATE messages SET answer='Yes', answered_by='me', answered_at=?, state='sent' WHERE id=?", (threads._iso(now), blinds["id"]))
     done = threads.find_or_create(db, job="D9", title="Cancel the unused gym membership", pane="demo-none:D9")
     threads.post(db, done, "Cancelled. Last payment is 1 Dec; you get a confirmation email within a day.")
     threads.close(db, done["id"])
@@ -160,8 +179,11 @@ def run(port: int = 8765) -> None:
     # No base_url: raise_alarm stores nothing and sends nothing. No brief_runs: no real Morning Brief.
     config.SETTINGS = dataclasses.replace(
         config.SETTINGS, app=dataclasses.replace(config.SETTINGS.app, base_url="", brief_runs=""))
+    app_api.brief = lambda: {"date": "today", "headline": "Rain from 3pm. Dentist moved to Friday.", "red": 1, "items": 4, "url": "#"}
+    ticktick.all_open = lambda **_: {"tasks": [], "views": {}, "at": 0, "error": None}  # no TickTick in the demo
     # The sample jobs have no sessions: say the checkout fix is mid-turn and the rest are waiting.
     threads.mark_working = lambda rows, **_: [t | {"working": t["job"] == "D2", "alive": True} for t in rows]
+    threads._deliver = lambda *_a, **_k: None  # an answer goes nowhere: no chat to type it into
     threads.doing = lambda _pane: "Running the checkout tests, 31 of 50"
     tmp = Path(tempfile.mkdtemp(prefix="concierge-demo-"))
     threads.DB_FILE, app_api.MEDIA = tmp / "threads.db", tmp / "media"
@@ -185,7 +207,7 @@ def run(port: int = 8765) -> None:
         return {"state": state, "hosts": card["hosts"]}, NoLock() if state == "code" else None
     signin.attempt = attempt
     with threads.connect() as db:
-        seed(db, app_api.MEDIA)
+        seed(db, app_api.MEDIA, f"http://127.0.0.1:{port}")
     from concierge.web import dashboard, endpoints
 
     endpoints.SPAWN_ORIGINS |= {f"http://127.0.0.1:{port}", f"http://localhost:{port}"}
