@@ -70,6 +70,8 @@ const trim = s => s.replace(/\/$/, "");
 const page = {"/app": "app", "/tasks": "tasks", "/practice": "practice", "/review": "review", "": "sessions"}[
   trim(location.pathname).startsWith(B) ? trim(location.pathname).slice(B.length) : "?"] || trim(location.pathname);
 // The browser viewer gets every key itself; the panel still opens from More.
+// Inbox, Brief, Money: they have keys of their own (in Inbox, Enter sends and "a" archives).
+const guest = !["app", "tasks", "practice", "review", "sessions"].includes(page);
 const keyless = /^\/vault(\/|$)/.test(location.pathname.slice(B.length)) && location.pathname.startsWith(B);
 const area = () => page !== "app" ? page : /^#t=/.test(location.hash) ? "thread" : location.hash === "#settings" ? "settings"
   : location.hash === "#new" || /[?&](text|url|shared)/.test(location.search) ? "new" : "home";
@@ -125,7 +127,7 @@ function remark() {
 const NEVER = "[data-pgo],[data-mailsend],[data-mailretry],[data-bpay],[data-sibrowser],form[data-signin] *,#send,#go,#appbar *,#appbar-more *,#k-panel *,#keycfg *";
 const FINAL = /^(send|pay|checkout|buy|order now|sign in|log in|place order)\b/i;
 const messages = () => { try { return current?.messages || []; } catch { return []; } };  // app.html's thread on screen
-const plain = el => { const m = messages().find(m => String(m.id) === el.dataset.mid); return !!m && (!m.kind || m.kind === "close?"); };
+const plain = el => { const m = messages().find(m => String(m.id) === el.dataset.mid); return !!m && ["msg", "close?"].includes(m.kind || "msg"); };
 const label = b => (b.getAttribute("aria-label") || b.innerText || b.textContent || b.title || "").replace(/\s+/g, " ").trim().slice(0, 70) || b.title;
 const pressable = b => {
   if (b.matches(NEVER) || !/\p{L}/u.test(label(b))) return false;
@@ -249,7 +251,7 @@ function add(more) {
 // A button with no entry above, on screen now: in the panel under its own words, and keyable by them.
 function loose() {
   const here = area(), taken = new Set(OWN.filter(a => a.at === here && a.el).map(a => a.el()).filter(Boolean));
-  return $$(BUTTONS).filter(b => seen(b) && !taken.has(b) && !b.closest(".swipe, .t, dialog, #main > [data-mid]") && pressable(b))
+  return guest ? [] : $$(BUTTONS).filter(b => seen(b) && !taken.has(b) && !b.closest(".swipe, .t, dialog, #main > [data-mid]") && pressable(b))
     .map(b => ({id: `btn:${here}:${label(b)}`, name: label(b), at: here, el: () => b, fixed: !!b.closest("[data-mid]") || b.matches("[data-chat]"),
       more: b.closest("[data-mid]")?.textContent.slice(0, 200)}));
 }
@@ -298,6 +300,9 @@ async function pull() {
 const EDITS = "textarea, select, [contenteditable]:not([contenteditable=false]), input:not([type=checkbox]):not([type=radio]):not([type=button]):not([type=submit]):not([type=file])";
 let seq = "", timer;
 addEventListener("keydown", e => {
+  // On a guest page this runs before the page's own keys, so it never also acts on a key meant for the panel or for "g t".
+  const mineNow = () => { e.preventDefault(); if (guest) e.stopImmediatePropagation(); };
+  if (guest && dialog.open && !dialog.contains(e.target)) e.stopImmediatePropagation();
   if (keyless || e.defaultPrevented || e.isComposing || $("dialog[open], .lightbox, #appbar-more:not([hidden])")) return;
   const key = combo(e), t = e.target instanceof Element ? e.target : document.body, typing = !!t.closest(EDITS);
   if (!key) return;
@@ -307,15 +312,16 @@ addEventListener("keydown", e => {
   }
   if ((key === "Enter" || key === "Space") && t.closest("a, button, summary, label, [role=button]")) return;  // the focused button's own
   if (e.repeat && !/^(j|k|Up|Down)$/.test(key)) return;
-  const all = actions(), keys = resolve(all, mine), pressed = seq ? `${seq} ${key}` : key;
+  const all = actions(), keys = resolve(all, mine), before = seq, pressed = seq ? `${seq} ${key}` : key;
   clearTimeout(timer); seq = "";
   const live = all.filter(a => here(a) && !a.elsewhere);
   const hit = live.find(a => keys[a.id].includes(pressed));
-  if (hit) { if (can(hit)) { e.preventDefault(); run(hit); } return; }
+  if (hit && guest && hit.at === "any" && /^[^.?]$/.test(pressed)) return;  // single letters are the guest's
+  if (hit) { if (can(hit) || before) { mineNow(); if (can(hit)) run(hit); } return; }
   if (live.some(a => keys[a.id].some(k => k.startsWith(pressed + " ")))) {
-    e.preventDefault(); seq = pressed; timer = setTimeout(() => { seq = ""; }, 1500);
-  }
-});
+    mineNow(); seq = pressed; timer = setTimeout(() => { seq = ""; }, 1500);
+  } else if (before) mineNow();
+}, guest);
 // Moving by Tab selects the row too; a mouse click doesn't.
 addEventListener("focusin", e => {
   if (!(e.target instanceof Element) || e.target.closest(EDITS) || !e.target.matches(":focus-visible")) return;
@@ -351,8 +357,9 @@ style.textContent = `
   #k-list li > small { white-space:nowrap } #k-list li.off { opacity:.55 }
   kbd { font:12px/1 ui-monospace, monospace; padding:4px 6px; border:1px solid var(--line, #8884); border-radius:6px; background:var(--bg, Field); color:inherit; white-space:nowrap }
   #k-list button { all:unset; min-width:36px; min-height:36px; text-align:center; opacity:.45; cursor:pointer } #k-list button:hover, #k-list button:focus-visible { opacity:1 }
-  #keycfg ul { list-style:none; margin:0 0 12px; padding:0 } #keycfg li { display:flex; flex-wrap:wrap; align-items:center; gap:8px; min-height:44px; border-bottom:1px solid var(--line, #8884) }
-  #keycfg li > span { flex:1 1 9em } #keycfg h3 { margin:14px 0 2px; font-size:13px; color:var(--dim, GrayText) } #keycfg li button { min-height:36px; padding:4px 10px; font-size:13px }
+  @media (hover:none) { #k-list button { display:none } }
+  #keycfg ul { list-style:none; margin:0 0 12px; padding:0 } #keycfg li { display:flex; flex-wrap:wrap; align-items:center; gap:6px; min-height:44px; border-bottom:1px solid var(--line, #8884) }
+  #keycfg li > span { flex:1 1 7em } #main h2 { scroll-margin-top:72px } #keycfg h3 { margin:14px 0 2px; font-size:13px; color:var(--dim, GrayText) } #keycfg li button { min-height:36px; padding:4px 8px; font-size:13px }
   #keycfg input { box-sizing:border-box; padding:8px 10px; border:1px solid var(--line, #8884); border-radius:8px; background:var(--bg, Field); color:inherit; font-size:16px }
   #keycfg input[type=search] { width:100% } #keycfg li input { width:9em } #keycfg .warn { flex:1 0 100%; padding:0 0 8px }
   #keycfg { column-span:all }`;
@@ -392,6 +399,7 @@ function pick(i) {
 }
 box.addEventListener("input", () => { cursor = 0; draw(); if (opt.all) search(); });
 dialog.addEventListener("keydown", e => {
+  e.stopPropagation();  // a page's own keys never hear the panel's: in Inbox, Enter would send
   if (e.isComposing) return;
   const k = combo(e), n = shown.length;
   if (k === "Down" || k === "Up") { e.preventDefault(); if (n) point((cursor + (k === "Down" ? 1 : n - 1)) % n); }
@@ -418,7 +426,8 @@ function panel() {
   const mineHere = a => a.at === area();
   const all = actions().filter(a => !a.hide && (a.elsewhere || (here(a) && can(a))));
   const inCards = area() === "thread" ? rows().flatMap(d => inside(d).map(x => ({...x, more: d.textContent.slice(0, 300), area: d.textContent.trim().slice(0, 40) + "…"}))) : [];
-  show([...all.filter(mineHere), ...inCards, ...loose().filter(x => !Object.hasOwn(mine, x.id)), ...all.filter(a => !mineHere(a))], {all: true});
+  const general = a => a.id.startsWith("any.");  // New thread, Search: top until something is used more
+  show([...all.filter(general), ...inCards, ...all.filter(mineHere), ...loose().filter(x => !Object.hasOwn(mine, x.id)), ...all.filter(a => !mineHere(a) && !general(a))], {all: true});
   getThreads("").then(t => { threads = t; if (dialog.open && opt.all) draw(); }).catch(() => {});
 }
 function itemPanel(still = false) {
@@ -466,7 +475,7 @@ function list_() {
   const all = actions().filter(REGULAR), keys = resolve(actions(), mine), groups = new Map();
   rank(all, filter).forEach(a => groups.set(areaName(a), [...groups.get(areaName(a)) || [], a]));
   const row = a => `<li data-a="${esc(a.id)}"><span>${esc(a.name)}</span>` + (catching === a.id
-    ? `<input class="catch" value="${esc(draft)}" placeholder="Press keys" aria-label="New key for ${esc(a.name)}" autocapitalize="off" autocomplete="off"><button class="btn" data-do="save" ${draft ? "" : "disabled"}>Save</button><button class="btn ghost" data-do="cancel">Cancel</button>`
+    ? `<input class="catch" value="${esc(draft)}" placeholder="Press keys" aria-label="New key for ${esc(a.name)}" autocapitalize="off" autocomplete="off"><button class="btn" data-do="save" ${draft && !warn ? "" : "disabled"}>Save</button><button class="btn ghost" data-do="cancel">Cancel</button>`
       + (warn ? `<small class="warn" role="alert">${esc(warn.text)} ${warn.swap ? `<button class="btn ghost" data-do="swap">Swap</button>` : ""}</small>` : "")
     : `${caps(keys[a.id]) || "<small>no key</small>"} <button class="btn ghost" data-do="change" aria-label="Change the key for ${esc(a.name)}">Change</button>`
       + (keys[a.id]?.length ? `<button class="btn ghost" data-do="clear" aria-label="Clear the key for ${esc(a.name)}">Clear</button>` : "")
@@ -539,7 +548,7 @@ function keepUp() {
   if (a && here(a) && can(a)) { clear(); run(a); }
 }
 document.head.append(style);
-new MutationObserver(m => { if (m.some(x => !dialog.contains(x.target))) tick(); }).observe(document.body, {childList: true, subtree: true});
+new MutationObserver(m => { if (m.some(x => !dialog.contains(x.target))) tick(); }).observe(document.documentElement, {childList: true, subtree: true});
 addEventListener("hashchange", tick);
 addEventListener("storage", e => { if (e.key === "keys") { mine = read("keys", {}).keys || {}; settings(true); } });
 window.conciergeKeys = {add, panel, item: itemPanel, help};
