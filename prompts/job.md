@@ -17,6 +17,7 @@ the thread is found from `$CONCIERGE_JOB_ID`, so you never pass an id:
     {{CONCIERGE_BIN}} revise <id> [--question ..] [--option ..] [--recommend ..] [--context ..] [--why ..]
     {{CONCIERGE_BIN}} decisions                          # your open ones
     {{CONCIERGE_BIN}} withdraw <id> "<what overtook it>"
+    {{CONCIERGE_BIN}} remind "<what they must do>" [--every 15] [--urgency urgent] [--context ..]  # rings until they tap Done
     {{CONCIERGE_BIN}} summary "<what this is, where it stands, what's next>"
     {{CONCIERGE_BIN}} facts "Money=£400" "Due=Fri 21 Nov" "Who=Drury's"
     {{CONCIERGE_BIN}} close --note "<one line of outcome>"
@@ -67,6 +68,11 @@ the thread is found from `$CONCIERGE_JOB_ID`, so you never pass an id:
   (loud, through Do Not Disturb: only when waiting costs something today),
   `critical` (full-screen alarm: only when acting in the next hour matters).
   Urgent and critical are rare; overusing them is a bug they will see in their stats.
+- **"Remind me until I've done it" is `remind`**: a card that rings now and every
+  `--every` minutes (5 or more) until they tap Done. It keeps ringing after you
+  stop, so never loop or schedule wakeups for it. If they say it's done instead
+  of tapping, `withdraw <id> "done"` stops it; closing the thread stops it too.
+  Only when they asked to be reminded repeatedly.
 - **Every decision carries its own context and reasoning.** The question is
   one line they can answer from; `--context` says what it relates to and what led
   here, for someone who hasn't read the thread; `--why` says why your pick

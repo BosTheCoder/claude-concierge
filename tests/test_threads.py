@@ -451,3 +451,35 @@ def test_what_they_send_reopens_a_closed_thread_but_not_now_leaves_it(db, clock)
     threads.close(db, th["id"])
     threads.answer(db, asks[1], "Y", submitter=quiet)
     assert status() == "open"
+
+
+def test_a_reminder_rings_until_answered(db, clock):
+    out, sender = sent_alarms()
+    th = threads.find_or_create(db, job="A6", title="Card", pane="concierge:A6")
+    mid = threads.remind(db, th, "Give Yohn the card", every=15, sender=sender)
+    rings = []
+    for m in (5, 10, 15, 20, 25, 30):
+        clock["now"] = WED_NOON + timedelta(minutes=m, seconds=-20 * (m > 5))  # ticks drift
+        before = len(out)
+        threads.tick(db, sender=sender)
+        rings += [m] * (len(out) - before)
+    assert rings == [15, 30]
+    threads.answer(db, mid, "Done", submitter=lambda *_: None)
+    clock["now"] = WED_NOON + timedelta(hours=1)
+    n = len(out)
+    threads.tick(db, sender=sender)
+    assert len(out) == n
+
+
+def test_a_reminder_stops_when_set_aside_or_its_thread_closes(db, clock):
+    out, sender = sent_alarms()
+    th = threads.find_or_create(db, job="A6", title="Card", pane="concierge:A6")
+    mid = threads.remind(db, th, "Give Yohn the card", every=15, sender=sender)
+    threads.park(db, mid, "Set aside")
+    clock["now"] = WED_NOON + timedelta(hours=1)
+    threads.tick(db, sender=sender)
+    threads.remind(db, th, "Another", every=15, sender=sender)
+    threads.close(db, th["id"])
+    clock["now"] = WED_NOON + timedelta(hours=2)
+    threads.tick(db, sender=sender)
+    assert len(out) == 2

@@ -8,6 +8,7 @@ a job never passes an id. What each one looks like in the app: [cards.md](cards.
 | `concierge post "<text>" [--urgency fyi\|needs\|urgent\|critical]` | a message in the job's thread (`--image`, `--card`) |
 | `concierge ask "<question>" --option A --option B --recommend A` | a decision as buttons (`--context`, `--why`, `--card`, `--image`, `--browser`) |
 | `concierge revise <id>` / `withdraw <id> "<why>"` / `decisions` | keep open decisions current |
+| `concierge remind "<text>" [--every 15] [--urgency urgent]` | a card that rings every 15 minutes until you tap Done |
 | `concierge summary "<text>"` | what you read first when you open the thread |
 | `concierge facts "Money=£400" "Due=Fri"` | the facts card |
 | `concierge draft <gmail-draft-id>` | an email card |

@@ -158,6 +158,28 @@ def ask_cmd(
     _nudge_summary(th)
 
 
+@app.command("remind")
+def remind_cmd(
+    text: str = typer.Argument(..., help='What they must do: "Give Yohn the card"'),
+    every: int = typer.Option(15, help="Minutes between rings, 5 or more"),
+    urgency: str = typer.Option("urgent", help="needs | urgent | critical"),
+    context: str = typer.Option(None, help="Anything they need to do it"),
+    thread: str = typer.Option(None),
+):
+    """Ring their phone now and every --every minutes until they tap Done. It keeps ringing after your job
+    stops. If they tell you it's done instead of tapping, `concierge withdraw <id> "done"` stops it."""
+    from concierge.app import threads
+
+    with threads.connect() as db:
+        th = _open_thread(db, thread)
+        try:
+            mid = threads.remind(db, th, text, every=every, urgency=urgency, context=context)
+        except ValueError as exc:
+            raise typer.BadParameter(str(exc)) from exc
+    typer.echo(f"reminding in thread {th['id']} every {every} min (decision {mid}) until they tap Done")
+    _nudge_summary(th)
+
+
 @app.command("draft")
 def draft_cmd(
     draft_id: str = typer.Argument(..., help="The Gmail draft id (gdraft list shows it)"),

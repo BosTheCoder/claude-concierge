@@ -31,6 +31,7 @@ DB_FILE = config.REPO / "state" / "threads.db"
 LEVELS = ("fyi", "needs", "urgent", "critical")
 QUIET_DAYS = 3
 CARDS = ("draft", "chat", "basket", "form", "pay", "signin")  # an email / a chat message they edit and send themselves / a basket they choose / a form page they check / a payment / a site to sign in to
+REMIND_OPTIONS = ("Done", "Stop reminding me")
 UNDO_SECONDS = 10  # their answer waits this long before it goes to the job, so Undo can take it back quietly
 # The facts card has the same rows on every thread, in this order. A job that wants
 # another row is told these; anything else belongs in the summary.
@@ -82,7 +83,8 @@ def connect(path: Path | None = None) -> sqlite3.Connection:
     db.execute("PRAGMA journal_mode=WAL")
     db.executescript(SCHEMA)
     for table, col in (("threads", "summary"), ("messages", "context"), ("messages", "why"), ("messages", "revised"),
-                       ("messages", "ref"), ("messages", "body"), ("messages", "cards"), ("messages", "retry")):
+                       ("messages", "ref"), ("messages", "body"), ("messages", "cards"), ("messages", "retry"),
+                       ("messages", "every"), ("messages", "rang")):
         if col not in {c["name"] for c in db.execute(f"PRAGMA table_info({table})")}:
             db.execute(f"ALTER TABLE {table} ADD COLUMN {col} TEXT")
     if "read_upto" not in {c["name"] for c in db.execute("PRAGMA table_info(threads)")}:
@@ -703,6 +705,35 @@ def _unpark(db, msg_id: int) -> None:
                "WHERE id=? AND answered_by='parked'", (msg_id,))
 
 
+def remind(db, thread: sqlite3.Row, text: str, *, every: int, urgency: str = "urgent", context: str | None = None,
+           sender=None) -> int:
+    """A card that rings again every `every` minutes until they answer it. The tick rings it, not the job,
+    so it keeps going after the job has stopped, or the PC has restarted."""
+    if every < 5:
+        raise ValueError("the tick is every 5 minutes: --every must be 5 or more")
+    if urgency == "fyi":
+        raise ValueError("fyi never rings: use needs, urgent or critical")
+    mid = post(db, thread, text, urgency=urgency, options=list(REMIND_OPTIONS), context=context, sender=sender)
+    db.execute("UPDATE messages SET every=?, rang=? WHERE id=?", (str(every), _iso(now()), mid))
+    return mid
+
+
+def _ring_reminders(db, t: datetime, *, sender=None) -> list[str]:
+    """Not now, an answer, a withdrawal or closing the thread stops it. A mode that holds it stays quiet
+    and lets it out once at the end, like any other alert."""
+    said = []
+    for m in db.execute("SELECT m.* FROM messages m JOIN threads th ON th.id=m.thread WHERE m.every IS NOT NULL "
+                        "AND m.answer IS NULL AND m.held=0 AND th.status='open' ORDER BY m.id").fetchall():
+        # The slack is for a tick that lands a little early: 15 minutes must not become 20.
+        if t - datetime.fromisoformat(m["rang"]) < timedelta(minutes=int(m["every"]), seconds=-90):
+            continue
+        db.execute("UPDATE messages SET rang=? WHERE id=?", (_iso(t), m["id"]))
+        thread = db.execute("SELECT * FROM threads WHERE id=?", (m["thread"],)).fetchone()
+        _alert(db, thread, m["id"], m["urgency"], m["text"], sender=sender)
+        said.append(f"reminded {m['id']}")
+    return said
+
+
 def withdraw(db, msg_id: int, why: str) -> None:
     """The job takes back a decision it no longer needs: overtaken by a newer one, or by events.
     It leaves their list; the history keeps it, with why."""
@@ -966,6 +997,7 @@ def tick(db, *, at: datetime | None = None, sender=None) -> str:
                     thread_url(top["thread"]) if len(release) == 1 else f"{config.SETTINGS.app.base_url}/app",
                     at=t, sender=sender)
         said.append(f"released {len(release)} held")
+    said += _ring_reminders(db, t, sender=sender)
     # An answer whose worker died in its undo window (dashboard restart) still goes.
     for m in db.execute("SELECT id FROM messages WHERE state='held' AND answered_at < ?",
                         (_iso(t - timedelta(seconds=UNDO_SECONDS * 3)),)).fetchall():
