@@ -436,3 +436,18 @@ def test_home_sorts_by_latest_reply_and_counts_replies_and_decisions(db, clock):
     threads.revise(db, asked[0], text="a, now?")
     threads.revise(db, asked[1], text="b, now?")
     assert order("latest")[0] == "Stale" and order("oldest")[0] == "Newer"
+
+
+def test_what_they_send_reopens_a_closed_thread_but_not_now_leaves_it(db, clock):
+    quiet = lambda *_: None
+    th = threads.find_or_create(db, job="A1", title="Pay page", pane="p")
+    asks = [threads.post(db, th, q, options=["Y", "N"], sender=quiet) for q in ("a?", "b?")]
+    status = lambda: threads.detail(db, th["id"])["status"]
+    threads.close(db, th["id"])
+    threads.set_aside(db, asks[0], submitter=quiet)
+    assert status() == "closed"
+    threads.say(db, th["id"], "one more change", submitter=quiet)
+    assert status() == "open"
+    threads.close(db, th["id"])
+    threads.answer(db, asks[1], "Y", submitter=quiet)
+    assert status() == "open"

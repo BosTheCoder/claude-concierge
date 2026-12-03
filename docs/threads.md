@@ -86,7 +86,7 @@ Closed, until then, so its last word can't vanish into Closed threads unseen.
 
 ## Closing quiet threads in bulk
 
-The home list's "Nothing needed" row closes every open thread that needs nothing from you, at any age or only those quiet 1, 3, 7 or 14 days; a second tap confirms. A thread whose Claude is mid-turn stays open, and a job that posts later reopens its thread.
+The home list's "Nothing needed" row closes every open thread that needs nothing from you, at any age or only those quiet 1, 3, 7 or 14 days; a second tap confirms. A thread whose Claude is mid-turn stays open, and a job that posts later reopens its thread. So does anything you send the job from the app (a message, a decision, a card); Not now doesn't.
 
 ## Alerts
 

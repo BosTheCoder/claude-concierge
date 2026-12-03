@@ -5,6 +5,8 @@ afterwards, on the commit where each stage was complete.
 
 ## Unreleased
 
+- **A closed thread reopens when you use it.** Sending a message, answering a decision or sending a card in a closed thread opens it again straight away, instead of showing *Working · Closed*. Not now leaves it closed.
+- **Photos and Paste.** Next to 📎, 🖼️ opens the phone's photos and 📋 (phones only) adds the picture you copied.
 - **Sort the home list, and see the counts without opening a thread.** The list now puts the latest reply first (a reply is something Claude said: your own message, or a rewritten summary, doesn't move a thread). Sort has two more: *Decisions first* (the old order) and *Oldest decision*, for clearing stale ones. Each row shows *3 new* since you last opened it, how many replies there have been and how many decisions are open. The Decisions filter shows the total. Mark read is on every row with something new, FYI included.
 - **What you haven't seen in a thread.** A thread still opens at the bottom, but if newer messages are above the screen a blue *↑ 4 new* sits under the summary: tap it to go to the oldest one, ✕ to say you've seen them all. A *New* line marks where they start, and messages that arrive while you're scrolled up show as *↓ 2 new* (with none, *↓ Latest* takes you back down). A message counts as seen once its top has been on screen, kept on the server so it's the same on every device. Replaces the "New message ↓" chip.
 - **Markdown.** Bold, links, bullets, numbered lines, headings and code in anything a job writes now show formatted, on every card and message. They used to show as raw `**` and `[text](url)`. Emails and chats from other people stay exactly as written.

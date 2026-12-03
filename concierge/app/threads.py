@@ -242,7 +242,10 @@ def _deliver(pane: str | None, text: str, *, mid: int = 0, choice: str | None = 
 
 def _tell(db, thread: sqlite3.Row, msg_id: int, body: str, *, ok: str | None = "picked", submitter=None) -> str | None:
     """Deliver what row `msg_id` tells the job and record how it went. A failure keeps the body, so the
-    next delivery to this thread sends it first: they never have to notice a tap went nowhere (H0, 2026-11-28)."""
+    next delivery to this thread sends it first: they never have to notice a tap went nowhere (H0, 2026-11-28).
+    It sets the job working again, so a closed thread reopens; a Not now (`ok` None) asks for nothing, so it doesn't."""
+    if ok:
+        db.execute("UPDATE threads SET status='open', closed=NULL WHERE id=? AND status='closed'", (thread["id"],))
     with _pane_lock(thread["pane"]):
         problem = _catch_up(db, thread, submitter)  # earlier misses first, or this would overtake them
         if not problem:

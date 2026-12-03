@@ -156,7 +156,7 @@
   .thumbs span { position:relative; } .thumbs img { width:72px; height:72px; object-fit:cover; border-radius:8px; border:1px solid var(--line); display:block; }
   .thumbs i { width:72px; height:72px; border-radius:8px; border:1px solid var(--line); display:flex; align-items:center; justify-content:center;
     font-style:normal; font-size:11px; padding:4px; text-align:center; overflow:hidden; overflow-wrap:anywhere; background:var(--card); }
-  .composer .thumbs { flex-basis:100%; margin:0 0 4px; } .composer .clip { align-self:center; cursor:pointer; font-size:20px; padding:0 2px; }
+  .composer .thumbs { flex-basis:100%; margin:0 0 4px; } .composer .clip { align-self:center; cursor:pointer; font-size:20px; padding:6px 0; border:0; background:none; line-height:1; }
   .thumbs button { position:absolute; top:-6px; right:-6px; width:22px; height:22px; border-radius:50%; border:0; background:var(--ink); color:var(--card); cursor:pointer; line-height:22px; padding:0; }
   .gal { display:flex; gap:6px; overflow-x:auto; scroll-snap-type:x mandatory; margin:8px 0; white-space:normal; scrollbar-width:none; }
   .gal img { height:260px; max-width:85%; flex:none; object-fit:cover; scroll-snap-align:start; border-radius:8px; background:var(--line); cursor:zoom-in; }
@@ -475,7 +475,7 @@ async function thread(id, quiet) {
     ${factsCard(t.facts)}
     ${factsCard(t.other_facts)}
     <div class="chat">${flow.map((m, i) => (i === line ? `<div class="newline">New</div>` : "") + msg(m).replace('<div class="msg ', `<div data-mid="${m.id}"${fade(i)} class="msg ${i < fresh ? "old " : ""}`)).join("")}</div>
-    ${t.status === "closed" ? `<p class="muted">Closed. Reopen to carry on.</p>` : ""}
+    ${t.status === "closed" ? `<p class="muted">Closed. Send a message to reopen it.</p>` : ""}
     ${open.filter(m => m.kind !== "close?").length > 1 ? `<div class="askrow"><button class="btn ghost" id="asideall">Not now on all ${open.filter(m => m.kind !== "close?").length}</button></div>` : ""}
     ${open.map(m => `<div data-mid="${m.id}">${card(m)}</div>`).join("")}
     <div id="sheet"></div>`;
@@ -484,8 +484,8 @@ async function thread(id, quiet) {
   $("#main").querySelectorAll(".msg.old").forEach(m => m.onclick = () => m.classList.add("lit"));
   $("#main").querySelectorAll("details.why").forEach(d => d.ontoggle = () => d.open ? folds.add(d.dataset.k) : folds.delete(d.dataset.k));
   if (!$(".composer")) { document.body.insertAdjacentHTML("beforeend",
-    `<div class="composer"><div class="thumbs" id="saythumbs"></div><label class="clip" aria-label="Attach files">📎<input type="file" id="saypick" multiple hidden></label><textarea id="say" rows="1" placeholder="Message, or / for a skill"></textarea><button class="btn" id="send">Send</button></div>`);
-    slashMenu($("#say")); sayFiles = attacher($("#say"), document.body, $("#saythumbs"), $("#saypick")); }
+    `<div class="composer"><div class="thumbs" id="saythumbs"></div>${attachBtns("clip", false)}<textarea id="say" rows="1" placeholder="Message, or / for a skill"></textarea><button class="btn" id="send">Send</button></div>`);
+    slashMenu($("#say")); sayFiles = attacher($("#say"), document.body, $("#saythumbs"), $(".composer")); }
   $("#say").value = draft;
   $("#send").onclick = () => send(); $("#say").oninput = e => { e.target.style.height = "auto"; e.target.style.height = e.target.scrollHeight + "px"; };
   $("#floor").onclick = () => act("floor", {floor: t.floor ? null : "fyi"});
@@ -629,11 +629,11 @@ function capture() {
   const shared = [p.get("title"), p.get("text"), p.get("url")].filter(Boolean).join("\n");
   $("#main").innerHTML = `<div id="usage"></div><textarea class="capture" id="cap" placeholder="What do you need? (tap the mic on the keyboard to talk; paste or drop files)">${esc(shared)}</textarea>
     <div class="thumbs" id="thumbs"></div>
-    <p><button class="btn" id="go">Start</button> <label class="btn ghost">📎 Attach<input type="file" id="pick" multiple hidden></label></p>`;
+    <p><button class="btn" id="go">Start</button> ${attachBtns("btn ghost", true)}</p>`;
   history.replaceState(null, "", location.pathname + location.hash);
   $("#cap").focus(); slashMenu($("#cap"));
   api("usage").then(u => $("#usage") && ($("#usage").innerHTML = usageCard(u)), () => {});
-  const att = attacher($("#cap"), $("#main"), $("#thumbs"), $("#pick"));
+  const att = attacher($("#cap"), $("#main"), $("#thumbs"), $("#main"));
   if (p.has("shared")) sharedIn(att);
   $("#go").onclick = async () => {
     const text = $("#cap").value.trim(), files = att.list(), to = $("#to")?.value; if (!text && !files.length) return;
@@ -667,7 +667,8 @@ async function sharedIn(att) {
 
 // Attachments for a text box: paste, drop or 📎, any kind of file, up to 10 and about 28 MB in all
 // (the server takes 40 MB of base64). Images are shrunk (shrink); everything else goes as it is.
-function attacher(ta, zone, thumbs, pick) {
+// The buttons (attachBtns) are found in `bar`.
+function attacher(ta, zone, thumbs, bar) {
   const files = [];  // {name, data: a data: URL, img}, in the order they added them
   const draw = () => { thumbs.innerHTML = files.map((f, i) => `<span>${f.img ? `<img src="${f.data}" alt="${esc(f.name)}">` : `<i>${esc(f.name)}</i>`}<button data-rm="${i}" aria-label="Remove ${esc(f.name)}">×</button></span>`).join("");
     thumbs.querySelectorAll("[data-rm]").forEach(b => b.onclick = () => { files.splice(+b.dataset.rm, 1); draw(); }); };
@@ -682,12 +683,29 @@ function attacher(ta, zone, thumbs, pick) {
     }
     draw();
   };
-  pick.onchange = e => { add([...e.target.files]); e.target.value = ""; };
+  bar.querySelectorAll("[data-pick]").forEach(p => p.onchange = e => { add([...e.target.files]); e.target.value = ""; });
+  const paste = bar.querySelector("[data-paste]");
+  if (paste) paste.onclick = async () => {
+    try {
+      const imgs = [];
+      for (const it of await navigator.clipboard.read()) {
+        const type = it.types.find(t => t.startsWith("image/"));
+        if (type) imgs.push(new File([await it.getType(type)], `pasted.${type.split("/")[1].replace("jpeg", "jpg")}`, {type}));
+      }
+      imgs.length ? await add(imgs) : toast("No picture copied");
+    } catch (e) { toast(e.name === "NotAllowedError" ? "Allow the clipboard for this site to paste" : "Couldn't paste that"); }
+  };
   ta.onpaste = e => { const fs = [...e.clipboardData.files]; if (fs.length) { e.preventDefault(); add(fs); } };
   zone.ondragover = e => e.preventDefault();
   zone.ondrop = e => { e.preventDefault(); add([...e.dataTransfer.files]); };
   return {add, list: () => files.map(({name, data}) => ({name, data})), clear: () => { files.length = 0; draw(); }};
 }
+// Photos only (Android opens its photo picker straight away), any file, and on a phone Paste: a phone's own
+// Paste puts only text in a text box, so the button reads the copied picture itself.
+const attachBtns = (cls, words) => `<label class="${cls}" aria-label="Add photos">🖼️${words ? " Photos" : ""}<input type="file" accept="image/*" data-pick multiple hidden></label>`
+  + (words ? " " : "") + `<label class="${cls}" aria-label="Attach files">📎${words ? " Files" : ""}<input type="file" data-pick multiple hidden></label>`
+  + (navigator.clipboard?.read && matchMedia("(pointer: coarse)").matches
+    ? (words ? " " : "") + `<button type="button" class="${cls}" data-paste aria-label="Paste picture">📋${words ? " Paste" : ""}</button>` : "");
 const readURL = b => new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = no; r.readAsDataURL(b); });
 
 // An image as {name, data: a data: URL, img}. Small ones go as they are (screenshots stay sharp); big photos are
