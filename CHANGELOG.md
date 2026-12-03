@@ -5,6 +5,7 @@ afterwards, on the commit where each stage was complete.
 
 ## Unreleased
 
+- **What you haven't seen in a thread.** A thread still opens at the bottom, but if newer messages are above the screen a blue *↑ 4 new* sits under the summary: tap it to go to the oldest one, ✕ to say you've seen them all. A *New* line marks where they start, and messages that arrive while you're scrolled up show as *↓ 2 new* (with none, *↓ Latest* takes you back down). A message counts as seen once its top has been on screen, kept on the server so it's the same on every device. Replaces the "New message ↓" chip.
 - **Markdown.** Bold, links, bullets, numbered lines, headings and code in anything a job writes now show formatted, on every card and message. They used to show as raw `**` and `[text](url)`. Emails and chats from other people stay exactly as written.
 - **Sign-in card.** `concierge signin --browser <tab>` asks for a username and password on your phone, types them into the site in the shared browser and presses its button, with the tab locked away from the job meanwhile. A code the site asks for is a second card. Nothing you type is saved or told to the job. Needs `[app] browser_state` (see `concierge.example.toml`) and a job browser connection that has the lock.
 - **Payments are logged.** `concierge paid --amount --to --what` records a charge that went through, on the thread it belongs to. Jobs are told to run it after every payment, including ones you made yourself, so a bank line can be matched to what it bought.

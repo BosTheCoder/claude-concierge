@@ -386,3 +386,23 @@ def test_a_closed_thread_stays_on_the_list_until_its_last_word_is_read(db, clock
     assert row["id"] == th["id"] and row["needs"] == "unread"
     threads.mark_read(db, th["id"])
     assert threads.home(db) == [] and threads.home(db, closed=True)[0]["needs"] == "nothing"
+
+
+def test_opening_a_thread_reads_it_but_only_scrolling_makes_it_seen(db, clock, monkeypatch, tmp_path):
+    from concierge.web import app_api
+
+    monkeypatch.setattr(threads, "DB_FILE", tmp_path / "t.db")
+    monkeypatch.setattr(app_api.usage, "get", lambda: None)
+    monkeypatch.setattr(threads, "mark_working", lambda rows: rows)
+    th = threads.find_or_create(db, job="A1", title="Plan", pane="p")
+    for i in range(3):
+        threads.post(db, th, f"step {i}", urgency="needs", sender=lambda *_: None)
+    ids = [m["id"] for m in threads.detail(db, th["id"])["messages"]]
+    assert app_api.get(f"/api/threads/{th['id']}", {})[0] == 200
+    d = threads.detail(db, th["id"])
+    assert d["needs"] == "nothing" and d["seen_upto"] < ids[0]
+    for upto in (ids[1], ids[0]):  # an older device's late report doesn't undo it
+        assert app_api.post(f"/api/threads/{th['id']}/seen", {"upto": upto})[0] == 200
+    assert threads.detail(db, th["id"])["seen_upto"] == ids[1]
+    assert app_api.post(f"/api/threads/{th['id']}/read", {})[0] == 200
+    assert threads.detail(db, th["id"])["seen_upto"] == ids[2]

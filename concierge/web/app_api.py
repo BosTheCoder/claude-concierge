@@ -342,6 +342,9 @@ def post(path: str, body: dict, *, lock=None, finish=None) -> tuple[int, dict]:
             return 404, {"ok": False, "error": "no such thread"}
         if action == "read":  # Mark read from the home list, without opening it
             threads.mark_read(db, tid)
+            threads.mark_seen(db, tid)
+        elif action == "seen":  # how far they've scrolled
+            threads.mark_seen(db, tid, int(body["upto"]))
         elif action == "say":
             about = int(body["about"]) if body.get("about") is not None else None
             files = save_files(body.get("files"))

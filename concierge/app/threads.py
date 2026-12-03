@@ -92,6 +92,11 @@ def connect(path: Path | None = None) -> sqlite3.Connection:
         db.execute("UPDATE threads SET read_upto=COALESCE((SELECT MAX(id) FROM messages m WHERE m.thread=threads.id "
                    "AND (m.author='me' OR m.answer IS NOT NULL OR (threads.status='closed' AND threads.closed < ?))), 0)",
                    (_iso(now() - timedelta(days=1)),))
+    if "seen_upto" not in {c["name"] for c in db.execute("PRAGMA table_info(threads)")}:
+        # Opening a thread marks it read, but lands at the bottom: this is how far they've really scrolled,
+        # for "↑ 4 new" in the app. Threads that existed before it start with nothing new.
+        db.execute("ALTER TABLE threads ADD COLUMN seen_upto INTEGER NOT NULL DEFAULT 0")
+        db.execute("UPDATE threads SET seen_upto=read_upto")
     return db
 
 
@@ -198,6 +203,12 @@ def reopen(db, thread_id: int) -> None:
 def mark_read(db, thread_id: int, upto: int | None = None) -> None:
     """They've seen the thread up to message `upto` (default: all of it), so it stops asking to be read."""
     db.execute("UPDATE threads SET read_upto=MAX(read_upto, COALESCE(?, (SELECT MAX(id) FROM messages WHERE thread=?), 0)) "
+               "WHERE id=?", (upto, thread_id, thread_id))
+
+
+def mark_seen(db, thread_id: int, upto: int | None = None) -> None:
+    """Every message up to `upto` (default: all of them) has been on their screen."""
+    db.execute("UPDATE threads SET seen_upto=MAX(seen_upto, COALESCE(?, (SELECT MAX(id) FROM messages WHERE thread=?), 0)) "
                "WHERE id=?", (upto, thread_id, thread_id))
 
 
@@ -904,7 +915,7 @@ def detail(db, thread_id: int) -> dict:
             for m in db.execute("SELECT * FROM messages WHERE thread=? ORDER BY id", (thread_id,))]
     d = delegation_for(db, thread_id)
     facts = json.loads(row["facts"])
-    return {**summary(db, row), "summary": row["summary"],
+    return {**summary(db, row), "summary": row["summary"], "seen_upto": row["seen_upto"],
             # Standard rows first, in order; rows set before FACT_KEYS existed come after.
             "facts": {k: facts[k] for k in FACT_KEYS if k in facts},
             "other_facts": {k: v for k, v in facts.items() if k not in FACT_KEYS}, "messages": msgs,

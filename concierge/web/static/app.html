@@ -102,7 +102,14 @@
   .chat { padding-bottom:6px; }
   .msg.old { opacity:var(--fade, 1); transition:opacity .25s; }
   .reading .msg.old, .msg.old.lit { opacity:1; }
-  .newchip { position:fixed; left:50%; transform:translateX(-50%); bottom:calc(var(--appbar, 0px) + env(safe-area-inset-bottom) + 76px); z-index:6; border-radius:99px; box-shadow:0 4px 14px #0008; }
+  .newchip { position:fixed; left:50%; transform:translateX(-50%); z-index:6; display:flex; overflow:hidden; border-radius:99px;
+    background:var(--blue); box-shadow:0 4px 14px #0008; }
+  .newchip button { background:none; border:0; color:#0e1116; font-size:14px; font-weight:600; min-height:40px; padding:0 14px; white-space:nowrap; cursor:pointer; }
+  .newchip button + button { padding-left:4px; }
+  .newchip.quiet { background:var(--card); border:1px solid var(--line); } .newchip.quiet button { color:var(--ink); }
+  #newdown { bottom:calc(var(--appbar, 0px) + env(safe-area-inset-bottom) + 76px); }
+  .newline { display:flex; align-items:center; gap:10px; margin:14px 0 6px; color:var(--blue); font-size:13px; font-weight:600; }
+  .newline::before, .newline::after { content:""; flex:1; border-top:1px solid var(--blue); opacity:.5; }
   .msg { max-width:88%; margin:8px 0; padding:8px 11px; border-radius:12px; background:var(--card); border:1px solid var(--line);
     white-space:pre-wrap; overflow-wrap:anywhere; }
   .msg.me { margin-left:auto; background:var(--me); border-color:#2b4c78; }
@@ -371,20 +378,52 @@ async function home(quiet) {
 }
 
 // --- a thread ---------------------------------------------------------------------------
-let current = null, lastSig = "", pinOpen = false, prevCount = 0, aboutId = null;
+let current = null, lastSig = "", pinOpen = false, aboutId = null;
 const KEEP = 4;  // messages at the bottom of a thread shown at full strength; older ones fade
-// "New message ↓": something arrived while they were scrolled up reading.
-function newChip() {
-  if ($("#newchip")) return;
-  document.body.insertAdjacentHTML("beforeend", `<button class="btn newchip" id="newchip">New message ↓</button>`);
-  $("#newchip").onclick = () => { scrollTo({top: document.documentElement.scrollHeight, behavior: "smooth"}); $("#newchip").remove(); };
+// What they haven't seen yet. A message is seen once its top has been on screen (so the start of a long one counts).
+// "↑ 4 new" goes to the oldest one above, "↓" to the bottom; the server keeps how far they've got.
+let seenIds = new Set(), seenUpto = 0, lineAt = null, lineDue = false, holdUntil = 0, seenTimer = null, stick = true;
+const unseen = () => current.messages.filter(m => m.author !== "me" && m.answered_by !== "me" && m.id > seenUpto && !seenIds.has(m.id));
+const allSeen = () => { unseen().forEach(m => seenIds.add(m.id)); looked(); };
+const toBottom = () => { stick = true; scrollTo(0, document.documentElement.scrollHeight); };
+function chip(id, text, go, {quiet, clear} = {}) {
+  let el = $("#" + id);
+  if (!text) { el?.remove(); return; }
+  if (!el) { document.body.insertAdjacentHTML("beforeend", `<div class="newchip" id="${id}"><button></button>${clear ? `<button aria-label="Mark all as seen">✕</button>` : ""}</div>`); el = $("#" + id); }
+  const [b, x] = el.children;
+  b.textContent = text; b.onclick = go; if (x) x.onclick = clear;
+  el.classList.toggle("quiet", !!quiet);
+  return el;
 }
-// Scrolled well up: they're reading history on purpose, so it comes back to full strength.
-addEventListener("scroll", () => {
+function looked() {
   const up = document.documentElement.scrollHeight - innerHeight - scrollY;
+  // Scrolled well up: they're reading history on purpose, so it comes back to full strength.
   document.body.classList.toggle("reading", up > 240);
-  if (up < 80) $("#newchip")?.remove();
-}, {passive: true});
+  if (!current || !$(".composer") || document.visibilityState !== "visible") return;
+  const top = Math.max($("header").getBoundingClientRect().bottom, $("#pin")?.getBoundingClientRect().bottom || 0);
+  const end = $(".composer").getBoundingClientRect().top, ids = new Set(unseen().map(m => m.id)), above = [];
+  let below = 0;
+  $("#main").querySelectorAll("[data-mid]").forEach(el => {
+    const id = +el.dataset.mid, y = el.getBoundingClientRect().top;
+    if (!ids.has(id)) return;
+    if (y < top) above.push(el);
+    else if (y > end - 24) below++;
+    else if (Date.now() > holdUntil) seenIds.add(id);  // just opened: photos still loading move things about
+  });
+  const el = chip("newup", above.length && `↑ ${above.length} new`, () => {
+    stick = false; scrollTo(0, scrollY + above[0].getBoundingClientRect().top - top - 60); }, {clear: allSeen});
+  if (el) el.style.top = top + 8 + "px";
+  chip("newdown", below ? `↓ ${below} new` : up > 240 && "↓ Latest", () => { allSeen(); toBottom(); }, {quiet: !below});
+  const left = unseen().map(m => m.id), upto = left.length ? Math.min(...left) - 1 : Math.max(0, ...current.messages.map(m => m.id));
+  if (upto > seenUpto) {
+    seenUpto = upto; clearTimeout(seenTimer);
+    const id = current.id;
+    seenTimer = setTimeout(() => api(`threads/${id}/seen`, {upto}).catch(() => {}), 500);
+  }
+}
+addEventListener("scroll", looked, {passive: true});
+addEventListener("resize", looked);
+for (const ev of ["touchmove", "wheel"]) addEventListener(ev, () => stick = false, {passive: true});  // a photo loading late mustn't pull them back down
 async function thread(id, quiet) {
   let t;
   try { t = await api(`threads/${id}`); } catch (e) { $("#main").innerHTML = `<p class="muted">${esc(e.message)}</p>`; return; }
@@ -393,9 +432,10 @@ async function thread(id, quiet) {
     Object.assign(m, {answer: offline[m.id].choice, answered_by: "me", answered_at: offline[m.id].at, state: "offline"});
   if (quiet && lastSig && document.activeElement?.closest(".pcard")) return;  // typing on a card: a redraw would close the keyboard
   const sig = JSON.stringify([t.messages, t.facts, t.summary, t.status, t.floor, t.delegation, t.working, t.alive, t.usage]);
-  if (quiet && sig === lastSig) return;
-  if (!current || current.id !== t.id) { pinOpen = false; prevCount = 0; aboutId = null; }
-  lastSig = sig; current = t;
+  if (quiet && sig === lastSig) { lineDue = false; return; }
+  if (!current || current.id !== t.id) { pinOpen = false; aboutId = null; seenIds = new Set(); seenUpto = 0; lineAt = null; lineDue = true; }
+  if (!quiet) holdUntil = Date.now() + 600;
+  lastSig = sig; current = t; seenUpto = Math.max(seenUpto, t.seen_upto ?? Infinity);  // further on: seen on another device
   head(t.title, true);
   const draft = $("#say") ? $("#say").value : "";
   // A chat: oldest at the top, newest at the bottom by the box, opened scrolled to the bottom. The summary is
@@ -407,13 +447,15 @@ async function thread(id, quiet) {
   // Full strength: the last few, and every message of theirs still waiting for a reply.
   let fresh = Math.max(0, flow.length - KEEP);
   for (let i = flow.length - 1; i >= 0 && flow[i].author === "me"; i--) fresh = Math.min(fresh, i);
+  // The "New" line goes in when they open the thread or come back to it, and stays put while they read.
+  if (lineDue) { const u = new Set(unseen().map(m => m.id)); lineAt = flow.find(m => u.has(m.id))?.id ?? null; lineDue = false; }
+  const line = flow.findIndex(m => m.id === lineAt);
+  if (line >= 0) fresh = Math.min(fresh, line);
   const fade = i => i >= fresh ? "" : ` style="--fade:${Math.max(.65, 1 - .07 * (fresh - i)).toFixed(2)}"`;
   const job = t.job ? `<p class="muted">Claude chat: ${t.chat_url ? `<a href="${esc(t.chat_url)}" target="_blank" rel="noopener">${t.job.startsWith("session:") ? "open" : esc(t.job)} ↗</a>` : esc(t.job)}${t.status === "closed" ? "" : t.working ? ` · <span class="working">Working now</span>` : t.alive ? " · Waiting, session open" : ` · <b>Not running</b>`}</p>` : "";
   const pin = t.summary ? `<div class="summary pin${pinOpen ? " open" : ""}" id="pin"><div class="who">Summary <span>${pinOpen ? "▴" : "▾"}</span></div><div class="txt">${linkify(t.summary)}</div>${pinOpen ? gal(t.summary) : ""}</div>` : "";
-  const wasNew = current && current.id === t.id && prevCount && ms.length > prevCount;
   const atBottom = innerHeight + scrollY >= document.documentElement.scrollHeight - 80;
   const y = scrollY;
-  prevCount = ms.length;
   $("#main").innerHTML = `
     ${usageCard(t.usage)}
     ${job}
@@ -425,10 +467,10 @@ async function thread(id, quiet) {
     ${pin}
     ${factsCard(t.facts)}
     ${factsCard(t.other_facts)}
-    <div class="chat">${flow.map((m, i) => msg(m).replace('<div class="msg ', `<div${fade(i)} class="msg ${i < fresh ? "old " : ""}`)).join("")}</div>
+    <div class="chat">${flow.map((m, i) => (i === line ? `<div class="newline">New</div>` : "") + msg(m).replace('<div class="msg ', `<div data-mid="${m.id}"${fade(i)} class="msg ${i < fresh ? "old " : ""}`)).join("")}</div>
     ${t.status === "closed" ? `<p class="muted">Closed. Reopen to carry on.</p>` : ""}
     ${open.filter(m => m.kind !== "close?").length > 1 ? `<div class="askrow"><button class="btn ghost" id="asideall">Not now on all ${open.filter(m => m.kind !== "close?").length}</button></div>` : ""}
-    ${open.map(card).join("")}
+    ${open.map(m => `<div data-mid="${m.id}">${card(m)}</div>`).join("")}
     <div id="sheet"></div>`;
   document.documentElement.style.setProperty("--headh", $("header").offsetHeight + "px");
   if ($("#pin")) $("#pin").onclick = e => { if (e.target.closest("a, img")) return; pinOpen = !pinOpen; lastSig = ""; thread(current.id, true); };
@@ -462,11 +504,10 @@ async function thread(id, quiet) {
   $("#main").querySelectorAll("[data-about]").forEach(b => b.onclick = () => {
     aboutId = +b.dataset.about; aboutBar(); $("#say").focus(); });
   aboutBar();
-  // Opened: to the bottom. A refresh while at the bottom stays there; scrolled up, it stays put and a chip says something new came.
-  const bottom = () => scrollTo(0, document.documentElement.scrollHeight);
-  if (!quiet || atBottom) { bottom(); $("#main").querySelectorAll("img").forEach(i => i.complete || i.addEventListener("load", bottom, {once:true})); }
+  // Opened: to the bottom. A refresh while at the bottom stays there; scrolled up, it stays put.
+  if (!quiet || atBottom) { toBottom(); $("#main").querySelectorAll("img").forEach(i => i.complete || i.addEventListener("load", () => stick && toBottom(), {once:true})); }
   else scrollTo(0, y);
-  if (quiet && wasNew && !atBottom) newChip();
+  looked(); if (!quiet) setTimeout(looked, 700);
   poll(() => thread(id, true), 3000);
 }
 function msg(m) {
@@ -729,7 +770,7 @@ function wireModes() {
 // --- routing ----------------------------------------------------------------------------
 function route() {
   clearInterval(timer); lastSig = ""; current = null;
-  document.querySelector(".composer")?.remove(); $("#newchip")?.remove();
+  document.querySelector(".composer")?.remove(); $("#newup")?.remove(); $("#newdown")?.remove();
   document.body.ondrop = document.body.ondragover = $("#main").ondrop = $("#main").ondragover = null;  // a page's drop target goes with it
   const h = location.hash.slice(1);
   if (h.startsWith("t=")) return thread(+h.slice(2));
@@ -743,7 +784,7 @@ addEventListener("hashchange", route);
 // Coming back refreshes a thread or home, never New thread or Settings: on a phone the file picker hides the page,
 // and redrawing those threw away what they'd typed and attached.
 document.addEventListener("visibilitychange", () => { if (document.visibilityState !== "visible") return;
-  if (current) thread(current.id, true); else if (!$("#cap") && location.hash !== "#settings") route(); });
+  lineDue = true; if (current) thread(current.id, true); else if (!$("#cap") && location.hash !== "#settings") route(); });
 route();
 </script>
 </body>
