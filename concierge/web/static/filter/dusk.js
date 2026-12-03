@@ -7,7 +7,8 @@ const FILTER = {
     const word = (key, text) => `<button data-du="${key}">${text}</button>`;
     return `Show me ${word("need", need)}, ${filter.urg === "all" ? word("urg", "any urgency") : `only ${word("urg", {critical: "critical", urgent: "urgent", needs: "needs me", fyi: "FYI"}[filter.urg])}`}, ${word("sort", {latest: "newest first", decisions: "decisions first", oldest: "oldest first"}[sortBy])}`;
   },
-  html: d => `<p class="du-say">${FILTER.words(d)}</p>`,
+  // Home redraws itself every few seconds: whoever is on the keyboard stays on their word.
+  html: d => (FILTER.key = document.activeElement?.dataset.du, `<p class="du-say">${FILTER.words(d)}</p>`),
   wire: () => {
     const open = {
       need: () => choiceSheet("Show", {...SHOW, closed: showClosed ? "Open threads" : "Closed threads"}, filter.need, v => v === "closed" ? setFilter("closed", showClosed ? "" : "1") : setFilter("need", v)),
@@ -15,5 +16,6 @@ const FILTER = {
       sort: () => choiceSheet("Order", {latest: "Newest first", decisions: "Decisions first", oldest: "Oldest decision first"}, sortBy, v => setFilter("sort", v)),
     };
     document.querySelectorAll("[data-du]").forEach(b => b.onclick = open[b.dataset.du]);
+    if (FILTER.key) $(`[data-du=${FILTER.key}]`)?.focus({preventScroll: true});
   },
 };

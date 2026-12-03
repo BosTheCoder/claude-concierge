@@ -6,7 +6,7 @@ home = "dusk"
 filter = "dusk"
 bar = "dusk"
 # A touch darker from 46vh to 90vh than a plain evening sky, so words over it stay readable.
-background = "linear-gradient(180deg, #0b232c 0, #154048 46vh, #3b5a5a 80vh, #c98a74 114vh)"
+background = "linear-gradient(180deg, #0b232c 0, #154048 46vh, #365555 84vh, #c98a74 112vh)"
 
 [colors]
 bg = "#12343a"
