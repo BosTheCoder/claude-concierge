@@ -29,7 +29,8 @@ details.why[open] summary::after { transform:rotate(225deg); margin-top:4px; }
 .opts { margin-top:8px; } .opts button { min-height:53px; border-radius:17px; align-items:center; font-weight:600; }
 
 /* Answered: the card stays, what they didn't choose fades, and Undo sits on what they chose. */
-.msg:has(> .opts.past) { position:relative; max-width:none; border-radius:var(--r-l); padding:20px 18px 14px; font-size:20px; line-height:25px; font-weight:600; }
+::placeholder { color:var(--dim); }
+.msg:has(> .opts.past) { position:relative; max-width:none; width:100%; border-radius:var(--r-l); padding:20px 18px 14px; font-size:20px; line-height:25px; font-weight:600; }
 .msg > .opts.past, .msg > .opts.past ~ *, .msg:has(> .opts.past) > :is(.who, .why) { font-size:16px; font-weight:400; }
 .msg > .opts.past div { min-height:53px; border-radius:17px; padding:0 16px; align-items:center; font-size:16px; font-weight:600; color:var(--ink); opacity:.4; }
 .msg > .opts.past .chosen { background:var(--accent); color:var(--accent-ink); opacity:1; box-shadow:none; } .msg > .opts.past .chosen::before { content:none; }

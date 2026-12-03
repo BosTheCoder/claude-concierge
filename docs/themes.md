@@ -54,7 +54,8 @@ Colours go under `[colors]`, each as `"#rrggbb"`:
 ## When something is wrong
 
 A theme with a mistake can't break the app. Quiet is used instead, and Settings → Look says what is
-wrong and on which line. Text too faint to read (contrast under 4.5) counts as a mistake.
+wrong and on which line. Text too faint to read (contrast under 4.5) counts as a mistake: `ink`, `soft`
+and `dim` on `bg`, `ink` and `dim` on `card`, and each of `accent`, `mine` and `selected` with its own `-ink`.
 
 A theme holds no code and loads nothing from the internet.
 
@@ -74,7 +75,8 @@ const HOME = {
 ```
 
 **A filter** is `static/filter/<name>.js` and `.css`, defining `const FILTER` the same way, with
-`html: d => "..."`. Any element with `data-filter` opens the full filter sheet.
+`html: d => "..."`. Any element with `data-filter` opens the full filter sheet; `data-set="need" data-v="decision"`
+sets one filter directly.
 
 Both can use these, from `app.html` and `cards/`:
 

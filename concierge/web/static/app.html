@@ -451,7 +451,7 @@ const URG = {all:"Any", critical:"Critical", urgent:"Urgent", needs:"Needs me", 
 const SHOW = {all:"All", decision:"To decide", unread:"New", nothing:"Nothing needed"};
 let lastHome = null;  // the last answer from the server, for a filter that only needs counting again
 const matching = d => d.threads.filter(t => (filter.need === "all" || t.needs === filter.need) && (filter.urg === "all" || t.urgency === filter.urg));
-const count = (d, need) => d.threads.filter(t => need === "all" || t.needs === need).length;
+const count = (d, need) => d.threads.filter(t => (need === "all" || t.needs === need) && (filter.urg === "all" || t.urgency === filter.urg)).length;
 const filtered = () => filter.need !== "all" || filter.urg !== "all" || showClosed;
 // key: need (SHOW), urg (URG), sort (SORT) or closed ("1" or "")
 function setFilter(key, v) {
@@ -541,7 +541,7 @@ async function home(quiet) {
     <div class="side"><input class="search" id="q" type="search" enterkeyhint="search" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" placeholder="Search threads, open and closed" value="${esc(homeQ)}">
     ${FILTER.html(d)}</div>
     <div class="list">${d.brief && plain ? `<a class="brief" href="${esc(d.brief.url)}"><b>Morning Brief ${esc(d.brief.date || "")}<br></b><span class="muted">${esc(d.brief.headline)}</span>${d.brief.red ? ` <span class="red">${d.brief.red} urgent</span>` : ""}</a>` : ""}
-    ${HOME.html(rows, d)}${rows.length ? "" : `<p class="muted">${homeQ ? "Nothing matches." : filtered() ? "Nothing here. Change the filter to see the rest." : "No threads yet. Start one with +."}</p>`}</div>
+    ${HOME.html(rows, d)}${rows.length ? "" : `<p class="muted">${homeQ ? "Nothing matches." : filtered() ? "Nothing here. Change the filter to see the rest." : "No threads yet. Start one with New."}</p>`}</div>
     ${quietLine(d)}${leftChats(d.chats || [])}
     ${showClosed ? `<p><button class="btn ghost" id="closed">Hide closed threads</button></p>` : ""}
     <button class="fab" id="fab" aria-label="New thread">${icon("plus")}</button>`);

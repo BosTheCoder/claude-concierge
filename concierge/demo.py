@@ -222,7 +222,7 @@ def run(port: int = 8765) -> None:
     endpoints.SPAWN_ORIGINS |= {f"http://127.0.0.1:{port}", f"http://localhost:{port}"}
 
     print(f"demo app: http://127.0.0.1:{port}/claude/app  (made-up data in {threads.DB_FILE})")
-    dashboard.serve(port=port, exposed=False)
+    dashboard.serve(port=port, host="127.0.0.1", exposed=False)
 
 
 if __name__ == "__main__":
