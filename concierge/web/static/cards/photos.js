@@ -8,7 +8,7 @@ function gal(...texts) {
 }
 function lightbox(urls, at) {
   const box = document.createElement("div"); box.className = "lightbox";
-  box.innerHTML = `<div class="bar"><span></span><button class="icon" aria-label="Close">✕</button></div>`;
+  box.innerHTML = `<div class="bar"><span></span><button class="icon" aria-label="Close">${icon("close")}</button></div>`;
   const track = document.createElement("div"); track.className = "track";
   track.innerHTML = urls.map((u, i) => `<img src="${imgSrc(u)}" alt="Photo ${i + 1} of ${urls.length}">`).join("");
   box.prepend(track); document.body.append(box);
