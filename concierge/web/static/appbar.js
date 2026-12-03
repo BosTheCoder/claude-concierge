@@ -165,7 +165,7 @@
   let link = document.querySelector('link[rel="manifest"]');
   if (!link) { link = document.createElement("link"); link.rel = "manifest"; document.head.append(link); }
   link.href = "/claude/app/manifest.webmanifest";
-  document.head.append(css);
+  document.head.append(css, look);
   document.body.append(scrim, sheet, nav);
   addEventListener("resize", update);
   matchMedia("(prefers-color-scheme: dark)").addEventListener("change", update);
