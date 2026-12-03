@@ -1,0 +1,78 @@
+/* Card colours. --b is the card, --i its ink: on home by class, in a thread by the last digit of the decision's id
+   (its buttons carry it), so a decision is the same colour in both. Orange is urgent's alone. */
+.c0 { --b:#4655ff; --i:#fff; } .c1 { --b:#c7f0d2; --i:#06280f; } .c2 { --b:#d4c4ff; --i:#1b0b4a; } .c3 { --b:#ffd65a; --i:#2b1e00; } .hot { --b:#ff5b3a; --i:#1f0500; }
+.ask:is(:has([data-about$="0"]), :has([data-about$="4"]), :has([data-about$="8"])) { --b:#4655ff; --i:#fff; }
+.ask:is(:has([data-about$="1"]), :has([data-about$="5"]), :has([data-about$="9"])) { --b:#c7f0d2; --i:#06280f; }
+.ask:is(:has([data-about$="2"]), :has([data-about$="6"])) { --b:#d4c4ff; --i:#1b0b4a; }
+.ask:is(:has([data-about$="3"]), :has([data-about$="7"])) { --b:#ffd65a; --i:#2b1e00; }
+.msg:not(.old):has(> .opts.past [data-undo]):is(:has([data-undo$="0"]), :has([data-undo$="4"]), :has([data-undo$="8"])) { --b:#4655ff; --i:#fff; }
+.msg:not(.old):has(> .opts.past [data-undo]):is(:has([data-undo$="1"]), :has([data-undo$="5"]), :has([data-undo$="9"])) { --b:#c7f0d2; --i:#06280f; }
+.msg:not(.old):has(> .opts.past [data-undo]):is(:has([data-undo$="2"]), :has([data-undo$="6"])) { --b:#d4c4ff; --i:#1b0b4a; }
+.msg:not(.old):has(> .opts.past [data-undo]):is(:has([data-undo$="3"]), :has([data-undo$="7"])) { --b:#ffd65a; --i:#2b1e00; }
+:is(.ask, .msg):has(> .who .dot:is(.urgent, .critical)) { --b:#ff5b3a; --i:#1f0500; }
+/* Inside a coloured card the theme's own colours become the card's, so everything in it is drawn right. */
+.dk-card, .ask:has(> .q), .msg:not(.old):has(> .opts.past [data-undo]) { --card:var(--b); --ink:var(--i); --soft:var(--i); --dim:color-mix(in srgb, var(--i) 84%, var(--b)); --warn:var(--i); --good:var(--i);
+  --accent:var(--i); --accent-ink:var(--b); --raised:color-mix(in srgb, #000 17%, var(--b)); --line:color-mix(in srgb, var(--i) 30%, var(--b)); background:var(--b); color:var(--i); }
+
+/* Header */
+header:not(:has(#back:not([hidden]))) { padding-top:calc(env(safe-area-inset-top) + 10px); }
+header h1 { font-size:30px; letter-spacing:-.03em; }
+#title:has(.dk-title) { display:flex; }
+.ring, dialog.up .grab { --sel:var(--line); } .ring { --line:#555; }
+
+/* Home */
+.dk-deck { display:flex; gap:10px; overflow-x:auto; overflow-y:hidden; scroll-snap-type:x mandatory; scroll-padding:0 18px; overscroll-behavior-x:contain; scrollbar-width:none;
+  margin:0 -20px; padding:0 18px; }
+.dk-deck::-webkit-scrollbar { display:none; }
+.dk-card { flex:0 0 323px; min-width:0; max-width:calc(100vw - 70px); min-height:430px; scroll-snap-align:start; display:flex; flex-direction:column; padding:18px; border-radius:var(--r-xl); }
+.dk-card :focus-visible { outline-color:var(--i); }
+.dk-read { flex:1; display:flex; flex-direction:column; justify-content:space-between; gap:24px; color:inherit; text-decoration:none; border-radius:16px; }
+.dk-top { display:flex; justify-content:space-between; gap:14px; font-size:15px; line-height:24px; font-weight:450; }
+.dk-top span { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; opacity:.85; } .dk-top b { font-weight:500; }
+.dk-q { font-size:29px; line-height:31px; font-weight:650; letter-spacing:-.04em; text-wrap:pretty; overflow-wrap:anywhere; display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:5; overflow:hidden; }
+.dk-q.long { font-size:22px; line-height:27px; letter-spacing:-.025em; -webkit-line-clamp:6; }
+.dk-card .opts { margin-top:24px; gap:6px; }
+.dk-card .opts > a { display:flex; justify-content:space-between; align-items:center; min-height:52px; padding:0 16px; border-radius:20px; background:var(--raised); color:inherit; text-decoration:none; font-weight:500; }
+.dk-dots { display:flex; justify-content:center; margin-top:4px; }
+.dk-dots button { flex:0 1 auto; border:0; background:none; padding:13px 3px; cursor:pointer; min-width:4px; }
+.dk-dots button::before { content:""; display:block; width:7px; max-width:100%; height:7px; border-radius:4px; background:var(--line); transition:width .2s; }
+.dk-dots [aria-current=true]::before { width:22px; background:var(--ink); }
+.list > .brief { padding:0 0 0 60px; margin:12px 0 22px; min-height:46px; align-content:center; }
+.brief .red { white-space:nowrap; }
+.list > .brief::after { content:""; position:absolute; left:0; top:0; width:46px; height:46px; border-radius:16px; background:var(--raised); }
+.list > .brief::before { z-index:1; left:14px; top:13px; width:18px; height:18px; }
+.list > h2 { font-size:20px; letter-spacing:-.03em; margin:0 0 4px; }
+.list > h2:first-child { margin-top:12px; }
+.dk-row { display:grid; grid-template-columns:60px minmax(0,1fr) auto; padding:9px 0; }
+.dk-n { grid-row:1/3; width:46px; height:46px; border-radius:16px; display:grid; place-items:center; align-self:center; background:var(--b, var(--raised)); color:var(--i, var(--dim)); font-weight:600; }
+.dk-n svg.i { width:20px; height:20px; }
+.dk-row .t { display:block; font-weight:550; letter-spacing:-.015em; line-height:24px; } .dk-row .age { font-size:15px; padding-left:12px; line-height:24px; }
+.dk-row .last { grid-column:2/4; font-size:15px; line-height:22px; margin:0; }
+.dk-row :is(.t, .last, .last .working) { display:block; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+
+/* Options, the same on a home card and in a thread */
+:is(.dk-card, .ask, .msg:not(.old)) .opts:not(.past) > button, .msg:not(.old):has([data-undo]) > .opts.past > div { border-radius:20px; min-height:52px; padding:8px 16px; align-items:center; line-height:1.3; font-size:16px; font-weight:500; background:var(--raised); color:var(--ink); }
+:is(.dk-card, .ask, .msg) .opts:not(.past) > button.rec, .msg:not(.old):has([data-undo]) > .opts.past > .chosen { background:var(--accent); color:var(--accent-ink); }
+.opts button span { min-width:0; overflow-wrap:anywhere; } .opts button:disabled { opacity:.5; }
+.opts.past .chosen .btn { padding:12px 0; margin-block:-12px; font-weight:400; }
+
+/* A thread */
+.top h1 { font-size:26px; letter-spacing:-.03em; } .st .ask1 { color:inherit; }
+.ask:has(> .q), .msg:not(.old):has(> .opts.past [data-undo]) { border-radius:var(--r-l); padding:20px 18px 14px; }
+:is(.ask, .msg:has(> .opts.past)) > .who { display:none !important; }
+.ask > .q, .msg:not(.old):has(> .opts.past [data-undo]) { font-size:25px; line-height:28px; font-weight:650; letter-spacing:-.035em; }
+.msg > :is(.opts, .why, .answered) { letter-spacing:0; }
+
+/* Wide: the cards stay put on the left while the list scrolls on the right. */
+@media (min-width:1100px) {
+  body:not(.inthread) header:has(+ main .dk) { max-width:1440px; margin:0 auto; padding-inline:28px 20px; }
+  main:has(.dk) { grid-template-columns:minmax(0,1fr) 420px; grid-template-rows:repeat(59, auto) 1fr; column-gap:56px; }
+  main:has(.dk) > :is(.side, .list, .quietline, .left, p), main > .list:has(.dk) > :not(.dk) { grid-column:2 !important; min-width:0; }
+  main:has(.dk) > .list:has(.dk) { display:contents; }
+  main:has(.dk) .list { grid-template-columns:minmax(0,1fr); }
+  main:has(.dk) > .side { position:static; grid-row:auto; }
+  main:has(.dk) .dk { grid-column:1; grid-row:1 / span 60; position:sticky; top:84px; }
+  #find { display:none; }
+  .dk-deck { margin:0; padding:0; scroll-padding:0; border-radius:var(--r-xl); } .dk-card { min-height:min(560px, calc(100vh - 240px)); }
+}
+@media (max-width:1099px) { .list:has(> .dk) { display:flex; flex-direction:column; } .dk { order:-1; } }

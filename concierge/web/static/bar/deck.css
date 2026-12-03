@@ -1,0 +1,8 @@
+/* Black, icons only, with a white New pill at the end. */
+#appbar { background:color-mix(in srgb, var(--bg) 95%, transparent); padding:6px 12px calc(env(safe-area-inset-bottom) + 14px) 12px; }
+#appbar > :not(.new) span { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); }
+#appbar .new { order:9; flex:none; flex-direction:row; gap:8px; width:98px; min-height:52px; margin-left:12px; border-radius:26px; background:var(--accent); color:var(--accent-ink); }
+#appbar .new b { width:auto; height:auto; background:none; color:inherit; }
+#appbar .new span { display:block; font-size:16px; font-weight:600; }
+@media (min-width:700px) { #appbar { padding-bottom:calc(env(safe-area-inset-bottom) + 10px); } }
+@media (max-width:699px) { body.inthread { --appbar:0px; --appbar-room:0px; } body.inthread #appbar { display:none; } }
