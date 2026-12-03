@@ -26,6 +26,7 @@ header h1 { font-size:31px; font-weight:400; letter-spacing:-.01em; }
 .msg { border-radius:22px; }
 .ask > .q, .msg:has(> .opts.past) { font-weight:500; }
 .msg:has(> .opts.past) { width:100%; }
+.opts.past [data-undo] { font-weight:400; }
 
 /* Wide: the desk stays on the left, the key rack is two across. */
 @media (min-width:1100px) {
@@ -33,4 +34,5 @@ header h1 { font-size:31px; font-weight:400; letter-spacing:-.01em; }
   header:not(:has(#back:not([hidden]))):has(+ main .br-box) { max-width:1240px; margin:0 auto; padding-inline:28px 18px; } #find { display:none; }
   .side:has(.br-box) { display:flex; flex-direction:column; } .side:has(.br-box) .search { order:1; }
   main:has(.br-box) .list { grid-template-columns:repeat(2, minmax(0,1fr)); gap:0 44px; align-items:start; }
+  body.inthread .composer { --edge:max(28px, calc(50vw - 692px)); padding-inline:var(--edge) calc(var(--edge) + 412px); padding-bottom:30px; }
 }
