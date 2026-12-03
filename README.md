@@ -69,6 +69,7 @@ before you start.
 [Configuration](docs/configuration.md) ·
 [Architecture](docs/architecture.md) ·
 [The app](docs/threads.md) ·
+[Shortcuts](docs/shortcuts.md) ·
 [Remote Control](docs/remote-control.md) ·
 [Reaping](docs/reaping.md) ·
 [Dashboard](docs/dashboard.md) ·

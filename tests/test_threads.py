@@ -170,6 +170,15 @@ def test_the_bottom_bar_layout_round_trips_and_refuses_junk():
     assert app_api.get("/api/settings/appbar", {})[1]["main"] == 2
 
 
+def test_changed_shortcuts_round_trip_and_refuse_junk():
+    from concierge.web import app_api
+    assert app_api.get("/api/settings/keys", {}) == (200, {"keys": {}})
+    assert app_api.post("/api/settings/keys", {"keys": {"home.close": "y", "any.new": ""}})[0] == 200
+    for bad in ({}, {"keys": ["y"]}, {"keys": {"home.close": 1}}, {"keys": {"home.close": "y" * 41}}):
+        assert app_api.post("/api/settings/keys", bad)[0] == 400
+    assert app_api.get("/api/settings/keys", {}) == (200, {"keys": {"home.close": "y", "any.new": ""}})
+
+
 def test_thread_opens_on_summary_with_the_same_fact_rows_everywhere(db, clock):
     th = threads.find_or_create(db, job="A1", title="Damp", pane="concierge:A1")
     db.execute("UPDATE threads SET facts=? WHERE id=?", ('{"D05": "fan", "Money": "£400"}', th["id"]))

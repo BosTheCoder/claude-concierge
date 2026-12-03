@@ -87,6 +87,7 @@ Both can use these, from `app.html` and `cards/`:
 | `needLine(t)`, `lastLine(t)` | What the thread needs in a word or two ("1 decision", "To read", or what the agent is doing now); its last message |
 | `age(t.updated)`, `esc(text)`, `icon(name)` | Time ago; safe text; an icon |
 | `filter`, `setFilter(key, value)` | What's chosen now; change it. Keys: `need`, `urg`, `sort`, `closed` |
+| `data-row="${t.id}"` | Put it on anything that isn't a `swipeRow`, so j, k and Enter reach it |
 | `count(d, need)` | How many threads a choice would show |
 | `SHOW`, `URG`, `SORT` | The choices and their words |
 | `seg(key, choices, chosen)` | A switch. `choices` is `{value: "Word"}` or `{value: ["Word", count]}`. You attach its taps in `wire` |
