@@ -26,7 +26,7 @@ const HOME = {
   html: rows => {
     const cards = HOME.cards(rows), list = homeQ ? rows : rows.filter(t => t.status === "closed" || !t.open.length);
     // Home is drawn again every 10 seconds: keep where they are in the row, and what the keyboard is on.
-    HOME.at = $(".dk-deck")?.scrollLeft || 0; HOME.key = document.activeElement?.dataset.k;
+    HOME.at = $(".dk-deck")?.scrollLeft || 0;
     return `${cards.length ? `<section class="dk" aria-label="To decide"><div class="dk-deck">${cards.map(HOME.card).join("")}</div>
       <div class="dk-dots">${cards.map(([t], i) => `<button data-k="dot${i}" aria-label="Card ${i + 1}: ${esc(t.title)}"></button>`).join("")}</div></section>` : ""}
       ${list.length && !homeQ ? "<h2>Latest</h2>" : ""}${list.map(HOME.row).join("")}`;
@@ -46,6 +46,5 @@ const HOME = {
       swipedAt = 0;  // they may have just swiped here: draw the answer now all the same
       answer(t, m, m.options[i]);
     });
-    if (HOME.key) $(`.dk [data-k="${HOME.key}"]`)?.focus({preventScroll: true});
   },
 };

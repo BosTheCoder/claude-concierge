@@ -1,7 +1,6 @@
 /* Glass: one blurred pane on home. Everywhere else it is only a tint, so scrolling stays smooth. */
 :root { --du-glass:rgb(255 255 255/.1); }
 /* What sticks to the top is painted with the same sky, so it needs no blur and leaves no band. */
-.scrolled header, .summary.pin { background:var(--backdrop) fixed; -webkit-backdrop-filter:none; backdrop-filter:none; }
 header { padding-left:22px; padding-top:calc(env(safe-area-inset-top) + 12px); }
 header h1 { font-size:17px; letter-spacing:-.015em; }
 .ring { --line:#5f8388; } dialog.up .grab { background:var(--line); }

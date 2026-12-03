@@ -23,7 +23,7 @@ accent-ink = "#3b1a12"
 
 4. Open Settings → Look and tap it. Delete the file to remove it.
 
-To try one without touching your real threads, run `just demo`. Nothing needs restarting: edit the
+To try one without touching your real threads, run `just demo`, then pick it in Settings → Look. Nothing needs restarting: edit the
 file and reload the page.
 
 ## The settings
@@ -106,18 +106,25 @@ every theme draws them. What to aim at:
 | Colours | `--bg --card --raised --line --ink --soft --dim --faint --accent --accent-ink --urgent --warn --good --mine --mine-ink --sel --sel-ink` |
 | Corners | `--r` from the theme, and `--r-s --r-l --r-xl` worked out from it |
 | Header | `header`, `header h1`, `#back`, `#status` (the usage ring) |
-| Home | `.list`, `.brief` (the morning brief), `.swipe`, `.row`, `.orbit` (working) |
-| Thread | `.top`, `.summary.pin`, `.facts`, `.stepper` (progress), `.msg.job`, `.msg.me`, `.composer` |
+| Home | `.list`, `.brief` (the morning brief), `.swipe`, `.acts` (swipe buttons), `.row`, `.dot` (urgency), `.orbit` (working), `.quietline`, `.left` and `.chatrow` (chats with no thread), `.side` (wide screens) |
+| Thread | `.top`, `.summary.pin`, `.facts`, `.stepper` (progress), `.newchip`, `.msg.job`, `.msg.me`, `.composer` |
 | Decision | `.ask`, `.q` (question), `.why` (context and reasons), `.opts button`, `.opts .rec` (Claude's pick), `.askrow`; once answered `.opts.past .chosen`, `.answered` |
 | | Both carry `data-ask="<id>"` and the urgency as a class (`.ask.urgent`); once answered it is `.msg.done` |
 | Other cards | `.ask.pay`, `.ask.basket`, `.ask.form`, `.ask.mail`, `.ask.signin` |
 | Sheets | `dialog.up`, `.choice`, `.seg` |
 
-Home is drawn again every 10 seconds, so keep any sideways scroll and the focus yourself (`home/deck.js`
-does). To recolour one card, set `--card --raised --bg --line --ink --soft --dim --accent --accent-ink`
+Home is drawn again every 10 seconds. The keyboard stays where it was; keep any sideways scroll yourself
+(`home/deck.js` does). To recolour one card, set `--card --raised --bg --line --ink --soft --dim --accent --accent-ink`
 on it. From 1100px wide, `main` is a grid: `.side` (search and filter) on the left, `.list` on the right.
 A home that has no swipeable row for a thread must still link to it. Class names are shared, so start
-yours with a prefix of your own, as Deck does with `dk-`.
+yours with a prefix of your own, as Deck does with `dk-`. The filter's CSS loads after the home's.
+Order and closed threads are `sortBy` and `showClosed`, changed with `setFilter("sort", …)`
+and `setFilter("closed", "1" or "")`.
+
+With a gradient background, check the lightest part yourself: the contrast check only sees `bg` and
+`card`. The page draws it with `var(--backdrop)`; use `var(--backdrop) fixed` for anything that must hide
+what scrolls under it, as the header does. For see-through cards, override the background in your
+layout's CSS (`home/dusk.css` does).
 
 **A bar** is only CSS: `static/bar/<name>.css`, for `#appbar` in [`appbar.js`](../concierge/web/static/appbar.js).
 

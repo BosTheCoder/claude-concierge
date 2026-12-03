@@ -17,7 +17,7 @@
   }
   * { box-sizing:border-box }
   body { margin:0; background:var(--bg); color:var(--ink); font:16px/1.4 system-ui, -apple-system, sans-serif }
-  header { position:sticky; top:0; z-index:5; background:var(--bg); padding:12px 16px 8px; border-bottom:1px solid var(--line) }
+  header { position:sticky; top:0; z-index:5; background:var(--backdrop, var(--bg)) fixed; padding:12px 16px 8px; border-bottom:1px solid var(--line) }
   .top { display:flex; align-items:center; gap:8px; margin-bottom:8px }
   h1 { margin:0; font-size:20px; flex:1 }
   .icon { width:44px; height:44px; border-radius:22px; border:1px solid var(--line); background:var(--card); color:inherit; font-size:20px; cursor:pointer }

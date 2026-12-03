@@ -23,7 +23,7 @@
   header { position:sticky; top:0; z-index:5; padding:calc(env(safe-area-inset-top) + 10px) 12px 8px 20px; display:flex; align-items:center; gap:4px; min-height:64px; }
   header:has(#back:not([hidden])) { padding-left:6px; }
   /* Only once the page has moved under it: at the top it is part of the page. */
-  .scrolled header, .summary.pin { background:color-mix(in srgb, var(--bg) 82%, transparent); -webkit-backdrop-filter:blur(18px); backdrop-filter:blur(18px); }
+  .scrolled header, .summary.pin { background:var(--backdrop) fixed; }
   header h1 { font-size:26px; font-weight:600; letter-spacing:-.022em; margin:0; flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
   header:has(#back:not([hidden])) h1 { font-size:17px; letter-spacing:-.01em; transition:opacity .18s; }
   .inthread header:not(.titled) h1 { opacity:0; }
@@ -504,15 +504,19 @@ function quietLine(d) {
 }
 let homeN = 0, homeShown = 0, searchSoon;  // homeShown: an answer older than what's on screen is dropped
 // Redraws home around the search box: taking the box off the page, even to put it straight back, shuts the phone's keyboard.
+// What an element is, so the keyboard is still on it after home is drawn again.
+const focusKey = e => [e.id, e.getAttribute("href"), ...Object.values(e.dataset)].filter(Boolean).join(" ");
 function paintHome(html) {
   const main = $("#main"), q = $("#q");
   if (!q) { main.innerHTML = html; return; }
+  const on = document.activeElement, at = main.contains(on) && on !== q && focusKey(on);
   const f = document.createRange().createContextualFragment(html), side = q.parentElement;
   while (q.nextSibling) q.nextSibling.remove();
   while (side.nextSibling) side.nextSibling.remove();
   f.querySelector("#q").remove();
   side.append(...f.querySelector(".side").childNodes); f.querySelector(".side").remove();
   main.append(f);
+  if (at) [...main.querySelectorAll("a, button, [tabindex]")].find(e => focusKey(e) === at)?.focus({preventScroll: true});
 }
 async function home(quiet) {
   if (!quiet) { current = null; head("Concierge", false); }
@@ -963,7 +967,7 @@ async function lookSettings() {
   if (!box) return;
   box.innerHTML = themes.map(t => t.error ? `<p class="muted broken"><b>${esc(t.name)}</b> can't be used: ${esc(t.error)}</p>` : `
     <button class="look" data-id="${esc(t.id)}" aria-pressed="${t.id === chosen}">
-      <span class="mini" aria-hidden="true" style="background:${esc(t.backdrop || t.colors.bg)};--k:${esc(t.colors.card)};--i:${esc(t.colors.ink)};--d:${esc(t.colors.dim)};--a:${esc(t.colors.accent)};--u:${esc(t.colors.urgent)};--c:${t.corners / 3}px">
+      <span class="mini" aria-hidden="true" style="background:${esc(t.background || t.colors.bg)};--k:${esc(t.colors.card)};--i:${esc(t.colors.ink)};--d:${esc(t.colors.dim)};--a:${esc(t.colors.accent)};--u:${esc(t.colors.urgent)};--c:${t.corners / 3}px">
         <i class="h"></i><i class="r u"></i><i class="r"></i><i class="r"></i><i class="b"></i></span>${esc(t.name)}</button>`).join("");
   box.querySelectorAll(".look").forEach(b => b.onclick = async () => {
     try {
