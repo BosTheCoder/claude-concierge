@@ -13,24 +13,26 @@
       if (b) { e.preventDefault(); b.click(); return; }
     }
   });
-  if (location.port || document.getElementById("appbar")) return;  // :18787 etc. are other addresses
+  const local = /^(127\.|localhost$)/.test(location.hostname);  // the demo
+  if ((location.port && !local) || document.getElementById("appbar")) return;  // :18787 etc. are other addresses
   // Every pane, by id. Which sit in the bar, in what order, is theirs: Concierge → Settings → Bottom bar
   // saves {order, main} to the concierge (kv "appbar"); this page keeps a copy so the bar draws at once.
   // More panes ([app] panes in concierge.toml) come with it as `extra`, and sit before Apps.
   const KEY = "appbar-layout", API = "/claude/api/settings/appbar";
   const cached = () => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch { return {}; } };
   const remember = cfg => { try { localStorage.setItem(KEY, JSON.stringify(cfg)); } catch {} };
+  const svg = d => `<svg viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`;
   const BUILT_IN = [
-    {id: "concierge", href: "/claude/app", icon: "✦", name: "Concierge"},
-    {id: "tasks", href: "/claude/tasks", icon: "☑", name: "Tasks"},
+    {id: "concierge", href: "/claude/app", icon: svg('<path d="M5 18h14M6.5 18a5.5 5.5 0 0 1 11 0M12 12.5V9.5M10 9.5h4"/>'), name: "Concierge"},
+    {id: "tasks", href: "/claude/tasks", icon: svg('<rect x="4.5" y="4.5" width="15" height="15" rx="4.5"/><path d="m8.7 12.2 2.4 2.4 4.4-4.8"/>'), name: "Tasks"},
     // Plannotator Inbox, framed so it stays in the app (it lives on :45581, owner-only).
-    {id: "review", href: "/claude/review", icon: "✎", name: "Review"},
+    {id: "review", href: "/claude/review", icon: svg('<path d="m5 19 1-4L16 5l3 3L9 18z"/>'), name: "Review"},
     // Their Notion interview questions, five at a time, offline (practice.html).
-    {id: "practice", href: "/claude/practice", icon: "◎", name: "Practice"},
+    {id: "practice", href: "/claude/practice", icon: svg('<circle cx="12" cy="12" r="7.5"/><circle cx="12" cy="12" r="2.8"/>'), name: "Practice"},
     // The vault browser's viewer, proxied by the concierge so it opens inside the app.
     // Its controls (restart, tabs) are on the Apps page and the icon's long-press menu.
-    {id: "browser", href: "/claude/vault/", icon: "◳", name: "Browser"},
-    {id: "apps", href: "/", icon: "⌂", name: "Apps"},  // the tailnet home page: every app they have
+    {id: "browser", href: "/claude/vault/", icon: svg('<rect x="3.5" y="5" width="17" height="14" rx="4"/><path d="M3.5 9.5h17"/>'), name: "Browser"},
+    {id: "apps", href: "/", icon: svg('<rect x="4.5" y="4.5" width="6" height="6" rx="2"/><rect x="13.5" y="4.5" width="6" height="6" rx="2"/><rect x="4.5" y="13.5" width="6" height="6" rx="2"/><rect x="13.5" y="13.5" width="6" height="6" rx="2"/>'), name: "Apps"},  // the tailnet home page: every app they have
   ];
   const panesOf = cfg => [...BUILT_IN.slice(0, -1), ...(cfg.extra || []), BUILT_IN.at(-1)];
   const PANES = panesOf(cached());
@@ -57,7 +59,7 @@
     async save(cfg) {
       const r = await fetch(API, {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(cfg)});
       if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || `HTTP ${r.status}`);
-      cfg = {...cfg, extra: cached().extra}; remember(cfg); render(arrange(cfg));
+      cfg = {...cfg, extra: cached().extra, look: cached().look}; remember(cfg); render(arrange(cfg));
     },
   };
   // On every screen: it's how they move between panes. Only a touch keyboard pushes it aside.
@@ -66,45 +68,39 @@
   const here = PANES.find(({href: p}) => p === "/" ? path === "" : path === trim(p) || path.startsWith(trim(p) + "/"));
   const css = document.createElement("style");
   css.textContent = `
-    #appbar { position:fixed; left:0; right:0; bottom:0; z-index:2147483000; display:flex; justify-content:space-around;
-      padding:4px 4px calc(env(safe-area-inset-bottom) + 4px); background:#14161a; border-top:1px solid #2c3038;
-      font:11px/1.2 system-ui, -apple-system, sans-serif }
-    #appbar a { flex:1; min-width:0; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; display:flex; flex-direction:column; align-items:center; gap:2px; min-height:48px; justify-content:center;
-      color:#9aa0a8; text-decoration:none; border-radius:12px }
-    #appbar a b { font-size:20px; font-weight:400; line-height:1 }
-    #appbar a[aria-current=page] { color:#8ab4f8; font-weight:600 }
-    #appbar a:focus-visible { outline:2px solid #8ab4f8 }
-    html.appbar-light #appbar { background:#f6f5f2; border-top-color:#e6e3dd }
-    html.appbar-light #appbar a { color:#6b6f76 } html.appbar-light #appbar a[aria-current=page] { color:#1a73e8 }
-    #appbar { transition:transform .2s ease }
+    #appbar { position:fixed; left:0; right:0; bottom:0; z-index:2147483000; display:flex; justify-content:space-around; align-items:center;
+      padding:4px 4px calc(env(safe-area-inset-bottom) + 4px); background:var(--card, #26272b);
+      font:11px/1.2 var(--font, system-ui), system-ui, sans-serif; transition:transform .2s ease }
+    #appbar a, #appbar button { all:unset; box-sizing:border-box; flex:1; min-width:0; display:flex; flex-direction:column; align-items:center; gap:3px; min-height:50px; justify-content:center;
+      color:var(--dim, #9a9ca3); border-radius:14px; cursor:pointer; -webkit-tap-highlight-color:transparent }
+    #appbar span { max-width:100%; overflow:hidden; white-space:nowrap; text-overflow:ellipsis }
+    #appbar [aria-current=page], #appbar button[aria-expanded=true] { color:var(--ink, #f3f3f1) }
+    #appbar .new b { display:grid; place-items:center; width:38px; height:38px; border-radius:50%; background:var(--accent, #a5b4ff); color:var(--accent-ink, #14172b) } #appbar .new span { display:none }
+    #appbar b, #appbar-more b { font-size:20px; font-weight:400; line-height:1 }
+    #appbar svg, #appbar-more svg { display:block; width:23px; height:23px; fill:none; stroke:currentColor; stroke-width:1.7; stroke-linecap:round; stroke-linejoin:round }
+    #appbar :focus-visible, #appbar-more :focus-visible { outline:2px solid var(--accent, #a5b4ff) }
     html.appbar-off #appbar { display:none }
-    html.appbar-tucked #appbar { transform:translateY(110%) }
-    @media (min-width:700px) { #appbar { left:50%; right:auto; width:min(640px, 100vw); transform:translateX(-50%);
-      border:1px solid #2c3038; border-bottom:0; border-radius:16px 16px 0 0 }
-      html.appbar-tucked #appbar { transform:translate(-50%, 110%) } }
+    html.appbar-tucked #appbar { transform:translateY(130%) }
+    @media (min-width:700px) { #appbar { left:50%; right:auto; width:min(640px, 100vw); transform:translateX(-50%); border-radius:20px 20px 0 0 }
+      html.appbar-tucked #appbar { transform:translate(-50%, 130%) } }
     body { padding-bottom:var(--appbar-room, 0px) !important }
-    #appbar button { all:unset; flex:1; min-width:0; display:flex; flex-direction:column; align-items:center; gap:2px; min-height:48px; justify-content:center;
-      color:#9aa0a8; border-radius:12px; cursor:pointer; font:inherit }
-    #appbar button b { font-size:20px; font-weight:400; line-height:1 }
-    #appbar button[aria-current=page], #appbar button[aria-expanded=true] { color:#8ab4f8; font-weight:600 }
-    html.appbar-light #appbar button { color:#6b6f76 } html.appbar-light #appbar button[aria-current=page],
-    html.appbar-light #appbar button[aria-expanded=true] { color:#1a73e8 }
-    #appbar-more { position:fixed; left:8px; right:8px; bottom:calc(var(--appbar, 60px) + 8px); z-index:2147483001;
-      display:grid; grid-template-columns:repeat(4, 1fr); gap:4px; padding:10px 6px; border-radius:18px;
-      background:#1d2026; border:1px solid #2c3038; box-shadow:0 8px 30px rgba(0,0,0,.45);
-      font:12px/1.2 system-ui, -apple-system, sans-serif }
+    #appbar-more { position:fixed; left:8px; right:8px; bottom:calc(var(--appbar, 60px) + 8px); z-index:2147483001; max-width:560px; margin:0 auto;
+      display:grid; grid-template-columns:repeat(4, 1fr); gap:4px; padding:12px 8px; border-radius:24px;
+      background:var(--raised, #303237); box-shadow:0 8px 30px rgb(0 0 0/.45); font:12px/1.2 var(--font, system-ui), system-ui, sans-serif }
     #appbar-more[hidden] { display:none }
-    #appbar-more a { display:flex; flex-direction:column; align-items:center; gap:6px; padding:12px 2px; min-height:48px;
-      color:#c8ccd2; text-decoration:none; border-radius:12px }
-    #appbar-more a b { font-size:24px; font-weight:400; line-height:1 }
-    #appbar-more a[aria-current=page] { color:#8ab4f8; font-weight:600; background:#262a31 }
-    html.appbar-light #appbar-more { background:#fff; border-color:#e6e3dd; box-shadow:0 8px 30px rgba(0,0,0,.15) }
-    html.appbar-light #appbar-more a { color:#3c4043 } html.appbar-light #appbar-more a[aria-current=page] { color:#1a73e8; background:#eef3fd }
-    #appbar-scrim { position:fixed; inset:0; z-index:2147483000; background:rgba(0,0,0,.25) } #appbar-scrim[hidden] { display:none }`;
+    #appbar-more a { display:flex; flex-direction:column; align-items:center; gap:7px; padding:12px 2px; min-height:48px; color:var(--soft, #c9cacd); text-decoration:none; border-radius:16px }
+    #appbar-more a[aria-current=page] { color:var(--ink, #f3f3f1); background:var(--card, #26272b) }
+    #appbar-scrim { position:fixed; inset:0; z-index:2147483000; background:rgb(0 0 0/.35) } #appbar-scrim[hidden] { display:none }`;
+  // The theme's colours and its own bar style (static/bar/<name>.css), from the concierge: this bar also draws on
+  // pages it doesn't serve, so they come with the layout and are kept with it.
+  const look = document.createElement("style");
+  const dress = cfg => { if (cfg.look) look.textContent = `#appbar, #appbar-more { ${cfg.look.vars} }\n${cfg.look.css}`; };
+  dress(cached());
   const nav = document.createElement("nav");
   nav.id = "appbar";
   nav.setAttribute("aria-label", "Apps");
-  const link_ = p => `<a href="${p.href}"${p === here ? ' aria-current="page"' : ""}><b aria-hidden="true">${p.icon}</b>${p.name}</a>`;
+  const link_ = p => `<a href="${p.href}"${p === here ? ' aria-current="page"' : ""}><b aria-hidden="true">${p.icon}</b><span>${p.name}</span></a>`;
+  const NEW = `<a class="new" href="/claude/app#new" aria-label="New thread"><b aria-hidden="true">${svg('<path d="M12 5v14M5 12h14"/>')}</b><span>New</span></a>`;
   // More: a sheet above the bar with the other panes, closed by a tap outside, Escape, or More again.
   const sheet = document.createElement("div"), scrim = document.createElement("div");
   sheet.id = "appbar-more"; sheet.hidden = true;
@@ -119,9 +115,11 @@
     const all = panes.length <= main + 1;  // one spare pane goes in the bar rather than behind More
     const bar = all ? panes : panes.slice(0, main), rest = all ? [] : panes.slice(main);
     const inRest = rest.includes(here);
-    nav.innerHTML = bar.map(link_).join("") + (rest.length ?
-      `<button type="button" aria-haspopup="true" aria-expanded="false" aria-controls="appbar-more"${inRest ? ' aria-current="page"' : ""}>` +
-      `<b aria-hidden="true">${inRest ? here.icon : "⋯"}</b>${inRest ? here.name : "More"}</button>` : "");
+    const items = bar.map(link_);
+    if (rest.length) items.push(`<button type="button" aria-haspopup="true" aria-expanded="false" aria-controls="appbar-more"${inRest ? ' aria-current="page"' : ""}>` +
+      `<b aria-hidden="true">${inRest ? here.icon : svg('<circle cx="6" cy="12" r=".8"/><circle cx="12" cy="12" r=".8"/><circle cx="18" cy="12" r=".8"/>')}</b><span>${inRest ? here.name : "More"}</span></button>`);
+    items.splice(Math.floor(items.length / 2), 0, NEW);  // in the middle, under the thumb
+    nav.innerHTML = items.join("");
     sheet.innerHTML = rest.map(link_).join("");
     sheet.hidden = scrim.hidden = true;
     more = nav.querySelector("button");
@@ -131,7 +129,7 @@
   // The concierge's copy wins: one layout on every device.
   fetch(API).then(r => r.ok ? r.json() : null).then(cfg => {
     if (!cfg) return;
-    if (JSON.stringify(cfg) !== JSON.stringify(cached())) { remember(cfg); render(arrange(cfg)); }
+    if (JSON.stringify(cfg) !== JSON.stringify(cached())) { remember(cfg); dress(cfg); render(arrange(cfg)); }
   }).catch(() => {});
   scrim.addEventListener("click", () => openMore(false));
   addEventListener("keydown", e => { if (e.key === "Escape" && !sheet.hidden) { openMore(false); more?.focus(); } });
@@ -139,15 +137,9 @@
   const root = document.documentElement;
   // While they type the keyboard is up: the bar steps aside so it doesn't sit between the text and the keys.
   const typing = () => { const a = document.activeElement; return !!a && (a.matches("input, textarea, select") || a.isContentEditable); };
-  // Match the page, not the phone's setting: Concierge is always dark, Brief follows the phone.
-  const light = () => {
-    const [r, g, b] = (getComputedStyle(document.body).backgroundColor.match(/\d+/g) || [20, 20, 20]).map(Number);
-    return 0.2126 * r + 0.7152 * g + 0.0722 * b > 140;
-  };
   // Scrolling down tucks it away; scrolling up (or reaching the top) brings it back.
   let tucked = false;
   const update = () => {
-    root.classList.toggle("appbar-light", light());
     const on = !(touch && typing()), h = `${nav.offsetHeight || 60}px`;
     root.classList.toggle("appbar-off", !on);
     if (!on || tucked) openMore(false);
@@ -183,7 +175,7 @@
   // Offline: sw.js keeps the last copy of every pane and holds edits made with no signal. This pill says
   // what's waiting, what was refused when it finally went, and what was sent in the last day; tap it for
   // the list. ✕ clears the sent and refused ones. Notifications (if they turn them on) say when they go.
-  if (!("serviceWorker" in navigator) || !window.caches) return;
+  if (local || !("serviceWorker" in navigator) || !window.caches) return;
   navigator.serviceWorker.register("/claude/sw.js?panes=" + encodeURIComponent((cached().extra || []).map(p => p.href).join(",")), {scope: "/"}).catch(() => {});
   const pill = document.createElement("div");
   pill.id = "appbar-outbox";
