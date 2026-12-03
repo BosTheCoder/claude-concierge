@@ -7,6 +7,9 @@ from concierge.cli import messaging
 from concierge.core import config
 from concierge.app import alerts, threads
 from concierge.core.settings import App
+from concierge.web import app_api
+
+_CONNECT = threads.connect
 
 SAT_NOON = datetime(2026, 11, 14, 12, 0, tzinfo=timezone.utc)   # inside Sabbath
 SAT_NIGHT = datetime(2026, 11, 14, 20, 0, tzinfo=timezone.utc)  # after Saturday sunset
@@ -465,6 +468,31 @@ def test_a_job_writing_after_its_thread_closed_uses_that_thread(db, clock):
     threads.post(db, again, "one more thing", sender=lambda *_: None)
     assert threads.detail(db, th["id"])["status"] == "open"
     assert threads.find_or_create(db, job="A2", title="Hoodies", pane="q")["id"] != th["id"]
+
+
+def test_swipe_close_takes_an_unread_thread_off_the_list_and_undo_puts_it_back(db, clock, monkeypatch, tmp_path):
+    monkeypatch.setattr(app_api.threads, "connect", lambda *_: _CONNECT(tmp_path / "t.db"))
+    th = threads.find_or_create(db, job="A1", title="Bike", pane="p")
+    threads.post(db, th, "Sold.", urgency="needs", sender=lambda *_: None)
+    shown = lambda: [(t["status"], t["needs"]) for t in threads.home(db)]
+    act = lambda name, **body: app_api.post(f"/api/threads/{th['id']}/{name}", body)[1]
+    was = act("close")["was"]
+    assert shown() == []
+    act("reopen", read_upto=was)
+    assert shown() == [("open", "unread")]
+    threads.close(db, th["id"])  # the job closed it: Undo only brings back the unread
+    was = act("close")["was"]
+    act("reopen", read_upto=was, keep_closed=True)
+    assert shown() == [("closed", "unread")]
+
+
+def test_not_now_from_the_home_list_sets_aside_every_open_decision(db, clock):
+    th = threads.find_or_create(db, job="A1", title="Quotes", pane="p")
+    for q in ("a?", "b?"):
+        threads.post(db, th, q, options=["Y", "N"], sender=lambda *_: None)
+    typed = []
+    threads.set_aside_all(db, th["id"], submitter=lambda pane, text: typed.append(text) or None)
+    assert threads.open_decisions(db, th["id"]) == [] and len(typed) == 2
 
 
 def test_a_reminder_rings_until_answered(db, clock):

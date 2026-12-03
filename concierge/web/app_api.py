@@ -449,15 +449,22 @@ def post(path: str, body: dict, *, lock=None, finish=None) -> tuple[int, dict]:
         elif action == "undo":
             _bg(threads.undo, int(body["msg"]))
         elif action == "setaside":
-            msg = int(body["msg"])
-            threads._decision(db, msg)  # refuse now (400) rather than on the worker
-            _bg(threads.set_aside, msg)
+            if body.get("all") is True:  # Not now from the home list
+                _bg(threads.set_aside_all, tid)
+            else:
+                msg = int(body["msg"])
+                threads._decision(db, msg)  # refuse now (400) rather than on the worker
+                _bg(threads.set_aside, msg)
         elif action == "bringback":
             _bg(threads.bring_back, int(body["msg"]))
         elif action == "close":
+            # Their close is also "read", or an unread thread would stay on the list. `was` lets Undo put that back.
+            was = db.execute("SELECT read_upto FROM threads WHERE id=?", (tid,)).fetchone()["read_upto"]
+            threads.mark_read(db, tid)
             threads.close(db, tid)
+            return 200, {"ok": True, "was": was}
         elif action == "reopen":
-            threads.reopen(db, tid)
+            threads.reopen(db, tid, read_upto=body.get("read_upto"), closed=body.get("keep_closed") is True)
         elif action == "floor":
             threads.set_floor(db, tid, body.get("floor") if body.get("floor") in threads.LEVELS else None)
         elif action == "delegate":

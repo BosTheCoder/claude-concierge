@@ -31,6 +31,13 @@
   input.search { width:100%; background:var(--card); border:1px solid var(--line); border-radius:10px; padding:9px 12px; margin-bottom:8px; }
   .row { display:block; background:var(--card); border:1px solid var(--line); border-left:4px solid var(--grey);
     border-radius:10px; padding:10px 12px; margin:8px 0; text-decoration:none; color:inherit; }
+  /* A thread on the home list: a sideways scroller, so a swipe left uncovers its quick actions. */
+  .swipe { display:flex; overflow-x:auto; scroll-snap-type:x mandatory; overscroll-behavior-x:contain; scrollbar-width:none; margin:8px 0; border-radius:10px; }
+  .swipe::-webkit-scrollbar { display:none; }
+  .swipe > .row { flex:0 0 100%; min-width:0; margin:0; scroll-snap-align:start; }
+  .swipe > .acts { flex:none; display:flex; gap:6px; padding-left:6px; scroll-snap-align:end; }
+  .acts button { width:76px; border:1px solid var(--line); border-radius:10px; background:var(--card); font-size:14px; cursor:pointer; padding:4px; }
+  .acts button.close { background:var(--blue); color:#0e1116; border-color:var(--blue); font-weight:600; }
   .row.needs { border-left-color:var(--blue); } .row.urgent { border-left-color:var(--amber); } .row.critical { border-left-color:var(--red); }
   .row .t { font-weight:600; display:flex; gap:8px; align-items:baseline; }
   .row .t span:first-of-type { flex:1; }
@@ -154,6 +161,7 @@
   table { border-collapse:collapse; width:100%; font-size:14px; } td, th { padding:5px 6px; border-bottom:1px solid var(--line); text-align:right; }
   td:first-child, th:first-child { text-align:left; }
   .toast { position:fixed; left:50%; transform:translateX(-50%); bottom:90px; background:#30363d; padding:8px 14px; border-radius:8px; font-size:14px; z-index:9; }
+  .toast button { background:none; border:0; color:var(--blue); font-weight:600; padding:4px 0 4px 14px; cursor:pointer; }
   .thumbs { display:flex; flex-wrap:wrap; gap:8px; margin:8px 0; } .thumbs:empty { display:none; }
   .thumbs span { position:relative; } .thumbs img { width:72px; height:72px; object-fit:cover; border-radius:8px; border:1px solid var(--line); display:block; }
   .thumbs i { width:72px; height:72px; border-radius:8px; border:1px solid var(--line); display:flex; align-items:center; justify-content:center;
@@ -216,7 +224,7 @@
     .list, main:has(> .side) > p { grid-column:2; }
     .list { display:grid; grid-template-columns:repeat(auto-fill, minmax(400px, 1fr)); gap:14px; }
     .list > .brief, .list > .usage, .list > .mcp, .list > p { grid-column:1 / -1; margin:0; }
-    .list > .row { margin:0; }
+    .list > .row, .list > .swipe { margin:0; }
     main:has(> .menu) { display:grid; grid-template-columns:minmax(0,1fr) 380px; column-gap:32px; align-items:start; }
     main:has(> .menu) > * { grid-column:1; }
     main:has(> .menu) > .facts { grid-column:2; grid-row:1; }
@@ -310,8 +318,10 @@ function slashMenu(ta) {
   });
   ta.addEventListener("blur", () => setTimeout(shut, 150));
 }
-function toast(t) { const d = document.createElement("div"); d.className = "toast"; d.textContent = t;
-  document.body.append(d); setTimeout(() => d.remove(), 2600); }
+function toast(t, undo) { const d = document.createElement("div"); d.className = "toast"; d.textContent = t;
+  if (undo) { const b = document.createElement("button"); b.textContent = "Undo"; b.onclick = () => { d.remove(); undo(); }; d.append(b); }
+  document.querySelectorAll(".toast").forEach(x => x.remove());
+  document.body.append(d); setTimeout(() => d.remove(), undo ? 7000 : 2600); }
 function age(iso) { const s = (Date.now() - new Date(iso)) / 1000;
   return s < 60 ? "now" : s < 3600 ? `${Math.floor(s/60)}m` : s < 86400 ? `${Math.floor(s/3600)}h` : `${Math.floor(s/86400)}d`; }
 function head(title, back) { $("#title").textContent = title; $("#back").hidden = !back; }
@@ -328,6 +338,35 @@ function leftChats(list) {
     <p>${list.length > 5 ? `<button class="btn ghost" id="allchats">${chatsAll ? "Show 5" : `Show all ${list.length}`}</button> ` : ""}${chatsAll || list.length <= 5 ? `<button class="btn ghost" data-clear="">Clear all ${list.length}</button>` : ""}</p>`;
 }
 const needText = t => t.needs === "decision" ? `${t.decisions} decision${t.decisions > 1 ? "s" : ""}` : NEED[t.needs];
+// Swipe a thread left on the home list: its quick actions. The swipe is the browser's own scrolling (.swipe).
+// Only one thread is open at a time, and a tap on an open one shuts it instead of going into the thread.
+let swipedAt = 0;
+const swiped = () => [...document.querySelectorAll(".swipe")].find(s => s.scrollLeft > 20);
+$("#main").addEventListener("scroll", e => {
+  if (!e.target.classList?.contains("swipe") || e.target.scrollLeft <= 20) return;
+  swipedAt = Date.now();
+}, {capture: true, passive: true});
+addEventListener("pointerdown", e => document.querySelectorAll(".swipe").forEach(s => { if (s.scrollLeft && !s.contains(e.target)) s.scrollTo({left: 0, behavior: "smooth"}); }));
+$("#main").addEventListener("click", e => {
+  const s = e.target.closest(".swipe");
+  if (s && s.scrollLeft > 20 && !e.target.closest(".acts")) { e.preventDefault(); e.stopPropagation(); s.scrollTo({left: 0, behavior: "smooth"}); }
+}, true);
+const swipeActs = t => `<div class="acts">${t.decisions && t.status !== "closed" ? `<button data-act="setaside" data-id="${t.id}">Not now</button>` : ""}
+  ${t.status === "closed" ? `<button data-act="reopen" data-id="${t.id}">Reopen</button>` : `<button data-act="floor" data-id="${t.id}">${t.floor ? "Turn up" : "Turn down"}</button>`}
+  ${t.status !== "closed" || t.needs === "unread" ? `<button class="close" data-act="close" data-id="${t.id}">Close</button>` : ""}</div>`;
+async function swipeAct(t, act) {
+  const post = (path, body, label) => api(`threads/${t.id}/${path}`, body, label);
+  try {
+    if (act === "close") {
+      const r = await post("close", {}, "Close");
+      toast(t.decisions ? `Closed, with ${needText({needs: "decision", decisions: t.decisions})} still open` : "Closed",
+        async () => { try { await post("reopen", {read_upto: r.was, keep_closed: t.status === "closed"}, "Undo close"); } catch (e) { toast(e.message); } home(); });
+    } else if (act === "floor") { await post("floor", {floor: t.floor ? null : "fyi"}, "Turn down"); toast(t.floor ? "Turned back up" : "Turned down: no more alerts from it"); }
+    else if (act === "setaside") { await post("setaside", {all: true}, "Not now"); toast("Set aside: Claude carries on without it"); }
+    else { await post("reopen", {}, "Reopen"); toast("Reopened"); }
+  } catch (e) { toast(e.message); }
+  home();
+}
 // --- home -------------------------------------------------------------------------------
 async function home(quiet) {
   head("Concierge", false);
@@ -339,7 +378,8 @@ async function home(quiet) {
   const asks = d.threads.reduce((n, t) => n + t.decisions, 0);
   const chips = (key, vals, names) => vals.map(v => `<button class="chip ${filter[key] === v ? "on" : ""}" data-f="${key}" data-v="${v}">${names[v] || "All"}</button>`).join("");
   const focused = document.activeElement && document.activeElement.id === "q";
-  if (quiet && focused) return;  // don't redraw under their typing
+  if (quiet && (focused || Date.now() - swipedAt < 1500)) return;  // don't redraw under their typing or their finger
+  const openRow = swiped()?.dataset.id;
   $("#main").innerHTML = `
     <div class="side"><input class="search" id="q" placeholder="Search threads, open and closed" value="${esc(homeQ)}">
     <div class="chips">${chips("need", ["all","decision","unread","nothing"], {decision:"Decisions" + (asks ? " " + asks : ""), unread:"To read", nothing:"FYI"})}</div>
@@ -349,13 +389,15 @@ async function home(quiet) {
       <select id="swd">${[[0,"any age"],[1,"quiet 1d+"],[3,"quiet 3d+"],[7,"quiet 7d+"],[14,"quiet 14d+"]].map(([v, n]) => `<option value="${v}" ${v === sweepDays ? "selected" : ""}>${n}</option>`).join("")}</select>
       <button class="btn ghost" id="sweep" ${quietRows(d.threads).length ? "" : "disabled"}>${Date.now() < sweepArmed ? "Sure? Close" : "Close"} ${quietRows(d.threads).length}</button></div>` : ""}</div>
     <div class="list">${!homeQ && !showClosed ? mcpStrip(d.mcp) + usageCard(d.usage) : ""}${d.brief && !homeQ && !showClosed ? `<a class="brief" href="${esc(d.brief.url)}"><b>Morning Brief</b> · ${esc(d.brief.date || "")}${d.brief.red ? ` · ${d.brief.red} red` : ""}<br><span class="muted">${esc(d.brief.headline)}</span></a>` : ""}
-    ${rows.map(t => `<a class="row ${t.urgency}${t.working ? " working" : ""}" href="#t=${t.id}">
+    ${rows.map(t => `<div class="swipe" data-id="${t.id}"><a draggable="false" class="row ${t.urgency}${t.working ? " working" : ""}" href="#t=${t.id}">
         <div class="t">${t.working ? `<i class="live" title="Claude is working on this"></i>` : ""}<span>${esc(t.title)}</span>${t.new ? `<b class="new">${t.new} new</b>` : ""}<span class="age">${age(t.replied)}</span></div>
         <div class="need ${t.needs}">${t.working ? `<span class="working">Working</span> · ` : ""}${t.status === "closed" ? "Closed" + (t.needs !== "nothing" ? " · " + needText(t) : "") : needText(t)}${t.urgency !== "fyi" && t.needs !== "nothing" ? " · " + LVNAME[t.urgency] : ""}${t.floor ? " · turned down" : ""}${t.replies ? `<span class="count"> · ${t.replies === 1 ? "1 reply" : t.replies + " replies"}</span>` : ""}${t.new ? `<button class="mark" data-read="${t.id}">Mark read</button>` : ""}</div>
-        <div class="last">${t.last_author === "me" ? "You: " : ""}${esc(unmark(t.last))}</div></a>`).join("") || `<p class="muted">Nothing here.</p>`}</div>
+        <div class="last">${t.last_author === "me" ? "You: " : ""}${esc(unmark(t.last))}</div></a>${swipeActs(t)}</div>`).join("") || `<p class="muted">Nothing here.</p>`}</div>
     ${leftChats(d.chats || [])}
     <p><button class="btn ghost" id="closed">${showClosed ? "Open threads" : "Closed threads"}</button></p>
     <button class="fab" id="fab" title="New thread">+</button>`;
+  const again = openRow && $(`.swipe[data-id="${openRow}"]`); if (again && quiet) again.scrollLeft = again.scrollWidth;
+  $("#main").querySelectorAll("[data-act]").forEach(b => b.onclick = () => swipeAct(d.threads.find(t => t.id === +b.dataset.id), b.dataset.act));
   $("#main").querySelectorAll("[data-f]").forEach(b => b.onclick = () => { filter[b.dataset.f] = b.dataset.v; home(); });
   $("#main").querySelectorAll("[data-mcp]").forEach(b => b.onclick = async () => {
     const s = d.mcp.down[+b.dataset.mcp]; b.disabled = true; b.textContent = "Starting…";

@@ -5,6 +5,7 @@ afterwards, on the commit where each stage was complete.
 
 ## Unreleased
 
+- **Swipe a thread for quick actions.** On the home list, swipe a thread left for *Not now* (when it has decisions), *Turn down* and *Close*. Close has Undo. Closing a thread now also marks it read, so one with something unread leaves the list.
 - **Remind me until it's done.** `concierge remind "Give Yohn the card" --every 15` rings the phone now and every 15 minutes until you tap Done (or Stop reminding me, or Not now). It carries on after the job has stopped, and respects modes.
 - **Answer a reminder from the alarm.** The alarm page (Glance 1.31) shows the reminder's own buttons, such as *Yes, given* and *Stop reminding me*, with *Not yet* to close it. `--done` names the first one. Open on any decision's alarm now lands on that decision.
 - **A closed thread reopens when you use it.** Sending a message, answering a decision or sending a card in a closed thread opens it again straight away, instead of showing *Working · Closed*. Not now leaves it closed.

@@ -206,8 +206,12 @@ def close(db, thread_id: int) -> None:
     db.execute("UPDATE threads SET status='closed', closed=? WHERE id=?", (_iso(now()), thread_id))
 
 
-def reopen(db, thread_id: int) -> None:
-    db.execute("UPDATE threads SET status='open', closed=NULL, updated=? WHERE id=?", (_iso(now()), thread_id))
+def reopen(db, thread_id: int, *, read_upto: int | None = None, closed: bool = False) -> None:
+    """Undoing a close also puts back what was unread (`read_upto`), and leaves a thread the job had closed closed."""
+    if not closed:
+        db.execute("UPDATE threads SET status='open', closed=NULL, updated=? WHERE id=?", (_iso(now()), thread_id))
+    if read_upto is not None:
+        db.execute("UPDATE threads SET read_upto=MIN(read_upto, ?) WHERE id=?", (int(read_upto), thread_id))
 
 
 def mark_read(db, thread_id: int, upto: int | None = None) -> None:
@@ -695,6 +699,13 @@ def set_aside(db, msg_id: int, *, submitter=None) -> str | None:
             f"with `concierge revise {msg_id}` once something changes (new facts, a deadline getting close), "
             "saying what changed in --context. If it no longer matters, leave it." + card)
     return _tell(db, thread, msg_id, body, ok=None, submitter=submitter)
+
+
+def set_aside_all(db, thread_id: int, *, submitter=None) -> None:
+    """Not now on everything the thread is waiting on, from the home list."""
+    for m in open_decisions(db, thread_id):
+        with contextlib.suppress(ValueError):  # answered meanwhile: the others still go
+            set_aside(db, m["id"], submitter=submitter)
 
 
 def bring_back(db, msg_id: int, *, submitter=None) -> str | None:

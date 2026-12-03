@@ -80,6 +80,10 @@ opened: fetching a thread in the app marks it read up to what it showed, and Mar
 the row does it without opening. A thread the job closed stays on the home list, marked
 Closed, until then, so its last word can't vanish into Closed threads unseen.
 
+## Quick actions on the home list
+
+Swipe a thread left: *Not now* (sets aside every open decision in it; only there if it has one), *Turn down* to FYI (or *Turn up*) and *Close*. Close takes it off the list and marks it read; Undo in the message at the bottom puts both back. Closed is the archive: the thread is kept under Closed threads and reopens when the job posts or you send something. There, a swipe shows *Reopen*.
+
 ## Sorting the home list
 
 *Latest reply* (the default), *Decisions first* (then to read, then the rest, by urgency) or *Oldest decision*. The choice is kept on the device. A reply is anything Claude posted or a decision it revised; your own messages and summary or fact rewrites don't count. A row's *new* count is replies since you last opened the thread or tapped Mark read, FYI ones included.
