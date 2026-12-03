@@ -5,6 +5,8 @@ afterwards, on the commit where each stage was complete.
 
 ## Unreleased
 
+- **Search keeps the keyboard open.** Results change with every letter you type or delete, and the keyboard stays up until you press Enter. Autocomplete and autocorrect are off in the search boxes.
+- **A bigger Start, by your thumb.** Start in New thread and Start chat in Tasks are larger and on the right. In New thread it stays above the keyboard. Settings → Start button moves it to the left, for that device.
 - **Swipe a thread for quick actions.** On the home list, swipe a thread left for *Not now* (when it has decisions), *Turn down* and *Close*. Close has Undo. Closing a thread now also marks it read, so one with something unread leaves the list.
 - **Remind me until it's done.** `concierge remind "Give Yohn the card" --every 15` rings the phone now and every 15 minutes until you tap Done (or Stop reminding me, or Not now). It carries on after the job has stopped, and respects modes.
 - **Answer a reminder from the alarm.** The alarm page (Glance 1.31) shows the reminder's own buttons, such as *Yes, given* and *Stop reminding me*, with *Not yet* to close it. `--done` names the first one. Open on any decision's alarm now lands on that decision.

@@ -212,6 +212,10 @@
   .slide h3 { margin:12px 14px 6px; font-size:20px; } .slide p { margin:0 14px; white-space:pre-wrap; overflow-wrap:anywhere; }
   .slide .btn { margin:14px; } .slide p + .gal { margin-top:14px; }
   .lightbox .bar span { flex:1; } .lightbox .bar a { color:#fff; } .lightbox .bar button { color:#fff; font-size:22px; }
+  /* Start: big, by the thumb, and above the keyboard. Its side is Settings → Start button (startSide). */
+  .startbar { position:sticky; bottom:calc(var(--appbar, 0px) + env(safe-area-inset-bottom)); z-index:2; display:flex; flex-wrap:wrap; justify-content:flex-end; padding:8px 0; background:var(--bg); }
+  .startbar .btn:not(.ghost) { min-height:56px; width:60%; max-width:320px; font-size:18px; border-radius:14px; }
+  html.startleft .startbar { justify-content:flex-start; }
   textarea.capture { width:100%; min-height:40vh; background:var(--card); border:1px solid var(--line); border-radius:12px; padding:12px; font-size:17px; }
 
   /* Desktop: use the width. Home: search and filters become a sticky left sidebar, threads a grid of cards.
@@ -270,6 +274,8 @@ const LV = ["fyi","needs","urgent","critical"], LVNAME = {fyi:"FYI", needs:"Need
 const NEED = {decision:"Decision needed", unread:"To read", nothing:"Nothing needed"};
 const DAYS = ["Mon","Tue","Wed","Thu","Fri","Sat","Sun"];
 const SORT = {latest:"Latest reply", decisions:"Decisions first", oldest:"Oldest decision"};
+const startSide = v => document.documentElement.classList.toggle("startleft", v === "left");  // kept per device; Tasks reads it too
+startSide(localStorage.getItem("startside"));
 let sortBy = localStorage.getItem("sort"); if (!SORT[sortBy]) sortBy = "latest";  // kept per device
 let timer = null, filter = {need:"all", urg:"all"}, homeQ = "", showClosed = false;
 // "Close quiet threads": the open ones that need nothing from you, quiet for sweepDays or more.
@@ -368,20 +374,38 @@ async function swipeAct(t, act) {
   home();
 }
 // --- home -------------------------------------------------------------------------------
+let homeN = 0, homeShown = 0, searchSoon;  // homeShown: an answer older than what's on screen is dropped
+// Redraws home around the search box: taking the box off the page, even to put it straight back, shuts the phone's keyboard.
+function paintHome(html) {
+  const main = $("#main"), q = $("#q");
+  if (!q) { main.innerHTML = html; return; }
+  const f = document.createRange().createContextualFragment(html), side = q.parentElement;
+  while (q.nextSibling) q.nextSibling.remove();
+  while (side.nextSibling) side.nextSibling.remove();
+  f.querySelector("#q").remove();
+  side.append(...f.querySelector(".side").childNodes); f.querySelector(".side").remove();
+  main.append(f);
+}
 async function home(quiet) {
   head("Concierge", false);
+  const typing = () => !!document.activeElement && document.activeElement.id === "q";
+  if (quiet && typing()) return;
+  const n = quiet ? homeN : ++homeN;
   let d;
   try { d = await api(`threads?${showClosed ? "closed=1&" : ""}sort=${sortBy}&q=${encodeURIComponent(homeQ)}`); }
-  catch (e) { if (!quiet) $("#main").innerHTML = `<p class="muted">Can't reach the concierge: ${esc(e.message)}</p>`; return; }
+  catch (e) { if (quiet || n < homeShown) return;
+    if (typing()) toast(`Can't reach the concierge: ${e.message}`); else $("#main").innerHTML = `<p class="muted">Can't reach the concierge: ${esc(e.message)}</p>`;
+    return; }
+  if (n < homeShown) return;
+  homeShown = n;
   $("#mode").hidden = !d.mode; $("#mode").textContent = d.mode ? `${d.mode} on` : "";
   const rows = d.threads.filter(t => (filter.need === "all" || t.needs === filter.need) && (filter.urg === "all" || t.urgency === filter.urg));
   const asks = d.threads.reduce((n, t) => n + t.decisions, 0);
   const chips = (key, vals, names) => vals.map(v => `<button class="chip ${filter[key] === v ? "on" : ""}" data-f="${key}" data-v="${v}">${names[v] || "All"}</button>`).join("");
-  const focused = document.activeElement && document.activeElement.id === "q";
-  if (quiet && (focused || Date.now() - swipedAt < 1500)) return;  // don't redraw under their typing or their finger
+  if (quiet && (typing() || Date.now() - swipedAt < 1500)) return;  // don't redraw under their typing or their finger
   const openRow = swiped()?.dataset.id;
-  $("#main").innerHTML = `
-    <div class="side"><input class="search" id="q" placeholder="Search threads, open and closed" value="${esc(homeQ)}">
+  paintHome(`
+    <div class="side"><input class="search" id="q" type="search" enterkeyhint="search" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" placeholder="Search threads, open and closed" value="${esc(homeQ)}">
     <div class="chips">${chips("need", ["all","decision","unread","nothing"], {decision:"Decisions" + (asks ? " " + asks : ""), unread:"To read", nothing:"FYI"})}</div>
     <div class="chips">${chips("urg", ["all","critical","urgent","needs","fyi"], LVNAME)}</div>
     ${!homeQ && !showClosed ? `<div class="sweep"><span>Sort</span><select id="sort" aria-label="Sort threads">${Object.entries(SORT).map(([v, n]) => `<option value="${v}" ${v === sortBy ? "selected" : ""}>${n}</option>`).join("")}</select></div>` : ""}
@@ -395,7 +419,7 @@ async function home(quiet) {
         <div class="last">${t.last_author === "me" ? "You: " : ""}${esc(unmark(t.last))}</div></a>${swipeActs(t)}</div>`).join("") || `<p class="muted">Nothing here.</p>`}</div>
     ${leftChats(d.chats || [])}
     <p><button class="btn ghost" id="closed">${showClosed ? "Open threads" : "Closed threads"}</button></p>
-    <button class="fab" id="fab" title="New thread">+</button>`;
+    <button class="fab" id="fab" title="New thread">+</button>`);
   const again = openRow && $(`.swipe[data-id="${openRow}"]`); if (again && quiet) again.scrollLeft = again.scrollWidth;
   $("#main").querySelectorAll("[data-act]").forEach(b => b.onclick = () => swipeAct(d.threads.find(t => t.id === +b.dataset.id), b.dataset.act));
   $("#main").querySelectorAll("[data-f]").forEach(b => b.onclick = () => { filter[b.dataset.f] = b.dataset.v; home(); });
@@ -424,7 +448,9 @@ async function home(quiet) {
     };
   }
   $("#fab").onclick = () => location.hash = "new";
-  let deb; $("#q").oninput = e => { clearTimeout(deb); deb = setTimeout(() => { homeQ = e.target.value; home(); setTimeout(() => { const q = $("#q"); q.focus(); q.setSelectionRange(q.value.length, q.value.length); }); }, 300); };
+  const search = () => { clearTimeout(searchSoon); homeQ = $("#q").value; home(); };
+  $("#q").oninput = () => { clearTimeout(searchSoon); searchSoon = setTimeout(search, 120); };
+  $("#q").onkeydown = e => { if (e.key === "Enter" && !e.isComposing) { search(); e.target.blur(); } };
   poll(home, 10000);
 }
 
@@ -677,7 +703,8 @@ function capture() {
   const shared = [p.get("title"), p.get("text"), p.get("url")].filter(Boolean).join("\n");
   $("#main").innerHTML = `<div id="usage"></div><textarea class="capture" id="cap" placeholder="What do you need? (tap the mic on the keyboard to talk; paste or drop files)">${esc(shared)}</textarea>
     <div class="thumbs" id="thumbs"></div>
-    <p><button class="btn" id="go">Start</button> ${attachBtns("btn ghost", true)}</p>`;
+    <p>${attachBtns("btn ghost", true)}</p>
+    <div class="startbar"><button class="btn" id="go">Start</button></div>`;
   history.replaceState(null, "", location.pathname + location.hash);
   $("#cap").focus(); slashMenu($("#cap"));
   api("usage").then(u => $("#usage") && ($("#usage").innerHTML = usageCard(u)), () => {});
@@ -784,6 +811,8 @@ async function settings() {
       <p><button class="btn m_save">Save</button> ${m.id ? `<button class="btn ghost m_del">Delete</button>` : ""}</p></div>`;
   $("#main").innerHTML = `
     <h2>Bottom bar</h2><div id="barcfg"></div>
+    <h2>Start button</h2><p class="muted">Which side Start sits on, in New thread and Tasks. Just for this device.</p>
+    <select id="startside" class="btn ghost" aria-label="Start button side"><option value="right">Right</option><option value="left">Left</option></select>
     <h2>Global decision rules</h2><p class="muted">Every decision Claude takes follows these, plus the thread's own spec.</p>
     <textarea id="rules" class="capture" style="min-height:8em">${esc(s.rules)}</textarea><p><button class="btn" id="saverules">Save rules</button></p>
     <h2>Delegations in force</h2>${s.delegations.map(d => `<div class="sheet"><b>${d.thread ? esc(d.title || "thread " + d.thread) : "All threads"}</b>${d.kind ? ` · ${esc(d.kind)}` : ""}${d.until ? ` · until ${esc(new Date(d.until).toLocaleString())}` : ""}
@@ -793,6 +822,8 @@ async function settings() {
     <h2>Alerts per week</h2><table><tr><th>Week</th>${LV.map(l => `<th>${LVNAME[l]}</th>`).join("")}</tr>
       ${s.stats.map(w => `<tr><td>${esc(w.week)}</td>${LV.map(l => `<td>${w[l]}</td>`).join("")}</tr>`).join("") || `<tr><td colspan="5" class="muted">No messages yet</td></tr>`}</table>`;
   barSettings();
+  $("#startside").value = localStorage.getItem("startside") === "left" ? "left" : "right";
+  $("#startside").onchange = e => { localStorage.setItem("startside", e.target.value); startSide(e.target.value); toast("Saved"); };
   $("#saverules").onclick = async () => { await api("settings/rules", {rules: $("#rules").value}); toast("Saved"); };
   $("#main").querySelectorAll("[data-end]").forEach(b => b.onclick = async () => { await api("delegations/end", {id:+b.dataset.end}); settings(); });
   $("#addmode").onclick = () => { $("#addmode").insertAdjacentHTML("beforebegin", modeRow({allow:["critical"], start_day:4, end_day:5})); wireModes(); };
@@ -843,6 +874,7 @@ function wireModes() {
 // --- routing ----------------------------------------------------------------------------
 function route() {
   clearInterval(timer); lastSig = ""; current = null;
+  clearTimeout(searchSoon); homeShown = ++homeN;  // a search still on its way mustn't land on the next page
   document.querySelector(".composer")?.remove(); $("#newup")?.remove(); $("#newdown")?.remove();
   document.body.ondrop = document.body.ondragover = $("#main").ondrop = $("#main").ondragover = null;  // a page's drop target goes with it
   const h = location.hash.slice(1);

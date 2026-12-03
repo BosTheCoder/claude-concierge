@@ -78,6 +78,8 @@
   .row { display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin-top:10px }
   .btn { min-height:44px; padding:0 18px; border-radius:22px; border:0; background:var(--blue); color:var(--bg);
     font:inherit; font-weight:600; display:inline-flex; align-items:center; text-decoration:none; cursor:pointer }
+  .row.go { flex-direction:row-reverse } html.startleft .row.go { flex-direction:row }  /* Concierge → Settings → Start button */
+  .row.go .btn { min-height:56px; width:60%; max-width:320px; justify-content:center; font-size:18px; border-radius:28px }
   .btn:disabled { opacity:.5 }
   .link { color:var(--blue); font-size:14px; text-decoration:none; padding:12px 4px }
   .status { font-size:14px; color:var(--mute) } .status.bad { color:var(--red) }
@@ -99,7 +101,7 @@
 <body>
 <header>
   <div class="top"><h1>Task chats</h1><button class="icon" id="reload" aria-label="Refresh from TickTick">↻</button></div>
-  <input id="q" type="search" placeholder="Search all tasks, or paste a TickTick link" aria-label="Search all tasks, or paste a TickTick link">
+  <input id="q" type="search" enterkeyhint="search" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" placeholder="Search all tasks, or paste a TickTick link" aria-label="Search all tasks, or paste a TickTick link">
   <div class="tabs" role="group" aria-label="View">
     <button data-view="today" aria-pressed="true">Today</button>
     <button data-view="next" aria-pressed="false">Next</button>
@@ -119,6 +121,7 @@ const $ = s => document.querySelector(s);
 const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;"}[c]));
 const store = {get: k => { try { return localStorage.getItem(k); } catch { return null; } },
                set: (k, v) => { try { localStorage.setItem(k, v); } catch {} }};
+if (store.get("startside") === "left") document.documentElement.classList.add("startleft");
 let views = {}, all = [], byId = {}, chats = {}, view = store.get("tc-view") || "today", openId = null, polling = null, linked = null;
 let unfolded = new Set();  // tasks whose subtasks are showing; folded by default
 let editing = null, busy = false, flash = "";  // editing = {id, text}: survives re-renders while they type
@@ -180,11 +183,11 @@ function withKids(list, depth = 0) {  // each task, then its subtasks if they un
 
 function action(t) {
   const c = chats[t.id];
-  if (c && c.rc_url) return `<a class="btn" href="${esc(c.rc_url)}" target="_blank" rel="noopener" data-resume="${esc(t.id)}">Open chat ›</a>
-    <span class="status">${c.live ? "running" : "resumes as you open it"}</span>`;
-  if (c) return `<button class="btn" data-start="${esc(t.id)}">Reopen chat</button><span class="status" id="st-${esc(t.id)}">Starting…</span>`;
+  if (c && c.rc_url) return `<div class="row go"><a class="btn" href="${esc(c.rc_url)}" target="_blank" rel="noopener" data-resume="${esc(t.id)}">Open chat ›</a>
+    <span class="status">${c.live ? "running" : "resumes as you open it"}</span></div>`;
+  if (c) return `<div class="row go"><button class="btn" data-start="${esc(t.id)}">Reopen chat</button><span class="status" id="st-${esc(t.id)}">Starting…</span></div>`;
   return `<textarea id="note-${esc(t.id)}" placeholder="What should it do? (optional)" aria-label="Note for Claude"></textarea>
-    <div class="row"><button class="btn" data-start="${esc(t.id)}">Start chat</button><span class="status" id="st-${esc(t.id)}"></span></div>`;
+    <div class="row go"><button class="btn" data-start="${esc(t.id)}">Start chat</button><span class="status" id="st-${esc(t.id)}"></span></div>`;
 }
 
 // --- the task itself: notes as Markdown, and the triage controls ---
@@ -264,7 +267,7 @@ function render() {
         <button aria-expanded="${openId === t.id}" data-toggle="${esc(t.id)}"><span class="ti">${esc(t.title)}<span class="meta">${meta}</span></span>${c ? '<span class="dot">✦</span>' : ""}</button>${fold}</div>
       <div class="body">${openId === t.id ? notes(t) : ""}
         ${openId === t.id ? controls(t) : ""}
-        <div class="row">${action(t)}</div><div class="row">${tt}</div></div></div>`;
+        <div style="margin-top:10px">${action(t)}</div><div class="row">${tt}</div></div></div>`;
   }).join("");
 }
 
@@ -318,6 +321,7 @@ $("#q").oninput = () => {
     render();
   }, 150);
 };
+$("#q").onkeydown = e => { if (e.key === "Enter" && !e.isComposing) e.target.blur(); };
 // Like TickTick: the box completes a task; right-click (long-press on the phone) offers Completed / Won't do.
 document.addEventListener("contextmenu", e => {
   const h = e.target.closest("[data-check]") || e.target.closest(".head")?.querySelector("[data-check]");
