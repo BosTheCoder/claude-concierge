@@ -5,7 +5,7 @@
   background:color-mix(in srgb, var(--card) 70%, var(--raised)); box-shadow:inset 0 1px 0 var(--line), 0 10px 34px rgb(0 0 0/.45); }
 #appbar a, #appbar button { pointer-events:auto; }
 #appbar span { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); }
-#appbar .new b { width:50px; height:50px; border-radius:17px; }
+#appbar .new b { width:50px; height:50px; border-radius:min(17px, var(--r)); }
 @media (max-width:699px) { #appbar { background:linear-gradient(transparent, var(--bg) 75%); } }
 /* A thread on a phone is the whole screen: its message box sits where the bar was. */
 @media (max-width:699px) { body.inthread { --appbar:0px; --appbar-room:0px; } body.inthread #appbar { display:none; } }

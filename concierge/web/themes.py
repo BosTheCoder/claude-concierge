@@ -74,7 +74,7 @@ def read(path: Path) -> dict:
     try:
         raw = tomllib.loads(text)
     except tomllib.TOMLDecodeError as exc:
-        raise ThemeError(f"{path.name}: {exc}") from None
+        raise ThemeError(f"{path.name}: {exc}. Text and colours need quotes round them: accent = \"#ffc9b0\"") from None
 
     def name(key: str) -> str:
         value, have = raw.get(key), names(key)

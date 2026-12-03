@@ -1,3 +1,4 @@
+html { overscroll-behavior-x:none; } /* a sideways swipe never leaves the app */
 /* The parts every theme shares: the header, the brief, a thread, the message box and the sheets.
    Put in after app.html's own CSS and before the theme's home and filter CSS, which can change any of it. */
 header { padding:calc(env(safe-area-inset-top) + 14px) 10px 6px 20px; gap:12px; }
@@ -26,13 +27,13 @@ details.why { border:0; margin-top:8px; padding:0; } details.why + details.why {
 details.why summary { color:var(--dim); font-size:15px; list-style:none; display:flex; align-items:center; gap:10px; padding:6px 0; } details.why summary::-webkit-details-marker { display:none; }
 details.why summary::after { content:""; width:7px; height:7px; margin:-4px 4px 0; border:solid; border-width:0 1.6px 1.6px 0; transform:rotate(45deg); flex:none; }
 details.why[open] summary::after { transform:rotate(225deg); margin-top:4px; }
-.opts { margin-top:8px; } .opts button { min-height:53px; border-radius:17px; align-items:center; font-weight:600; }
+.opts { margin-top:8px; } .opts button { min-height:53px; border-radius:min(17px, var(--r)); align-items:center; font-weight:600; }
 
 /* Answered: the card stays, what they didn't choose fades, and Undo sits on what they chose. */
 ::placeholder { color:var(--dim); }
 .msg:has(> .opts.past) { position:relative; max-width:none; width:100%; border-radius:var(--r-l); padding:20px 18px 14px; font-size:20px; line-height:25px; font-weight:600; }
 .msg > .opts.past, .msg > .opts.past ~ *, .msg:has(> .opts.past) > :is(.who, .why) { font-size:16px; font-weight:400; }
-.msg > .opts.past div { min-height:53px; border-radius:17px; padding:0 16px; align-items:center; font-size:16px; font-weight:600; color:var(--ink); opacity:.4; }
+.msg > .opts.past div { min-height:53px; border-radius:min(17px, var(--r)); padding:0 16px; align-items:center; font-size:16px; font-weight:600; color:var(--ink); opacity:.4; }
 .msg > .opts.past .chosen { background:var(--accent); color:var(--accent-ink); opacity:1; box-shadow:none; } .msg > .opts.past .chosen::before { content:none; }
 .msg > .opts.past .chosen.rec::after { content:none; }
 .opts.past + .answered { display:flex; align-items:center; justify-content:space-between; gap:12px; margin-top:10px; font-size:15px !important; }
@@ -52,9 +53,9 @@ details.why[open] summary::after { transform:rotate(225deg); margin-top:4px; }
 .usage { display:block; }
 .usage .u { display:grid; grid-template-columns:1fr auto; gap:7px; margin-bottom:16px; color:var(--dim); } .usage .u b { font-weight:400; }
 .usage .bar { grid-area:2/1/3/3; background:var(--raised); } .usage .bar i:not(.amber, .red) { background:var(--accent); }
-.mcp { background:none; padding:0; } .mcp .btn { border-radius:22px; padding:11px 20px; font-weight:450; } .usage .bar s { top:0; bottom:0; } .mcp > b { font-weight:400; color:var(--dim); }
+.mcp { background:none; padding:0; } .mcp .btn { border-radius:min(22px, var(--r)); padding:11px 20px; font-weight:450; } .usage .bar s { top:0; bottom:0; } .mcp > b { font-weight:400; color:var(--dim); }
 
 /* Sheets. */
-dialog.up .seg { border-radius:18px; }
-dialog.up .seg button { min-height:43px; border-radius:14px; }
-dialog.up .go { border-radius:18px; } dialog.up .grab { background:var(--sel); }
+dialog.up .seg { border-radius:min(18px, var(--r)); }
+dialog.up .seg button { min-height:43px; border-radius:min(14px, var(--r)); }
+dialog.up .go { border-radius:min(18px, var(--r)); } dialog.up .grab { background:var(--sel); }

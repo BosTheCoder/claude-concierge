@@ -245,7 +245,7 @@
   .dcard.rec { border-color:var(--warn); }
   .dcard img { width:100%; height:180px; object-fit:cover; display:block; background:var(--line); }
   .dcard b { display:block; padding:8px 10px 0; } .dcard.rec b::after { content:"  ★"; color:var(--warn); }
-  .dcard p { margin:4px 10px 10px; color:var(--dim); font-size:14px; display:-webkit-box; -webkit-line-clamp:3; -webkit-box-orient:vertical; overflow:hidden; }
+  .dcard p { margin:4px 10px 10px; color:var(--dim); font-size:14px; white-space:pre-line; display:-webkit-box; -webkit-line-clamp:4; -webkit-box-orient:vertical; overflow:hidden; }
   .lightbox { position:fixed; inset:0; background:#000; z-index:20; }
   .lightbox .track { display:flex; height:100%; overflow-x:auto; scroll-snap-type:x mandatory; scrollbar-width:none; }
   .lightbox .track img { flex:none; width:100%; height:100%; object-fit:contain; scroll-snap-align:center; }
@@ -280,7 +280,7 @@
     .dcard { width:auto; } .dcard img { height:auto; max-height:300px; object-position:top; }
   }
   /* Start: big, by the thumb, and above the keyboard. Its side is Settings → Start button (startSide). */
-  .startbar { position:sticky; bottom:calc(var(--appbar, 0px) + env(safe-area-inset-bottom)); z-index:2; display:flex; flex-wrap:wrap; justify-content:flex-end; padding:8px 0; background:var(--bg); }
+  .startbar { position:sticky; bottom:calc(var(--appbar, 0px) + env(safe-area-inset-bottom)); z-index:2; display:flex; flex-wrap:wrap; justify-content:flex-end; padding:8px 0; }
   .startbar .btn:not(.ghost) { min-height:56px; width:60%; max-width:320px; font-size:18px; border-radius:var(--r); }
   html.startleft .startbar { justify-content:flex-start; }
   textarea.capture { width:100%; min-height:40vh; background:var(--card); border:1px solid var(--line); border-radius:var(--r); padding:12px; font-size:17px; }
@@ -583,7 +583,8 @@ const KEEP = 4;  // messages at the bottom of a thread shown at full strength; o
 let seenIds = new Set(), seenUpto = 0, lineAt = null, lineDue = false, holdUntil = 0, seenTimer = null, stick = true;
 const unseen = () => current.messages.filter(m => m.author !== "me" && m.answered_by !== "me" && m.id > seenUpto && !seenIds.has(m.id));
 const allSeen = () => { unseen().forEach(m => seenIds.add(m.id)); looked(); };
-const toBottom = () => { stick = true; scrollTo(0, document.documentElement.scrollHeight); };
+// A thread that only just overflows opens at its top: the overflow is padding, and scrolling it would cut the title in half.
+const toBottom = () => { stick = true; const h = document.documentElement, over = h.scrollHeight - innerHeight; scrollTo(0, over < 60 ? 0 : over); };
 function chip(id, text, go, {quiet, clear} = {}) {
   let el = $("#" + id);
   if (!text) { el?.remove(); return; }

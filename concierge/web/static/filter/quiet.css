@@ -3,4 +3,4 @@
 .bar3 .seg button { flex:1 1 0; font-size:16px; }
 .bar3 .seg button[aria-pressed=true] { font-weight:500; }
 .bar3 .seg span { margin-left:2px; opacity:.75; }
-.bar3 .seg { border-radius:18px; }
+.bar3 .seg { border-radius:min(18px, var(--r)); }

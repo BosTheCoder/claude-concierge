@@ -159,7 +159,9 @@ def spawn_job(
 
     if died:
         raise RuntimeError(
-            f"job {job_id} died immediately — check the brief and cwd"
+            f"job {job_id} died immediately: " + (
+                "check the brief and cwd" if Path(repo).is_dir()
+                else f"the folder {repo} doesn't exist. Make it, or change it in concierge.toml")
         )
     return registry.load(state_path)[job_id]
 

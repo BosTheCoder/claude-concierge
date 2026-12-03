@@ -8,14 +8,16 @@ from __future__ import annotations
 
 import dataclasses
 import json
+import subprocess
 import tempfile
 from datetime import timedelta
 from pathlib import Path
 
 from concierge.web import app_api
 from concierge.app import chatdraft, chats, emaildraft, mcp, signin, threads, usage
-from concierge.core import config
+from concierge.core import config, registry, tmuxctl
 from concierge.extras import ticktick
+from concierge.jobs import spawn
 
 PHOTOS = Path(__file__).resolve().parent.parent / "docs" / "demo"
 
@@ -195,6 +197,15 @@ def run(port: int = 8765) -> None:
     threads._deliver = lambda *_a, **_k: None  # an answer goes nowhere: no chat to type it into
     threads.doing = lambda _pane: "Running the checkout tests, 31 of 50"
     tmp = Path(tempfile.mkdtemp(prefix="concierge-demo-"))
+    # Start makes a thread and nothing else: no job, no window, and the real job list is never touched.
+    config.STATE_FILE = tmp / "jobs.json"
+    tmuxctl._run = lambda argv: subprocess.CompletedProcess(argv, 1, "", "no tmux in the demo")
+    def pretend(*_a, title="", **_k):
+        return registry.upsert(f"D{len(registry.load()) + 90}", id=f"D{len(registry.load()) + 90}", title=title,
+                               status="running", cwd=str(tmp), claude_session_id="demo", rc_url=None)
+    spawn.spawn_job = pretend
+    spawn.resume_job = lambda job_id, **_k: registry.load().get(job_id) or {"id": job_id}
+    spawn.poll_for_rc_url = lambda *_a, **_k: "#"
     threads.DB_FILE, app_api.MEDIA = tmp / "threads.db", tmp / "media"
     chats.idle = lambda _db: [
         {"sid": "demo-1", "title": "Plan the garden beds", "when": (threads.now() - timedelta(hours=20)).isoformat(),

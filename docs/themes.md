@@ -13,7 +13,7 @@ Sessions, the bottom bar) without writing code. Pick one in Settings → Look.
 ```toml
 name = "Mine"
 font = "jost"
-background = "linear-gradient(180deg, #0b232c, #154048 60%, #c98a74)"
+background = "linear-gradient(180deg, #0b232c, #154048 60%, #2f5f63)"
 
 [colors]
 bg = "#12343a"
@@ -23,7 +23,7 @@ accent-ink = "#3b1a12"
 
 4. Open Settings → Look and tap it. Delete the file to remove it.
 
-To try one without touching your real threads, run `just demo`, then pick it in Settings → Look. Nothing needs restarting: edit the
+To try one without touching your real threads, run `just demo` (or `uv run python -m concierge.demo 8790`, where 8790 is any free port), then pick it in Settings → Look. Nothing needs restarting: edit the
 file and reload the page.
 
 ## The settings
@@ -39,7 +39,7 @@ file and reload the page.
 | `bar` | The bottom bar: a name from [`static/bar`](../concierge/web/static/bar) |
 | `background` | A colour or a CSS gradient. Left out, it is `bg` |
 
-Colours go under `[colors]`, each as `"#rrggbb"`:
+Colours go under `[colors]`, each as `"#rrggbb"` or `"#rgb"`:
 
 | Colour | Where |
 |---|---|
@@ -84,7 +84,7 @@ Both can use these, from `app.html` and `cards/`:
 |---|---|
 | `swipeRow(t, html)` | Wraps a row so it can be swiped. Use it for every thread |
 | `t.open[0]?.text` | The question it is waiting on |
-| `needLine(t)`, `lastLine(t)` | What the thread needs in a word or two ("1 decision", "To read", or what the agent is doing now); its last message |
+| `needLine(t)`, `lastLine(t)` | What the thread needs in a word or two ("1 decision", "To read", or what the agent is doing now); its last message. Both are already safe HTML: don't `esc` them again |
 | `age(t.updated)`, `esc(text)`, `icon(name)` | Time ago; safe text; an icon |
 | `filter`, `setFilter(key, value)` | What's chosen now; change it. Keys: `need`, `urg`, `sort`, `closed` |
 | `data-row="${t.id}"` | Put it on anything that isn't a `swipeRow`, so j, k and Enter reach it |

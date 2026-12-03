@@ -20,6 +20,15 @@ own tmux window, on your machine, with your repos and tools. Each job gets a
 thread in a phone app: a summary, the key facts, and any decision it needs from
 you as buttons. Tap one and the job carries on. Several jobs run at once.
 
+## Looks
+
+Four come with it. Switch in Settings → Look, or [make your own](docs/themes.md) with one small settings file.
+
+<img src="docs/screenshots/theme-quiet.png" width="200" alt="Quiet">&nbsp;
+<img src="docs/screenshots/theme-deck.png" width="200" alt="Deck">&nbsp;
+<img src="docs/screenshots/theme-dusk.png" width="200" alt="Dusk">&nbsp;
+<img src="docs/screenshots/theme-brass.png" width="200" alt="Brass">
+
 ## Cards
 
 Everything a job puts in front of you is a card. Every kind, with the command that makes it: **[docs/cards.md](docs/cards.md)**.
@@ -35,13 +44,14 @@ an Open the browser button for sign-ins · a close check · facts · Claude usag
 ## Try it
 
 The demo serves the app with made-up threads, one for every card. Nothing is
-spawned and no alert is sent.
+started and no alert is sent, so press anything.
 
 ```bash
 git clone https://github.com/BosTheCoder/claude-concierge
 cd claude-concierge
 uv sync
-just demo          # then open http://127.0.0.1:8765/claude/app at phone width
+uv run python -m concierge.demo    # or `just demo`; add a port if 8765 is taken
+# then open http://127.0.0.1:8765/claude/app at phone width
 ```
 
 ## Set it up
