@@ -25,17 +25,18 @@ OWN = settings.REPO_ROOT / "themes"
 DEFAULT = "quiet"
 
 COLORS = ("bg", "card", "raised", "line", "ink", "soft", "dim", "accent", "accent-ink",
-          "urgent", "warn", "good", "faint", "mine", "mine-ink")
+          "urgent", "warn", "good", "faint", "mine", "mine-ink", "selected", "selected-ink")
 PARTS = {"font": ("fonts", ".woff2"), "home": ("home", ".js"), "filter": ("filter", ".js"), "bar": ("bar", ".css")}
 NUMBERS = {"size": (14, 20, 16), "corners": (0, 40, 16)}  # lowest, highest, when left out
 HEX = re.compile(r"#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6})")
 GRADIENT = re.compile(r"(?:linear|radial|conic)-gradient\([#\w\s%.,()-]*\)")
 READABLE = (("ink", "bg"), ("ink", "card"), ("soft", "bg"), ("dim", "bg"), ("dim", "card"),
-            ("accent-ink", "accent"), ("mine-ink", "mine"))
+            ("accent-ink", "accent"), ("mine-ink", "mine"), ("selected-ink", "selected"))
 # Other pages' own names for the same colours, so one theme covers them all.
 ALIASES = {"dim": ("mute", "muted"), "ink": ("fg",), "raised": ("chip",), "accent": ("blue", "easy", "c"),
            "soft": ("c2",), "urgent": ("red", "again"), "warn": ("orange", "amber", "hard", "warm"),
-           "good": ("green",), "faint": ("grey",), "mine": ("me",)}
+           "good": ("green",), "faint": ("grey",), "mine": ("me",),
+           "selected": ("sel",), "selected-ink": ("sel-ink",)}
 
 
 class ThemeError(ValueError):

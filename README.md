@@ -64,6 +64,7 @@ before you start.
 ## Docs
 
 [Cards](docs/cards.md) ·
+[Themes](docs/themes.md) ·
 [Commands](docs/commands.md) ·
 [Installation](docs/installation.md) ·
 [Configuration](docs/configuration.md) ·

@@ -1,0 +1,100 @@
+# Themes
+
+A theme is one small settings file. Change how the whole app looks (Concierge, Tasks, Practice,
+Sessions, the bottom bar) without writing code. Pick one in Settings → Look.
+
+## Make your own
+
+1. Create `themes/` at the top of this repo if it isn't there. It is git-ignored, so yours stay private.
+2. Put a file in it, say `themes/mine.toml`. The file's name is the theme's id.
+3. Write only what you want to be different. Anything you leave out comes from
+   [Quiet](../concierge/web/themes/quiet.toml).
+
+```toml
+name = "Mine"
+font = "jost"
+background = "linear-gradient(180deg, #0b232c, #154048 60%, #c98a74)"
+
+[colors]
+bg = "#12343a"
+accent = "#ffc9b0"
+accent-ink = "#3b1a12"
+```
+
+4. Open Settings → Look and tap it. Delete the file to remove it.
+
+To try one without touching your real threads, run `just demo`. Nothing needs restarting: edit the
+file and reload the page.
+
+## The settings
+
+| Setting | What it takes |
+|---|---|
+| `name` | What Settings calls it |
+| `font` | A font in [`static/fonts`](../concierge/web/static/fonts), without `.woff2` |
+| `size` | Text size, 14 to 20 |
+| `corners` | How round things are, 0 to 40 |
+| `home` | The layout of the list of threads: a name from [`static/home`](../concierge/web/static/home) |
+| `filter` | How you filter it: a name from [`static/filter`](../concierge/web/static/filter) |
+| `bar` | The bottom bar: a name from [`static/bar`](../concierge/web/static/bar) |
+| `background` | A colour or a CSS gradient. Left out, it is `bg` |
+
+Colours go under `[colors]`, each as `"#rrggbb"`:
+
+| Colour | Where |
+|---|---|
+| `bg`, `card`, `raised` | The page, things on it, things on those |
+| `line` | Thin borders |
+| `ink`, `soft`, `dim`, `faint` | Text, from strongest to weakest. `faint` is for marks, not words |
+| `accent`, `accent-ink` | Main buttons and what's waiting on you, and the text on them |
+| `urgent`, `warn`, `good` | Urgent threads, warnings, working or done |
+| `mine`, `mine-ink` | Your own messages |
+| `selected`, `selected-ink` | The chosen side of a switch |
+
+## When something is wrong
+
+A theme with a mistake can't break the app. Quiet is used instead, and Settings → Look says what is
+wrong and on which line. Text too faint to read (contrast under 4.5) counts as a mistake.
+
+A theme holds no code and loads nothing from the internet.
+
+## Make a new layout, filter or bar
+
+These are code, so they live in the repo, not in a theme file. Add the files and any theme can use
+the name.
+
+**A home layout** is `static/home/<name>.js`, plus `<name>.css` if it needs any:
+
+```js
+const HOME = {
+  html: (rows, d) => "...",   // the list. rows: the threads to show, already filtered and sorted. d: everything from /api/threads
+  wire: d => {},              // optional: attach taps after it is drawn
+  title: d => "...",          // optional: replaces "Concierge" at the top
+};
+```
+
+**A filter** is `static/filter/<name>.js` and `.css`, defining `const FILTER` the same way, with
+`html: d => "..."`. Any element with `data-filter` opens the full filter sheet.
+
+Both can use these, from `app.html` and `cards/`:
+
+| | |
+|---|---|
+| `swipeRow(t, html)` | Wraps a row so it can be swiped. Use it for every thread |
+| `needLine(t)`, `lastLine(t)` | What the thread needs from you; its last message |
+| `age(t.updated)`, `esc(text)`, `icon(name)` | Time ago; safe text; an icon |
+| `filter`, `setFilter(key, value)` | What's chosen now; change it. Keys: `need`, `urg`, `sort`, `closed` |
+| `count(d, need)` | How many threads a choice would show |
+| `SHOW`, `URG`, `SORT` | The choices and their words |
+| `seg(key, choices, chosen)` | A switch |
+| `choiceSheet(title, choices, chosen, pick)`, `openSheet(html, wire)`, `filterSheet()` | Sheets from the bottom |
+
+A thread `t` has `id`, `title`, `urgency` (`critical`, `urgent`, `needs`, `fyi`), `needs`
+(`decision`, `unread` or `nothing`), `decisions` (how many are open), `new` (unread messages),
+`updated`, `last`, `working` (an agent is on it now) and `steps`. Everything in the app shares one page, so wrap your
+own helpers inside `HOME` or `FILTER`, and start your CSS rules with a class of your own.
+
+**A bar** is only CSS: `static/bar/<name>.css`, for `#appbar` in [`appbar.js`](../concierge/web/static/appbar.js).
+
+Whatever it looks like, an urgent thread must stand out, every thread must be reachable, and it must
+work at phone width and on a wide screen. Check with `just demo` and `uv run pytest -q`.
