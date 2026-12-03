@@ -15,11 +15,27 @@ function lightbox(urls, at) {
   const n = () => { const i = Math.round(track.scrollLeft / track.clientWidth);
     box.querySelector("span").textContent = `${i + 1} / ${urls.length}`; };
   track.scrollLeft = at * track.clientWidth; n(); track.onscroll = n;
-  const key = e => { if (e.key === "Escape") history.back();
-    if (e.key === "ArrowRight" || e.key === "ArrowLeft") track.scrollBy({left: (e.key === "ArrowRight" ? 1 : -1) * track.clientWidth, behavior: "smooth"}); };
+  const unkey = sideways(box, track);
   // The phone's back button closes it rather than leaving the thread.
   history.pushState({lightbox: 1}, "");
-  const shut = () => { box.remove(); removeEventListener("keydown", key); removeEventListener("popstate", shut); };
-  addEventListener("popstate", shut); addEventListener("keydown", key);
-  box.querySelector("button").onclick = () => history.back();
+  const shut = () => { box.remove(); unkey(); removeEventListener("popstate", shut); };
+  addEventListener("popstate", shut);
+  box.querySelector(".bar button").onclick = () => history.back();
+}
+// With a mouse or keyboard: ‹ and › buttons, the arrow keys, and Escape. Phones swipe (CSS hides the buttons).
+// Only the top full-screen view answers the keys: a photo opened from a card sits over it. Returns the undo.
+function sideways(box, track) {
+  const go = by => track.scrollBy({left: by * track.clientWidth, behavior: "smooth"});
+  for (const [cls, by, sign, name] of [["prev", -1, "‹", "Previous"], ["next", 1, "›", "Next"]]) {
+    const b = document.createElement("button"); b.className = "nav " + cls; b.textContent = sign; b.ariaLabel = name;
+    b.onclick = () => go(by); box.append(b);
+  }
+  const ends = () => { box.classList.toggle("first", track.scrollLeft < track.clientWidth / 2);
+    box.classList.toggle("last", track.scrollLeft > track.scrollWidth - track.clientWidth * 1.5); };
+  ends(); track.addEventListener("scroll", ends);
+  const key = e => { if ([...document.querySelectorAll(".lightbox")].pop() !== box) return;
+    if (e.key === "Escape") history.back();
+    if (e.key === "ArrowRight" || e.key === "ArrowLeft") { e.preventDefault(); go(e.key === "ArrowRight" ? 1 : -1); } };
+  addEventListener("keydown", key);
+  return () => removeEventListener("keydown", key);
 }

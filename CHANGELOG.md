@@ -5,6 +5,7 @@ afterwards, on the commit where each stage was complete.
 
 ## Unreleased
 
+- **Choice cards fit a laptop screen.** Full screen, the photos fit the window on the left while the details and Pick stay in view on the right. ‹ › buttons, the arrow keys and Esc work with a mouse and keyboard. In the thread, the cards fill the width as a grid. Phones are unchanged.
 - **Search keeps the keyboard open.** Results change with every letter you type or delete, and the keyboard stays up until you press Enter. Autocomplete and autocorrect are off in the search boxes.
 - **A bigger Start, by your thumb.** Start in New thread and Start chat in Tasks are larger and on the right. In New thread it stays above the keyboard. Settings → Start button moves it to the left, for that device.
 - **Swipe a thread for quick actions.** On the home list, swipe a thread left for *Not now* (when it has decisions), *Turn down* and *Close*. Close has Undo. Closing a thread now also marks it read, so one with something unread leaves the list.
