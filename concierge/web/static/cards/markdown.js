@@ -3,7 +3,8 @@
 // go through literal: exactly as written, with only the links made tappable.
 
 const shown = s => esc(String(s ?? "").split("\n").filter(l => !IMGURL.test(l.trim())).join("\n").replace(/\n+$/, ""));
-const anchor = (u, t) => `<a href="${u}" target="_blank" rel="noopener">${t}</a>`;
+// The app's own pages (Review, Tasks) open in the app, not in a browser tab.
+const anchor = (u, t) => globalThis.location && u.startsWith(location.origin + "/claude/") ? `<a href="${u}">${t}</a>` : `<a href="${u}" target="_blank" rel="noopener">${t}</a>`;
 const literal = s => shown(s).replace(/https?:\/\/[^\s<]+/g, u => IMGURL.test(u) ? "" : anchor(u, u));
 
 // Takes text that's already escaped. Tried in this order at each spot, so a * inside a URL or code stays put.

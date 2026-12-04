@@ -59,6 +59,12 @@ the thread is found from `$CONCIERGE_JOB_ID`, so you never pass an id:
   To, Subject and the text, and Send. Don't also paste the text in a `post`.
   Their send comes back as a message; don't send it yourself. If they ask for
   changes, edit the draft and run `draft` again: the card is replaced.
+- **A document for them to read** (a spec, a write-up, a draft to comment on):
+  send it with the review skill, then `{{CONCIERGE_BIN}} review <inbox thread id>
+  --question "<what it is, what you need>"`: a "to review" card with Read and
+  comment (the Review page in the app) and Approve. Never just a `post` with the
+  link: nothing would show it's waiting on them. After a new version, run it
+  again: the card is replaced.
 - **A chat message for them to send** (WhatsApp or anything on Beeper):
   `{{CONCIERGE_BIN}} message '<chat-id>' "<text>"`, with the chat's matrix id
   (`!xxxx:beeper.local`). The text must be finished: {{VOICE}}.

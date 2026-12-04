@@ -208,6 +208,32 @@ def draft_cmd(
     _nudge_summary(th)
 
 
+@app.command("review")
+def review_cmd(
+    inbox_thread: str = typer.Argument(..., help="The Plannotator Inbox thread you sent the document to: its id (msg_...) or its review link"),
+    question: str = typer.Option(..., help='One line: what it is and what you need, e.g. "Vocab coach spec: OK to build?"'),
+    context: str = typer.Option(None, help="What it covers and anything you need them to settle in it"),
+    thread: str = typer.Option(None),
+    urgency: str = typer.Option("needs"),
+):
+    """A document waiting for them to read: a card that counts as "to review", with Read and comment (the Review page in
+    the app, at your document) and Approve. Send the document with the review skill first. Their comments reach you
+    through the Inbox as before; Approve comes back as a decision. After a new version, run it again: the card is replaced."""
+    from concierge.app import threads
+
+    m = re.search(r"(msg_\w+)", inbox_thread)
+    if not m:
+        raise typer.BadParameter("give the Inbox thread id (msg_...) or the review link")
+    with threads.connect() as db:
+        th = _open_thread(db, thread)
+        mid = threads.post(db, th, question, urgency=urgency, kind="review", options=["Approve"], ref=m.group(1),
+                           context=context)
+        stale = [r["id"] for r in threads.open_decisions(db, th["id"]) if r["kind"] == "review" and r["ref"] == m.group(1)]
+        _overtake(db, [o for o in stale if o != mid], f"replaced by the new version (decision {mid})")
+    typer.echo(f"review card in thread {th['id']} (decision {mid}); Approve arrives as a decision, comments through the Inbox.")
+    _nudge_summary(th)
+
+
 @app.command("message")
 def message_cmd(
     chat_id: str = typer.Argument(..., help="Beeper chat id, matrix form: !xxxx:beeper.local"),

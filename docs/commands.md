@@ -14,6 +14,7 @@ a job never passes an id. What each one looks like in the app: [cards.md](cards.
 | `concierge facts "Money=£400" "Due=Fri"` | the facts card |
 | `concierge draft <gmail-draft-id>` | an email card |
 | `concierge message '<chat-id>' "<text>"` | a chat message card |
+| `concierge review <inbox-thread-id> --question "<what>"` | a document to read: a "to review" card with Read and comment (the Review page) and Approve |
 | `concierge close --note "<outcome>"` | done |
 
 What you (or the concierge) run:

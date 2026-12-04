@@ -12,6 +12,7 @@
 //   form.js      a page of a form: each field and answer, editable    concierge form <file.json>
 //   signin.js    a site to sign in to: username and password, or a code   concierge signin --browser <tab>
 //   browser.js   Open the browser, for a sign-in or a payment        ask --browser <tab>
+//                and Read and comment, for a document to review     concierge review <inbox thread>
 //   facts.js     the same rows on every thread                       concierge facts
 //   usage.js     Claude usage bars at the top of the list            (automatic)
 //   markdown.js  the text in all of them: bold, links, bullets
