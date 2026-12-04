@@ -11,6 +11,13 @@ from pathlib import Path
 from concierge.core import config, registry, settings, tmuxctl
 from concierge.claude.transcripts import TRANSCRIPTS
 
+# A job never updates Claude Code. Every session still on an older version reinstalls the
+# package on its own timer, and for the ~5 s that takes `claude` isn't there: a job spawned
+# then dies on its first line. With ~30 idle jobs on old versions that was every couple of
+# minutes (S3 and U8, 2026-12-04, npm logs at 14:40 and 14:42). His own sessions still update.
+def job_env(job_id: str) -> dict[str, str]:
+    return {"CONCIERGE_JOB_ID": job_id, "DISABLE_AUTOUPDATER": "1"}
+
 
 def claude_argv(
     job_id: str, title: str, brief: str | None, prompt_file: Path, session_id: str | None = None
@@ -129,7 +136,7 @@ def spawn_job(
     tmux.new_window(
         config.TMUX_SESSION,
         job_id,
-        tmux.build_shell_command(repo, argv, {"CONCIERGE_JOB_ID": job_id}),
+        tmux.build_shell_command(repo, argv, job_env(job_id)),
     )
 
     poller = poller or poll_for_rc_url
@@ -173,11 +180,14 @@ def resume_job(job_id: str, *, state_path: Path | None = None, tmux=tmuxctl) -> 
         raise ValueError(f"{job_id} has no session id to resume")
     if job_id in tmux.list_windows(config.TMUX_SESSION):
         return job
-    argv = claude_argv(job_id, job.get("title", job_id), None, settings.render_prompt("job"),
-                       job["claude_session_id"])
+    # A session that died before its first turn left no transcript, and `--resume` on it
+    # exits at once ("No conversation found"): start it afresh from its brief instead.
+    started = any(TRANSCRIPTS.glob(f"*/{job['claude_session_id']}.jsonl"))
+    argv = claude_argv(job_id, job.get("title", job_id), None if started else job.get("brief", ""),
+                       settings.render_prompt("job"), job["claude_session_id"])
     tmux.new_window(
         config.TMUX_SESSION,
         job_id,
-        tmux.build_shell_command(job["cwd"], argv, {"CONCIERGE_JOB_ID": job_id}),
+        tmux.build_shell_command(job["cwd"], argv, job_env(job_id)),
     )
     return registry.upsert(job_id, state_path, status="running")

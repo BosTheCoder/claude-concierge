@@ -46,6 +46,9 @@ def test_the_same_task_always_comes_back_to_its_first_chat(tmp_path, monkeypatch
     # Reaped, then the row pruned a week later: resumes the same session, same link.
     tmux.windows.clear()
     registry.save({}, state)
+    monkeypatch.setattr(spawn, "TRANSCRIPTS", tmp_path)  # it ran, so it has a transcript to resume
+    (tmp_path / "p").mkdir()
+    (tmp_path / "p" / f"{sid}.jsonl").write_text("{}\n")
     back = taskchats.open_chat("tt1", "Inbox", "", "chat", state_path=state, fetch=fetch, tmux=tmux)
     assert not back["started"] and back["rc_url"] == "https://claude.ai/code/session_01X"
     assert tmux.windows[0][1].endswith(f"--resume {sid}")

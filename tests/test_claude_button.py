@@ -112,6 +112,8 @@ def tmux_fakes(monkeypatch):
     monkeypatch.setattr(tmuxctl, "list_windows", lambda session: seen["windows"])
     monkeypatch.setattr(tmuxctl, "kill_window", lambda session, window: seen["closed"].append(window))
     monkeypatch.setattr(registry, "upsert", lambda job_id, path=None, **kw: seen["marked"].append((job_id, kw)))
+    monkeypatch.setattr(endpoints.spawn, "resume_job", lambda job_id: seen["resumed"].append(job_id))
+    seen["resumed"] = []
     return seen
 
 
@@ -131,6 +133,13 @@ def test_a_window_that_died_on_startup_is_marked_failed(tmux_fakes):
     tmux_fakes["windows"] = []
     endpoints.finish_start("A8", "~/r", poller=lambda w: None)
     assert tmux_fakes["marked"][0][1]["status"] == "failed"
+
+
+def test_a_window_that_died_on_startup_is_started_once_more(tmux_fakes, monkeypatch):
+    tmux_fakes["windows"] = []
+    monkeypatch.setattr(endpoints.spawn, "resume_job", lambda job_id: tmux_fakes["windows"].append(job_id))
+    endpoints.finish_start("A8", "~/r", poller=lambda w: None)
+    assert tmux_fakes["windows"] == ["A8"] and tmux_fakes["marked"] == []
 
 
 def test_a_slow_start_is_left_running(tmux_fakes):

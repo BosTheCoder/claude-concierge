@@ -124,7 +124,7 @@ def test_spawn_job_puts_the_job_id_in_the_windows_environment(tmp_path):
         state_path=tmp_path / "jobs.json", tmux=tmux,
         poller=lambda w: None,
     )
-    assert f"CONCIERGE_JOB_ID={job['id']} exec" in tmux.windows[0][2]
+    assert f"CONCIERGE_JOB_ID={job['id']} " in tmux.windows[0][2].split(" exec ")[0]
 
 
 def test_spawn_job_stores_the_brief_and_session_id_for_a_respawn(tmp_path):
@@ -147,7 +147,15 @@ def test_a_closed_job_resumes_the_very_session_it_started(tmp_path, monkeypatch)
     sid = registry.load(state)[job["id"]]["claude_session_id"]
     assert f"--session-id {sid}" in tmux.windows[0][2]
 
-    tmux.windows.clear()  # the reaper closed it
+    tmux.windows.clear()  # died on startup: no transcript, so --resume would exit at once
+    monkeypatch.setattr(spawn, "TRANSCRIPTS", tmp_path / "projects")
+    spawn.resume_job(job["id"], state_path=state, tmux=tmux)
+    assert f"--session-id {sid}" in tmux.windows[0][2] and "--resume" not in tmux.windows[0][2]
+    assert "DISABLE_AUTOUPDATER=1" in tmux.windows[0][2]
+
+    tmux.windows.clear()  # the reaper closed it after it ran
+    (tmp_path / "projects" / "x").mkdir(parents=True)
+    (tmp_path / "projects" / "x" / f"{sid}.jsonl").write_text("{}\n")
     spawn.resume_job(job["id"], state_path=state, tmux=tmux)
     assert tmux.windows[0][2].endswith(f"--resume {sid}")
     assert registry.load(state)[job["id"]]["status"] == "running"
@@ -239,6 +247,9 @@ def test_a_message_to_an_orphaned_thread_resumes_its_session_first(tmp_path, mon
     state = tmp_path / "jobs.json"
     registry.upsert("H0", state, id="H0", title="t", status="orphaned", cwd=TASKS,
                     tmux_window="H0", claude_session_id="sid-1")
+    monkeypatch.setattr(spawn, "TRANSCRIPTS", tmp_path)
+    (tmp_path / "p").mkdir()
+    (tmp_path / "p" / "sid-1.jsonl").write_text("{}\n")
     tmux = FakeTmux()
     threads.revive(f"{config.TMUX_SESSION}:H0", state_path=state, tmux=tmux)
     assert tmux.windows[0][1] == "H0" and tmux.windows[0][2].endswith("--resume sid-1")

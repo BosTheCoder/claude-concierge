@@ -150,7 +150,13 @@ def finish_start(job_id: str, cwd: str, *, poller=None) -> None:
             registry.upsert(job_id, status="failed", error=f"stuck on the 'trust this folder' prompt for {cwd}. "
                             "Open claude there once, say yes, then try again.")
         elif job_id not in tmuxctl.list_windows(config.TMUX_SESSION):
-            registry.upsert(job_id, status="failed", error="the session closed on startup")
+            # Once more from its brief: a start that lands mid Claude Code update dies on its first line.
+            try:
+                spawn.resume_job(job_id)
+            except Exception:  # noqa: BLE001 - recorded as failed below
+                pass
+            if job_id not in tmuxctl.list_windows(config.TMUX_SESSION):
+                registry.upsert(job_id, status="failed", error="the session closed on startup")
         # else: slow to print its URL. It is still in the Claude app as "[id] title".
 
 
