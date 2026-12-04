@@ -1,7 +1,8 @@
 # Changelog
 
 What changed in each release, newest first. Versions before 0.5.0 were tagged
-afterwards, on the commit where each stage was complete.
+afterwards, on the commit where each stage was complete. Since 0.6.0, `bin/release`
+runs every Sunday at 09:00 and releases whatever is under Unreleased.
 
 ## Unreleased
 
