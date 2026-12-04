@@ -1,0 +1,32 @@
+#!/usr/bin/env bash
+# Cut a release from the CHANGELOG's Unreleased section: bump the minor
+# version, date the heading, commit, tag, push and publish the GitHub release.
+# Does nothing when Unreleased is empty, so it is safe to run on a schedule.
+#   bin/release ["Title"]        title defaults to "Week of <date>"
+set -euo pipefail
+
+REPO="$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/.." && pwd)"
+cd "$REPO"
+export PATH="$HOME/.local/bin:/home/linuxbrew/.linuxbrew/bin:$PATH"
+
+notes=$(awk '/^## Unreleased/{f=1;next} /^## /{f=0} f' CHANGELOG.md)
+if [ -z "$(tr -d '[:space:]' <<<"$notes")" ]; then echo "Nothing unreleased."; exit 0; fi
+[ "$(git branch --show-current)" = main ] || { echo "Not on main." >&2; exit 1; }
+if ! git diff --quiet HEAD -- CHANGELOG.md pyproject.toml uv.lock; then
+  echo "CHANGELOG.md, pyproject.toml or uv.lock has uncommitted edits." >&2; exit 1
+fi
+
+old=$(sed -n 's/^version = "\(.*\)"/\1/p' pyproject.toml)
+IFS=. read -r major minor _ <<<"$old"
+new="$major.$((minor + 1)).0"
+today=$(date +%F)
+title=${1:-"Week of $today"}
+
+sed -i "s/^version = \"$old\"/version = \"$new\"/" pyproject.toml
+sed -i "0,/^## Unreleased/s//## Unreleased\n\n## $new ($today): $title/" CHANGELOG.md
+uv lock -q
+git add CHANGELOG.md pyproject.toml uv.lock
+git commit -q -m "v$new: $title"
+git tag -a "v$new" -m "v$new: $title"
+git push -q origin main "v$new"
+gh release create "v$new" --title "v$new: $title" --notes "$notes"
