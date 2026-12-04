@@ -168,3 +168,28 @@ def send(draft_id: str, *, sender: str, to: str, cc: str, subject: str, html: st
             "id": draft_id,
             "message": {"raw": base64.urlsafe_b64encode(new_raw).decode(), "threadId": d["message"].get("threadId")}})
     return _call(gd.send_draft, token, draft_id)
+
+
+_token: dict = {"at": 0.0, "value": ""}
+
+
+def search(q: str, *, limit: int = 12, user: str | None = None) -> list[dict]:
+    """Emails to attach to a message: Gmail's own search (its syntax: from:, subject:, has:attachment...),
+    newest first. No query: the latest in the inbox. A token lives an hour; reuse it for 50 minutes."""
+    import time
+    from concurrent.futures import ThreadPoolExecutor
+    gd = _gd()
+    if time.time() - _token["at"] > 3000:
+        _token.update(value=_call(gd.access_token, user or gd.DEFAULT_EMAIL), at=time.time())
+    token = _token["value"]
+    ids = [m["id"] for m in _call(gd.api, token, "/messages", q=q.strip() or "in:inbox", maxResults=limit).get("messages", [])]
+
+    def one(mid):
+        m = _call(gd.api, token, f"/messages/{mid}", format="metadata")
+        h = {x["name"].lower(): x["value"] for x in m.get("payload", {}).get("headers", [])}
+        name, addr = parseaddr(h.get("from", ""))
+        return {"id": mid, "thread": m.get("threadId"), "subject": h.get("subject") or "(no subject)",
+                "from": name or addr, "date": int(m.get("internalDate") or 0),
+                "snippet": htmllib.unescape(m.get("snippet") or "")}
+    with ThreadPoolExecutor(8) as ex:
+        return list(ex.map(one, ids))

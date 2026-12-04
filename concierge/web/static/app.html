@@ -355,9 +355,9 @@ let sweepDays = 3, sweepArmed = 0;
 const quietRows = ts => ts.filter(t => t.status !== "closed" && t.needs === "nothing" && !t.working
   && Date.now() - new Date(t.updated) >= sweepDays * 864e5);
 
-async function api(path, body, label) {  // label: what sw.js's outbox calls it if it has to wait for signal
+async function api(path, body, label) {  // label: what sw.js's outbox calls it if it has to wait for signal (toWellFormed: a .slice() can halve an emoji, which encodeURIComponent throws on)
   const r = await fetch("api/" + path, body === undefined ? {} :
-    {method:"POST", headers:{"Content-Type":"application/json", ...(label && {"X-Outbox-Label": encodeURIComponent(label)})}, body:JSON.stringify(body)});
+    {method:"POST", headers:{"Content-Type":"application/json", ...(label && {"X-Outbox-Label": encodeURIComponent(label.toWellFormed())})}, body:JSON.stringify(body)});
   const j = await r.json().catch(() => ({error: r.ok ? "bad reply" : `The concierge server isn't answering (${r.status}). Try again in a moment.`}));
   if (!r.ok) throw new Error(j.error || r.status);
   return j;

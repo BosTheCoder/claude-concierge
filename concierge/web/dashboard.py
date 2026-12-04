@@ -145,7 +145,7 @@ def handler_for(sampler: Sampler):
                     self._send(200, f.read_bytes(), "image/jpeg", extra=(("X-Taken", str(int(f.stat().st_mtime * 1000))),))
                 else:
                     self._send(404, b"no screenshot", "text/plain")
-            elif route.startswith(("/api/threads", "/api/alarms/", "/api/settings", "/api/inbox/", "/api/skills", "/api/usage")):
+            elif route.startswith(("/api/threads", "/api/alarms/", "/api/settings", "/api/inbox/", "/api/skills", "/api/usage", "/api/mail")):
                 self._json(*app_api.get(route, self._query()))
             elif route.startswith("/api/practice/"):
                 self._json(*practice.get(route))

@@ -184,6 +184,11 @@ def get(path: str, query: dict) -> tuple[int, dict]:
                          "chats": [] if q or closed else chats.idle(db),
                          "brief": brief(), "usage": usage.get(), "mcp": mcp.get(),
                          "mode": (m := alerts.active_mode(db, threads.now())) and m["name"]}
+        if path == "/api/mail":  # emails to attach to a message (the composer's Task / email sheet)
+            try:
+                return 200, {"mails": emaildraft.search((query.get("q") or [""])[0][:300])}
+            except RuntimeError as exc:
+                return 502, {"error": f"Gmail: {exc}"}
         if (m := ROUTE.match(path)) and m.group(2) in ("draft", "chat"):
             msg = db.execute("SELECT ref, body FROM messages WHERE id=? AND thread=? AND kind=?",
                              (int((query.get("msg") or ["0"])[0]), int(m.group(1)), m.group(2))).fetchone()
