@@ -11,6 +11,7 @@ from __future__ import annotations
 import contextlib
 import json
 import socket
+import sys
 import threading
 import time
 import urllib.error
@@ -45,6 +46,9 @@ def location(body: dict | None) -> tuple[int, dict]:
     upstream = config.SETTINGS.app.location_upstream
     if body is None or not upstream:
         return 200, {"on": bool(upstream)}
+    if "error" in body:  # the phone couldn't get a fix: say why where someone debugging will look
+        print(f"location: the app couldn't get a fix: {str(body['error'])[:200]}", file=sys.stderr, flush=True)
+        return 200, {"ok": False}
     try:
         lat, lon = float(body["lat"]), float(body["lon"])
         acc = round(float(body.get("acc") or 0))

@@ -1054,7 +1054,8 @@ async function sendLocation() {
   locSent = Date.now();
   navigator.geolocation.getCurrentPosition(
     p => api("loc", {lat: p.coords.latitude, lon: p.coords.longitude, acc: p.coords.accuracy}).catch(() => {}),
-    () => {}, {maximumAge: 120e3, timeout: 20e3});
+    e => { locSent = 0; api("loc", {error: `${e.code} ${e.message}`}).catch(() => {}); },  // try again next time it's back
+    {maximumAge: 120e3, timeout: 30e3});
 }
 route(); sendLocation();
 </script>
