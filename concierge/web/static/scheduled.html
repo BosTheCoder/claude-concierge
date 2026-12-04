@@ -19,7 +19,7 @@
     padding:calc(env(safe-area-inset-top) + 10px) 16px 10px; background:var(--bg); border-bottom:1px solid var(--line) }
   header h1 { margin:0; font-size:22px; flex:1 }
   .chip { font-size:14px; color:var(--muted) }
-  main { max-width:640px; margin:0 auto; padding:8px 16px calc(var(--appbar, 0px) + 40px) }
+  main { max-width:640px; margin:0 auto; padding:8px 16px calc(var(--appbar, 0px) + 150px) }
   h2 { font-size:14px; font-weight:650; color:var(--muted); text-transform:uppercase; letter-spacing:.04em; margin:22px 0 4px }
   .row { border-bottom:1px solid var(--line) }
   .row > summary { list-style:none; display:grid; grid-template-columns:1fr auto; gap:2px 12px; padding:12px 0; cursor:pointer }
@@ -80,7 +80,7 @@ function last(x) {
 
 function row(x) {
   const key = `${x.src}:${x.id}`;
-  const acts = (x.can || []).map(a => `<button data-a="${a}" class="${a === "delete" ? "del" : ""}">${a[0].toUpperCase() + a.slice(1)}</button>`).join("");
+  const acts = (x.can || []).map(a => `<button data-a="${a}" class="${a === "delete" ? "del" : ""}">${x.src === "card" && a === "delete" ? "Stop" : a[0].toUpperCase() + a.slice(1)}</button>`).join("");
   const thread = x.thread ? `<p>In <a href="/claude/app${x.decision ? `?d=${x.decision}` : ""}#t=${x.thread}">${esc(x.thread_title)}</a></p>` : "";
   const link = x.link ? `<p><a href="${esc(x.link)}">Change it in Practice</a></p>` : "";
   const fail = x.kind === "workflow" && x.last && !x.ok ? `<p class="err">Last run ended with code ${esc(x.result)}.</p>` : "";
@@ -130,8 +130,9 @@ $("main").addEventListener("click", async e => {
   if (!b) return;
   const r = b.closest(".row");
   if (b.dataset.a === "delete" && !b.classList.contains("sure")) {  // a second tap, not a browser dialog
-    b.classList.add("sure"); b.textContent = "Delete it";
-    setTimeout(() => { b.classList.remove("sure"); b.textContent = "Delete"; }, 4000);
+    const was = b.textContent;
+    b.classList.add("sure"); b.textContent = `${was} it`;
+    setTimeout(() => { b.classList.remove("sure"); b.textContent = was; }, 4000);
     return;
   }
   b.disabled = true;
