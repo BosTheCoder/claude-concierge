@@ -174,6 +174,9 @@
   let link = document.querySelector('link[rel="manifest"]');
   if (!link) { link = document.createElement("link"); link.rel = "manifest"; document.head.append(link); }
   link.href = "/claude/app/manifest.webmanifest";
+  // The app's icon in the tab too, on panes that bring none of their own.
+  if (!document.querySelector('link[rel~="icon"]'))
+    document.head.append(Object.assign(document.createElement("link"), {rel: "icon", href: "/claude/icon-512.png"}));
   document.head.append(css, look);
   document.body.append(scrim, sheet, nav);
   addEventListener("resize", update);
