@@ -64,8 +64,6 @@
   .content blockquote { margin:6px 0; padding-left:10px; border-left:3px solid var(--line); color:var(--mute) }
   .content img { max-width:100% } .content table { border-collapse:collapse } .content td, .content th { border:1px solid var(--line); padding:2px 6px }
   textarea.edit { min-height:40vh; font:14px/1.45 ui-monospace, monospace }
-  .ctl { display:flex; flex-wrap:wrap; gap:6px; align-items:center; margin-top:10px }
-  .ctl .lbl { font-size:13px; color:var(--mute); width:100% }
   .chip { min-height:40px; padding:0 14px; border-radius:20px; border:1px solid var(--line); background:var(--bg); color:inherit; font:inherit; font-size:15px; cursor:pointer }
   .chip[aria-pressed=true] { background:var(--ink); color:var(--bg); border-color:var(--ink) }
   .chip:disabled { opacity:.5 }
@@ -129,8 +127,6 @@
     border-radius:999px; color:var(--muted, var(--mute)); font-size:14px; font-weight:500; cursor:pointer; text-decoration:none }
   .ghost .i { width:18px; height:18px } .ghost:hover { background:var(--raised, var(--chip)); color:var(--ink) }
   .ghost:focus-visible { outline:2px solid var(--accent, var(--blue)) } .ghost:disabled { opacity:.5 }
-  .ctl { display:grid; grid-template-columns:64px 1fr; align-items:start; gap:8px; margin-top:12px }
-  .ctl .lbl { width:auto; padding-top:8px }
   .opts { display:flex; flex-wrap:wrap; gap:6px }
   .chip { min-height:34px; padding:0 12px; border:0; border-radius:999px; background:var(--raised, var(--chip)); font-size:14px;
     display:inline-flex; align-items:center; gap:6px }
@@ -141,6 +137,16 @@
   .chip.p5::before { background:var(--red) } .chip.p3::before { background:var(--orange) } .chip.p1::before { background:var(--blue) }
   input[type=date] { min-height:34px; border:0; border-radius:999px; background:var(--raised, var(--chip)); font-size:14px; padding:0 12px }
   .act { margin-top:14px }
+  .props { display:flex; flex-wrap:wrap; gap:6px; margin-top:12px }
+  .chip.prop { padding:0 10px 0 9px; gap:6px; color:var(--ink) }
+  .chip.prop .i { width:16px; height:16px; color:var(--muted, var(--mute)) }
+  .chip.prop .i:last-child { width:14px; height:14px; margin-left:-2px; transform:rotate(90deg); transition:transform .15s }
+  .chip.prop[data-edit] .i:last-child { width:16px; height:16px; margin:0; transform:none }
+  .chip.prop[aria-expanded=true] { background:color-mix(in srgb, var(--ink) 14%, var(--raised, var(--chip))) }
+  .chip.prop[aria-expanded=true] .i:last-child { transform:rotate(-90deg) }
+  .chip.p0.prop { color:var(--muted, var(--mute)) }
+  .opts.pop { margin-top:8px; padding:8px; border-radius:var(--corner, 12px); background:color-mix(in srgb, var(--raised, var(--chip)) 45%, transparent) }
+  .opts.pop .chip:not([aria-pressed=true]), .opts.pop input[type=date] { background:var(--card) }
   .row.go .btn { min-height:44px; width:auto; max-width:none; font-size:15px; border-radius:22px; flex:none }
   .btn { background:var(--accent, var(--blue)); color:var(--accent-ink, var(--bg)) }
   .row.ask { flex-wrap:nowrap; align-items:flex-end; margin-top:0 }
@@ -148,7 +154,7 @@
     background:var(--raised, var(--chip)); padding:11px 16px; font-size:15px }
   textarea:focus { outline:none; box-shadow:inset 0 0 0 1.5px var(--accent, var(--blue)) }
   p.status { margin:6px 0 0 } p.status:empty { display:none }
-  .foot { display:flex; align-items:center; gap:4px; flex-wrap:wrap; margin:10px 0 0; padding:4px 0 0 10px; border-top:1px solid var(--line) }
+  .foot { display:flex; align-items:center; gap:4px; flex-wrap:wrap; margin:6px 0 0; padding:0 0 0 10px }
   .foot .sp { flex:1 } .foot a.ghost { margin:0 -10px 0 0 }
   .foot .status { font-size:13px }
   .flash { background:var(--raised, var(--chip)) }
@@ -188,6 +194,8 @@ const ico = d => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${d}</sv
 const I = {check: ico('<path d="m5 12.5 4.5 4.5L19 7"/>'), x: ico('<path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/>'),
   pen: ico('<path d="M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16z"/>'), chev: ico('<path d="m9 6 6 6-6 6"/>'),
   ext: ico('<path d="M14 4h6v6M20 4l-9 9"/><path d="M18 14v5H5V6h5"/>'),
+  cal: ico('<rect x="4" y="5.5" width="16" height="14.5" rx="2.5"/><path d="M4 10.5h16M9 3.5v4M15 3.5v4"/>'),
+  rep: ico('<path d="M17 3l3 3-3 3"/><path d="M4 12V10a4 4 0 0 1 4-4h12M7 21l-3-3 3-3"/><path d="M20 12v2a4 4 0 0 1-4 4H4"/>'),
   chat: ico('<path d="M5.5 17.5 4 21l4.2-1.6A8.5 8.5 0 1 0 5.5 17.5z"/>')};
 const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;"}[c]));
 const store = {get: k => { try { return localStorage.getItem(k); } catch { return null; } },
@@ -195,7 +203,7 @@ const store = {get: k => { try { return localStorage.getItem(k); } catch { retur
 if (store.get("startside") === "left") document.documentElement.classList.add("startleft");
 let views = {}, all = [], byId = {}, chats = {}, view = store.get("tc-view") || "today", openId = null, polling = null, linked = null;
 let unfolded = new Set();  // tasks whose subtasks are showing; folded by default
-let editing = null, busy = false, flash = "";  // editing = {id, text}: survives re-renders while they type
+let editing = null, busy = false, flash = "", pick = null;  // pick: the open task's "day" or "pri" chip, opened  // editing = {id, text}: survives re-renders while they type
 
 async function api(path, body, label) {  // label: what sw.js's outbox calls it if it has to wait for signal
   const headers = {"Content-Type": "application/json", ...(label && {"X-Outbox-Label": encodeURIComponent(label)})};
@@ -262,7 +270,7 @@ function action(t) {
     <span class="status">${c.live ? "running" : "resumes as you open it"}</span></div>`;
   if (c) return `<div class="row go"><button class="btn" data-start="${esc(t.id)}">Reopen chat</button><span class="status" id="st-${esc(t.id)}">Starting…</span></div>`;
   return `<div class="row go ask"><button class="btn" data-start="${esc(t.id)}">Start thread</button>
-    <textarea id="note-${esc(t.id)}" rows="1" placeholder="Note for Claude (optional)" aria-label="Note for Claude"></textarea></div>
+    <textarea id="note-${esc(t.id)}" rows="1" placeholder="Add a note" aria-label="Note for Claude"></textarea></div>
     <p class="status" id="st-${esc(t.id)}"></p>`;
 }
 
@@ -275,18 +283,23 @@ function md(text) {
 function notes(t) {
   if (editing && editing.id === t.id) return `<textarea class="edit" id="edit-${esc(t.id)}" aria-label="Notes (Markdown)">${esc(editing.text)}</textarea>
     <div class="row"><button class="btn" data-save="${esc(t.id)}">Save</button><button class="chip" data-unedit>Cancel</button></div>`;
-  return (t.content ? md(t.content) : "") + (t.closed || !t.etag ? "" : `<button class="ghost" data-edit="${esc(t.id)}">${I.pen}${t.content ? "Edit notes" : "Add notes"}</button>`);
+  return t.content ? md(t.content) : "";
 }
 function controls(t) {
   if (t.closed || !t.etag) return "";
   const d = dueDay(t), dis = busy ? " disabled" : "", on = b => `aria-pressed="${b}"${dis}`;
   const day = (label, v) => `<button class="chip" data-day="${v}" ${on(d === v)}>${label}</button>`;
   const pri = (n, label) => `<button class="chip p${n}" data-pri="${n}" ${on((t.priority || 0) === n)}>${label}</button>`;
-  return `<div class="ctl" data-task="${esc(t.id)}"><span class="lbl">Due${t.repeatFlag ? " (repeats)" : ""}</span>
-      <span class="opts">${day("Today", today())}${day("Tomorrow", addDays(1))}${day("+1 week", addDays(7))}
-      <input type="date" value="${d || ""}" aria-label="Due date"${dis}>
-      <button class="chip" data-day="" ${on(!d)}>No date</button></span></div>
-    <div class="ctl" data-task="${esc(t.id)}"><span class="lbl">Priority</span><span class="opts">${pri(5, "High")}${pri(3, "Med")}${pri(1, "Low")}${pri(0, "None")}</span></div>`;
+  // One row of chips showing the due date and priority; tapping one opens its choices under it.
+  const p = t.priority || 0, open = w => `data-pick="${w}" aria-expanded="${pick === w}"`;
+  const props = `<div class="props" data-task="${esc(t.id)}">
+      <button class="chip prop" ${open("day")} aria-label="Due date${t.repeatFlag ? ", repeats" : ""}">${I.cal}${dueText(t) || "No date"}${t.repeatFlag ? I.rep : ""}${I.chev}</button>
+      <button class="chip prop p${p}" ${open("pri")} aria-label="Priority">${{5: "High", 3: "Medium", 1: "Low"}[p] || "No priority"}${I.chev}</button>
+      ${editing && editing.id === t.id ? "" : `<button class="chip prop" data-edit="${esc(t.id)}">${I.pen}${t.content ? "Edit notes" : "Add notes"}</button>`}</div>`;
+  const opts = pick === "day" ? `${day("Today", today())}${day("Tomorrow", addDays(1))}${day("+1 week", addDays(7))}
+      <input type="date" value="${d || ""}" aria-label="Due date"${dis}><button class="chip" data-day="" ${on(!d)}>No date</button>`
+    : pick === "pri" ? `${pri(5, "High")}${pri(3, "Medium")}${pri(1, "Low")}${pri(0, "None")}` : "";
+  return props + (opts ? `<div class="opts pop" data-task="${esc(t.id)}">${opts}</div>` : "");
 }
 function footer(t, tt) {  // finish it, or open it in TickTick
   const dis = busy ? " disabled" : "";
@@ -313,6 +326,7 @@ async function change(id, fields, msg) {
     if (r.task.status) { flash = `${msg}: ${esc(r.task.title)}`; openId = null; }
     else if (r.queued) flash = `${msg}: ${esc(r.task.title)}`;
     if ("content" in fields) editing = null;
+    pick = null;
   } catch (e) {
     flash = `<span class="late">Not saved. ${esc(e.message)}</span>`;
   }
@@ -337,7 +351,7 @@ function render() {
   $("#out").innerHTML = (flash ? `<p class="flash">${flash}</p>` : "") + (head ? `<p class="msg">${head}</p>` : "") + shown.map(t => {
     if (t.header) return `<h2 class="grp">${t.header}<span class="n">${t.n}</span></h2>`;
     const c = chats[t.id], kids = kidsOf(t.id).length, folded = !unfolded.has(t.id);
-    const meta = [dueText(t), t.list ? `<span class="ls">${esc(t.list)}</span>` : "", t.closed ? "done or deleted" : ""].filter(Boolean).join(" · ");
+    const meta = [!q && view === "today" && dueDay(t) === today() ? "" : dueText(t), t.list ? `<span class="ls">${esc(t.list.replace(/^[\p{Extended_Pictographic}\p{S}\uFE0F\u200D\s]+/u, "") || t.list)}</span>` : "", t.closed ? "done or deleted" : ""].filter(Boolean).join(" · ");
     const tt = t.projectId ? `<a class="ghost" href="https://ticktick.com/webapp/#p/${esc(t.projectId)}/tasks/${esc(t.id)}" target="_blank" rel="noopener">TickTick${I.ext}</a>` : "";
     const fold = kids ? `<button class="fold" data-fold="${esc(t.id)}" aria-expanded="${!folded}"
         aria-label="${folded ? "Show" : "Hide"} ${kids} subtask${kids === 1 ? "" : "s"}">${kids}${I.chev}</button>` : "";
@@ -426,7 +440,9 @@ document.addEventListener("click", e => {
   const fo = e.target.closest("[data-fold]");
   if (fo) { const id = fo.dataset.fold; unfolded.has(id) ? unfolded.delete(id) : unfolded.add(id); render(); return; }
   const tog = e.target.closest("[data-toggle]");
-  if (tog) { openId = openId === tog.dataset.toggle ? null : tog.dataset.toggle; flash = ""; render(); return; }
+  if (tog) { openId = openId === tog.dataset.toggle ? null : tog.dataset.toggle; flash = ""; pick = null; render(); return; }
+  const pk = e.target.closest("[data-pick]");
+  if (pk) { pick = pick === pk.dataset.pick ? null : pk.dataset.pick; render(); return; }
   const ed = e.target.closest("[data-edit]");
   if (ed) { const t = byId[ed.dataset.edit] || linked; editing = {id: t.id, text: t.content || ""}; render(); $(`#edit-${t.id}`)?.focus(); return; }
   if (e.target.closest("[data-unedit]")) { editing = null; render(); return; }
