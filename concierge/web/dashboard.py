@@ -125,6 +125,8 @@ def handler_for(sampler: Sampler):
                 proxies.vault(self)
             elif self._static(route):
                 pass
+            elif route == "/theme.css":  # the look, for the Brief and Money: no-store, so a new pick shows next open
+                self._send(200, themes.stylesheet(themes.current()).encode(), "text/css; charset=utf-8")
             elif route == "/app/manifest.webmanifest":
                 # Tailscale strips /claude on the way in, so the address used is in Host: the main
                 # one has no port (the one app); :18787 is an older install.

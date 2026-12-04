@@ -56,3 +56,28 @@ def test_a_new_install_opens_on_classic_with_the_phones_own_font(own):
     html = themes.page("<html><head></head><body>")
     assert 'window.THEME={"id": "classic"' in html
     assert "woff2" not in html and "--font:system-ui" in html
+
+
+def test_the_brief_and_money_get_the_chosen_look_fresh_from_theme_css(own):
+    """They aren't served by Concierge, so they link /claude/theme.css: it must follow a new pick at once."""
+    import threading
+    import urllib.request
+    from http.server import ThreadingHTTPServer
+
+    from concierge.web import dashboard
+
+    httpd = ThreadingHTTPServer(("127.0.0.1", 0), dashboard.handler_for(dashboard.Sampler()))
+    threading.Thread(target=httpd.serve_forever, daemon=True).start()
+    try:
+        get = lambda: urllib.request.urlopen(f"http://127.0.0.1:{httpd.server_port}/claude/theme.css")
+        own('name = "Mine"\n[colors]\naccent = "#ff0"\naccent-ink = "#000"\n')
+        themes.choose("mine")
+        with get() as r:
+            css = r.read().decode()
+            assert r.headers["Content-Type"].startswith("text/css") and "no-store" in r.headers["Cache-Control"]
+        assert "html:root{" in css and "--accent:#ff0;" in css and "--blue:#ff0;" in css  # the pages' own names too
+        themes.choose("classic")
+        with get() as r:
+            assert "--accent:#ff0;" not in r.read().decode()
+    finally:
+        httpd.shutdown()

@@ -112,6 +112,8 @@ the thread is found from `$CONCIERGE_JOB_ID`, so you never pass an id:
 - **Key facts**: the card has fixed rows, the same on every thread: Next,
   Waiting on, Due, Money, Who, Decided, Link. Short values. Anything else goes
   in the summary.
+- **About a TickTick task?** Run `{{CONCIERGE_BIN}} task <its id or link>` once:
+  the task then opens this thread on their Tasks page, and the thread shows the task.
 - Their messages arrive as `[thread N: title] {{OWNER}} says: ...`.
 - **Before deciding anything yourself**, run `{{CONCIERGE_BIN}} rules`. If a
   delegation covers it, decide within its spec and record it with

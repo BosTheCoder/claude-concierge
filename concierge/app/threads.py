@@ -82,7 +82,7 @@ def connect(path: Path | None = None) -> sqlite3.Connection:
     db.row_factory = sqlite3.Row
     db.execute("PRAGMA journal_mode=WAL")
     db.executescript(SCHEMA)
-    for table, col in (("threads", "summary"), ("threads", "steps"), ("messages", "context"), ("messages", "why"), ("messages", "revised"),
+    for table, col in (("threads", "summary"), ("threads", "steps"), ("threads", "task"), ("messages", "context"), ("messages", "why"), ("messages", "revised"),
                        ("messages", "ref"), ("messages", "body"), ("messages", "cards"), ("messages", "retry"),
                        ("messages", "every"), ("messages", "rang"), ("alarms", "msg")):
         if col not in {c["name"] for c in db.execute(f"PRAGMA table_info({table})")}:
@@ -157,6 +157,16 @@ def find_or_create(db, *, job: str | None, title: str | None, pane: str | None =
     cur = db.execute("INSERT INTO threads(title, job, pane, created, updated) VALUES (?,?,?,?,?)",
                      (title, job, pane, t, t))
     return db.execute("SELECT * FROM threads WHERE id=?", (cur.lastrowid,)).fetchone()
+
+
+def link_task(db, thread_id: int, task_id: str) -> None:
+    """The thread is about this TickTick task: each shows and opens the other. Neither closes or completes the other."""
+    db.execute("UPDATE threads SET task=? WHERE id=?", (task_id, thread_id))
+
+
+def task_threads(db) -> dict[str, int]:
+    """TickTick task id → its newest thread."""
+    return {r["task"]: r["id"] for r in db.execute("SELECT id, task FROM threads WHERE task IS NOT NULL ORDER BY id")}
 
 
 def post(db, thread: sqlite3.Row, text: str, *, author: str = "job", urgency: str = "fyi",
@@ -937,7 +947,7 @@ def summary(db, row: sqlite3.Row) -> dict:
             "asked": min((m["revised"] or m["created"] for m in waiting), default=None),
             "id": row["id"], "title": row["title"], "status": row["status"], "needs": needs,
             "urgency": urgency, "floor": row["floor"], "updated": row["updated"], "job": row["job"],
-            "steps": json.loads(row["steps"] or "null"), "pane": row["pane"], "last": (last["text"][:160] if last else ""), "last_author": last["author"] if last else None}
+            "steps": json.loads(row["steps"] or "null"), "pane": row["pane"], "task": row["task"], "last": (last["text"][:160] if last else ""), "last_author": last["author"] if last else None}
 
 
 ORDER = {"decision": 0, "unread": 1, "nothing": 2}

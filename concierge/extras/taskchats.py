@@ -17,6 +17,7 @@ try:
 except ImportError:  # optional, unpublished: only the Tasks pane needs it (see bin/concierge)
     repo_for = None
 
+from concierge.app import threads
 from concierge.core import config, registry, tmuxctl
 from concierge.jobs import spawn
 from concierge.extras import ticktick
@@ -44,13 +45,22 @@ def chats(state_path: Path | None = None, *, tmux=tmuxctl) -> dict[str, dict]:
     stored, jobs = load(state_path), registry.load(state_path)
     windows = set(tmux.list_windows(config.TMUX_SESSION))
     out, changed = {}, False
+    with threads.connect() as db:
+        linked = threads.task_threads(db)
+        for task_id, entry in stored.items():  # chats from before threads knew their task: link them now
+            job = _job_for(entry, jobs)
+            row = job and task_id not in linked and db.execute(
+                "SELECT id FROM threads WHERE job=? ORDER BY id DESC LIMIT 1", (job["id"],)).fetchone()
+            if row:
+                threads.link_task(db, row["id"], task_id)
+                linked[task_id] = row["id"]
     for task_id, entry in stored.items():
         job = _job_for(entry, jobs) or {}
         url = job.get("rc_url") or (None if entry.get("rc_url") else spawn.rc_url_from_transcript(entry["session_id"]))
         if url and url != entry.get("rc_url"):
             entry["rc_url"], changed = url, True
         out[task_id] = {"job": job.get("id"), "rc_url": entry.get("rc_url"), "title": entry["title"],
-                        "live": bool(job) and job.get("tmux_window") in windows}
+                        "live": bool(job) and job.get("tmux_window") in windows, "thread": linked.get(task_id)}
     if changed:
         _save(stored, state_path)
     return out
@@ -88,8 +98,12 @@ def open_chat(task_id: str, list_name: str, note: str, chat_id: str, *, state_pa
                 cwd=entry["cwd"], tmux_window=job_id, claude_session_id=entry["session_id"],
                 rc_url=entry.get("rc_url"), ticktick_task_id=task_id,
                 opened_at=datetime.now(timezone.utc).isoformat(timespec="seconds"))
+            with threads.connect() as db:  # the thread follows the task to its new job id
+                db.execute("UPDATE threads SET job=? WHERE task=?", (job_id, task_id))
         job = spawn.resume_job(job["id"], state_path=state_path, tmux=tmux)
-        return {"id": job["id"], "rc_url": entry.get("rc_url") or job.get("rc_url"), "started": False}
+        with threads.connect() as db:
+            thread = threads.task_threads(db).get(task_id)
+        return {"id": job["id"], "rc_url": entry.get("rc_url") or job.get("rc_url"), "started": False, "thread": thread}
 
     task = (fetch or ticktick.call)("get_task_by_id", {"task_id": task_id})
     cwd = repo_for(list_name)  # ticktick-core's rules: property lists start in the property repo
@@ -98,4 +112,8 @@ def open_chat(task_id: str, list_name: str, note: str, chat_id: str, *, state_pa
         chat_id=chat_id, ticktick_task_id=task_id, state_path=state_path, tmux=tmux, poller=lambda _w: None)
     stored[task_id] = {"session_id": job["claude_session_id"], "cwd": job["cwd"], "title": job["title"]}
     _save(stored, state_path)
-    return {"id": job["id"], "rc_url": None, "started": True}
+    with threads.connect() as db:  # the thread exists from the first tap, so the page can open it
+        th = threads.find_or_create(db, job=job["id"], title=job["title"],
+                                    pane=f"{config.TMUX_SESSION}:{job.get('tmux_window') or job['id']}")
+        threads.link_task(db, th["id"], task_id)
+    return {"id": job["id"], "rc_url": None, "started": True, "thread": th["id"]}

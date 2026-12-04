@@ -658,7 +658,7 @@ async function thread(id, quiet) {
   const atBottom = innerHeight + scrollY >= document.documentElement.scrollHeight - 80;
   const y = scrollY;
   $("#main").innerHTML = `
-    <div class="top"><h1>${esc(t.title)}</h1><p class="st">${st}</p></div>
+    <div class="top"><h1>${esc(t.title)}</h1><p class="st">${st}${t.task ? ` · <a href="tasks#task=${esc(t.task)}">Its task ›</a>` : ""}</p></div>
     ${pin}
     <div class="known">${factsCard(t.facts)}${factsCard(t.other_facts)}</div>
     <div class="chat">${flow.map((m, i) => (i === line ? `<div class="newline">New</div>` : "") + msg(m).replace('<div class="msg ', `<div data-mid="${m.id}"${fade(i)} class="msg ${i < fresh ? "old " : ""}`)).join("")}</div>

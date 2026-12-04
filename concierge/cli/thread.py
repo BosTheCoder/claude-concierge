@@ -516,6 +516,27 @@ def summary_cmd(text: str, thread: str = typer.Option(None)):
     typer.echo(f"summary set on thread {th['id']}")
 
 
+@app.command("task")
+def task_cmd(task: str = typer.Argument(..., help="The TickTick task: its id or its link"),
+             thread: str = typer.Option(None)):
+    """This thread is about a TickTick task: the task then shows and opens the thread, and the thread the task."""
+    from concierge.app import threads
+    from concierge.extras import taskchats
+
+    m = re.search(r"(?:^|tasks/)([0-9a-f]{24})\b", task)
+    if not m:
+        raise typer.BadParameter("give the task's id or its ticktick.com link")
+    with threads.connect() as db:
+        th = _open_thread(db, thread)
+        threads.link_task(db, th["id"], m[1])
+    job = registry.load().get(os.environ.get("CONCIERGE_JOB_ID") or "")
+    if job and job.get("claude_session_id"):  # tapping the task on the Tasks page comes back to this session
+        known = taskchats.load()
+        known[m[1]] = {"session_id": job["claude_session_id"], "cwd": job.get("cwd") or "", "title": th["title"]}
+        taskchats._save(known, None)
+    typer.echo(f"thread {th['id']} linked to task {m[1]}")
+
+
 @app.command("steps")
 def steps_cmd(
     steps: list[str] = typer.Argument(None, help='Your steps in order, e.g. "Find plumbers" "Get quotes" "Book one". Starts on the first.'),

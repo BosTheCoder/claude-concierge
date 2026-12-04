@@ -200,18 +200,22 @@ def bar(t: dict) -> dict:
     return {"vars": variables(t), "css": _piece("bar", t["bar"], ".css")}
 
 
-def page(html: str) -> str:
-    """A page with the theme put in, so it is right from the first frame (no flash, works offline).
-    `html:root` beats a page's own `:root`, so a page keeps its colours as a plain fallback."""
-    t = current()
-    font = f"/claude/fonts/{t['font']}.woff2"
-    head = ("<style>" if t["font"] == SYSTEM_FONT else
-            f'<link rel="preload" href="{font}" as="font" type="font/woff2" crossorigin>'
-            f"<style>@font-face{{font-family:'{t['font']}';src:url({font}) format('woff2');font-weight:100 900;font-display:fallback}}")
-    head += (
-            f"html:root{{{variables(t)}background:var(--bg)}}"
+def stylesheet(t: dict) -> str:
+    """The theme as plain CSS. `html:root` beats a page's own `:root`, so a page keeps its colours as a plain fallback.
+    Pages this server doesn't serve (the Brief, Money) load it as /claude/theme.css."""
+    face = "" if t["font"] == SYSTEM_FONT else (
+        f"@font-face{{font-family:'{t['font']}';src:url(/claude/fonts/{t['font']}.woff2) format('woff2');font-weight:100 900;font-display:fallback}}")
+    return (f"{face}html:root{{{variables(t)}background:var(--bg)}}"
             f"html body{{font-family:var(--font);font-size:var(--size);background:transparent}}"
-            f"body::before{{content:'';position:fixed;inset:0;z-index:-1;background:var(--backdrop);pointer-events:none}}</style>")
+            f"body::before{{content:'';position:fixed;inset:0;z-index:-1;background:var(--backdrop);pointer-events:none}}")
+
+
+def page(html: str) -> str:
+    """A page with the theme put in, so it is right from the first frame (no flash, works offline)."""
+    t = current()
+    head = ("" if t["font"] == SYSTEM_FONT else
+            f'<link rel="preload" href="/claude/fonts/{t["font"]}.woff2" as="font" type="font/woff2" crossorigin>')
+    head += f"<style>{stylesheet(t)}</style>"
     if "<!--home-->" in html:  # app.html: the chosen home layout and filter
         head += f"<style>{(STATIC / 'shared.css').read_text(encoding='utf-8')}{_piece('home', t['home'], '.css')}{_piece('filter', t['filter'], '.css')}</style>"
         html = html.replace("<!--home-->", f"<script>{_piece('home', t['home'], '.js')}\n{_piece('filter', t['filter'], '.js')}</script>", 1)
