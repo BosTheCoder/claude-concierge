@@ -12,9 +12,9 @@ import threading
 import urllib.parse
 from datetime import datetime, timedelta, timezone
 
-from concierge.app import recording
+from concierge.app import recording, threads
 from concierge.core import config, registry, tmuxctl
-from concierge.extras import taskchats, ticktick
+from concierge.extras import coach, taskchats, ticktick
 from concierge.jobs import spawn
 
 # Any page on the tailnet host loads /claude/claude.js and POSTs /claude/api/spawn to
@@ -227,6 +227,77 @@ def ticktick_update(headers, raw: bytes, *, writer=None) -> tuple[int, dict]:
         return 409, {"ok": False, "error": str(exc), "task": exc.task}
     except Exception as exc:  # noqa: BLE001 - expired login, rate limit: say so on the page
         return 502, {"ok": False, "error": str(exc)}
+
+
+def coach_get(route: str, query: dict) -> tuple[int, dict]:
+    """GET /api/coach/stages → task id → stage; /api/coach/card?id= → the task's open card."""
+    if route == "/api/coach/stages":
+        return 200, {"stages": coach.stages()}
+    task_id = (query.get("id") or [""])[0]
+    if not TICKTICK_ID.match(task_id):
+        return 400, {"error": "bad task id"}
+    try:
+        return 200, {"card": coach.card(task_id)}
+    except KeyError as exc:
+        return 404, {"error": exc.args[0]}
+    except Exception as exc:  # noqa: BLE001 - Claude signed out, TickTick down: the card says so
+        return 502, {"error": str(exc)}
+
+
+def coach_answer(headers, raw: bytes, *, last_chat=None, opener=None) -> tuple[int, dict]:
+    """POST /api/coach {id, etag, act, ...}: act spec {text}, skip {stage}, breakdown {subtasks}, do."""
+    body = read_post(headers, raw)
+    if isinstance(body, tuple):
+        return body
+    task_id, etag, act = body.get("id"), body.get("etag"), body.get("act")
+    if not (isinstance(task_id, str) and TICKTICK_ID.match(task_id)):
+        return 400, {"ok": False, "error": "need a task id"}
+    if act != "do" and not isinstance(etag, str):
+        return 400, {"ok": False, "error": "need the task's etag"}
+    try:
+        if act == "spec":
+            text = body.get("text")
+            if not (isinstance(text, str) and text.strip() and len(text) <= 1000):
+                return 400, {"ok": False, "error": "the answer must be text"}
+            return 200, {"ok": True, **coach.answer_spec(task_id, etag, text.strip())}
+        if act == "skip":
+            return 200, {"ok": True, **coach.skip_to(task_id, etag, body.get("stage"))}
+        if act == "breakdown":
+            subs = body.get("subtasks")
+            if not (isinstance(subs, list) and 0 < len(subs) <= 8 and all(
+                    isinstance(s, dict) and isinstance(s.get("title"), str) and s["title"].strip()
+                    and len(s["title"]) <= 200 for s in subs)):
+                return 400, {"ok": False, "error": "subtasks are 1 to 8 titles"}
+            subs = [{"title": s["title"].strip(), "claude": bool(s.get("claude"))} for s in subs]
+            return 200, {"ok": True, **coach.breakdown(task_id, etag, subs)}
+        if act == "do":
+            return coach_do(task_id, last_chat=last_chat, opener=opener)
+        return 400, {"ok": False, "error": "act is spec, skip, breakdown or do"}
+    except ticktick.Conflict as exc:
+        return 409, {"ok": False, "error": str(exc), "task": exc.task}
+    except ValueError as exc:
+        return 400, {"ok": False, "error": str(exc)}
+    except Exception as exc:  # noqa: BLE001 - report, never 500 silently
+        return 502, {"ok": False, "error": f"{type(exc).__name__}: {exc}"}
+
+
+def coach_do(task_id: str, *, last_chat=None, opener=None) -> tuple[int, dict]:
+    """Do it: the task's own chat (started, or told in its thread) does the task or subtask."""
+    chat = (last_chat or registry.last_chat)()
+    if not chat:
+        return 503, {"ok": False, "error": "the concierge has no Telegram chat yet; message it once"}
+    target, parent = coach.start_doing(task_id)
+    note = coach.do_note(target, parent)
+    with threads.connect() as db:
+        thread = threads.task_threads(db).get(parent["id"])
+        if thread:
+            threads.say(db, thread, note)
+            return 200, {"ok": True, "thread": thread, "started": False}
+    with REGISTRY_LOCK:
+        got = (opener or taskchats.open_chat)(parent["id"], parent.get("list", "")[:200], note, chat)
+    if not got["rc_url"]:
+        threading.Thread(target=finish_start, args=(got["id"], "the task's repo"), daemon=True).start()
+    return 200, {"ok": True, **got}
 
 
 def recent_jobs(hours: int = 24, *, load=None) -> list[dict]:

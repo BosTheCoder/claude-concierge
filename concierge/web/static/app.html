@@ -953,6 +953,8 @@ async function settings() {
     <h2>Bottom bar</h2><div id="barcfg"></div>
     <h2>Start button</h2><p class="muted">Which side Start sits on, in New thread and Tasks. Just for this device.</p>
     <select id="startside" class="btn ghost" aria-label="Start button side"><option value="right">Right</option><option value="left">Left</option></select>
+    <h2>Task coach</h2><label><input type="checkbox" id="coachhome" ${s.coach_home ? "checked" : ""}> Show task questions in Decisions too</label>
+    <p class="muted">Off: they wait on the Tasks page, on each task you open. On: each one you've opened but not answered shows here as well.</p>
     <h2>Global decision rules</h2><p class="muted">Every decision Claude takes follows these, plus the thread's own spec.</p>
     <textarea id="rules" class="capture" style="min-height:8em">${esc(s.rules)}</textarea><p><button class="btn" id="saverules">Save rules</button></p>
     <h2>Delegations in force</h2>${s.delegations.map(d => `<div class="sheet"><b>${d.thread ? esc(d.title || "thread " + d.thread) : "All threads"}</b>${d.kind ? ` · ${esc(d.kind)}` : ""}${d.until ? ` · until ${esc(new Date(d.until).toLocaleString())}` : ""}
@@ -965,6 +967,7 @@ async function settings() {
   barSettings();
   $("#startside").value = localStorage.getItem("startside") === "left" ? "left" : "right";
   $("#startside").onchange = e => { localStorage.setItem("startside", e.target.value); startSide(e.target.value); toast("Saved"); };
+  $("#coachhome").onchange = async e => { await api("settings/coach-home", {on: e.target.checked}); toast("Saved"); };
   $("#saverules").onclick = async () => { await api("settings/rules", {rules: $("#rules").value}); toast("Saved"); };
   $("#main").querySelectorAll("[data-end]").forEach(b => b.onclick = async () => { await api("delegations/end", {id:+b.dataset.end}); settings(); });
   $("#addmode").onclick = () => { $("#addmode").insertAdjacentHTML("beforebegin", modeRow({allow:["critical"], start_day:4, end_day:5})); wireModes(); };

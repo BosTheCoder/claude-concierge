@@ -233,7 +233,7 @@ def get(path: str, query: dict) -> tuple[int, dict]:
         if path == "/api/settings/keys":
             return 200, {"keys": json.loads(threads._kv(db, "keys") or "{}")}
         if path == "/api/settings":
-            return 200, {"rules": threads._kv(db, "rules"),
+            return 200, {"rules": threads._kv(db, "rules"), "coach_home": threads._kv(db, "coach_home") == "1",
                          "delegations": [dict(d) for d in db.execute(
                              "SELECT d.*, t.title FROM delegations d LEFT JOIN threads t ON t.id=d.thread "
                              "WHERE d.ended IS NULL ORDER BY d.id DESC")],
@@ -311,6 +311,9 @@ def post(path: str, body: dict, *, lock=None, finish=None) -> tuple[int, dict]:
             return 200, {"ok": True, "closed": threads.close_quiet(db, float(body.get("days") or 0))}
         if path == "/api/settings/rules":
             threads._set_kv(db, "rules", _text(body, "rules", required=False))
+            return 200, {"ok": True}
+        if path == "/api/settings/coach-home":  # task coach questions in home Decisions too
+            threads._set_kv(db, "coach_home", "1" if body.get("on") is True else "")
             return 200, {"ok": True}
         if path == "/api/settings/theme":
             themes.choose(_text(body, "id"))

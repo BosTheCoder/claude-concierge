@@ -452,6 +452,9 @@ def _send_answer(db, msg_id: int, *, note: str = "", submitter=None) -> str | No
     if not db.execute("UPDATE messages SET state='sending' WHERE id=? AND state='held'", (msg_id,)).rowcount:
         return "taken back before it was sent"
     msg = db.execute("SELECT * FROM messages WHERE id=?", (msg_id,)).fetchone()
+    if msg["kind"] == "coach":  # a task coach question: the answer goes to TickTick, there's no job to tell
+        from concierge.extras import coach
+        return coach.from_home(db, msg)
     thread = db.execute("SELECT * FROM threads WHERE id=?", (msg["thread"],)).fetchone()
     body = f'Decision on "{msg["text"]}": {config.SETTINGS.app.owner} chose "{msg["answer"]}".' + (f" {note}" if note else "")
     return _tell(db, thread, msg_id, body, submitter=submitter)
@@ -871,6 +874,8 @@ def undo(db, msg_id: int, *, submitter=None) -> str | None:
             return None
         if db.execute(reopen_q + " AND state IN ('held', 'failed')", (msg_id,)).rowcount:
             return None  # the job never had it
+        if msg["kind"] == "coach":
+            raise ValueError("It's in the task's notes in TickTick now: change it there.")
         thread = db.execute("SELECT * FROM threads WHERE id=?", (msg["thread"],)).fetchone()
         unseen = chats.is_chat(thread["pane"]) and chats.take_back(thread["pane"], msg_id)
         db.execute(reopen_q, (msg_id,))
