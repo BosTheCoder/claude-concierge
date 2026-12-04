@@ -9,8 +9,10 @@ has to be served from here. Each is optional: its upstream is set in
 from __future__ import annotations
 
 import contextlib
+import json
 import socket
 import threading
+import time
 import urllib.error
 import urllib.request
 
@@ -35,6 +37,29 @@ def brief(handler) -> None:
         handler._send(e.code, e.read(), e.headers.get("Content-Type") or "text/plain")
     except OSError as e:
         handler._send(502, f"brief unreachable: {e}".encode(), "text/plain")
+
+
+def location(body: dict | None) -> tuple[int, dict]:
+    """/api/loc: GET (body None) says whether location is on; a POST {lat, lon, acc} from the
+    app, sent each time it opens, goes on to location_upstream as an OwnTracks location."""
+    upstream = config.SETTINGS.app.location_upstream
+    if body is None or not upstream:
+        return 200, {"on": bool(upstream)}
+    try:
+        lat, lon = float(body["lat"]), float(body["lon"])
+        acc = round(float(body.get("acc") or 0))
+    except (KeyError, TypeError, ValueError):
+        return 400, {"ok": False, "error": "need lat and lon"}
+    if not (-90 <= lat <= 90 and -180 <= lon <= 180):
+        return 400, {"ok": False, "error": "lat or lon out of range"}
+    fix = {"_type": "location", "lat": lat, "lon": lon, "acc": acc, "tst": int(time.time())}
+    req = urllib.request.Request(upstream, data=json.dumps(fix).encode(), method="POST",
+                                 headers={"Content-Type": "application/json"})
+    try:
+        urllib.request.urlopen(req, timeout=5).close()
+    except OSError as e:
+        return 502, {"ok": False, "error": f"location receiver unreachable: {e}"}
+    return 200, {"ok": True}
 
 
 def vault(handler) -> None:

@@ -153,6 +153,8 @@ def handler_for(sampler: Sampler):
                 self._json(200, {"chats": taskchats.chats()})
             elif route == "/api/jobs":
                 self._json(200, {"jobs": endpoints.recent_jobs()})
+            elif route == "/api/loc":
+                self._json(*proxies.location(None))
             elif route == "/api/sessions":
                 self._json(200, sessions.snapshot(sampler.rates()))
             else:
@@ -193,6 +195,9 @@ def handler_for(sampler: Sampler):
             elif route.startswith("/api/practice/"):
                 body = endpoints.read_post(self.headers, raw)
                 self._json(*(body if isinstance(body, tuple) else practice.post(route, body)))
+            elif route == "/api/loc":  # the phone's location, sent each time the app opens
+                body = endpoints.read_post(self.headers, raw)
+                self._json(*(body if isinstance(body, tuple) else proxies.location(body)))
             elif route == "/api/jobs/remove":
                 self._json(*endpoints.tray_remove(raw))
             elif self.path == "/api/reap":

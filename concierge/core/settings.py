@@ -135,6 +135,9 @@ class App:
     # server at /brief and a noVNC browser viewer at /vault. Empty = route off.
     brief_upstream: str = ""
     vault_upstream: str = ""
+    # Where the app sends the phone's location each time it's opened: an OwnTracks-style HTTP
+    # receiver (e.g. whereami). Empty = the app never asks for location.
+    location_upstream: str = ""
     # More long-press shortcuts on the installed app's icon, as (name, url) pairs.
     shortcuts: tuple[tuple[str, str], ...] = ()
     # Your clock, and where "sunset" in a notification mode is worked out for.
@@ -302,6 +305,7 @@ def load(path: Path | None = None) -> Settings:
             brief_upstream=str(ap.get("brief_upstream") or "").rstrip("/"),
             shortcuts=tuple((str(n), str(u)) for n, u in ap.get("shortcuts") or ()),
             vault_upstream=str(ap.get("vault_upstream") or ""),
+            location_upstream=str(ap.get("location_upstream") or "").rstrip("/"),
             timezone=str(ap.get("timezone") or "Europe/London"),
             location=tuple(float(x) for x in ap.get("location") or (51.5, 0.0)),
             voice=str(ap.get("voice") or App.voice).strip(),

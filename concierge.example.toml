@@ -171,6 +171,7 @@ owner = "Alex"
 # Optional: local services shown inside the app. Leave out to switch the route off.
 # brief_upstream = "http://127.0.0.1:8804"   # served at /brief
 # vault_upstream = "127.0.0.1:16180"         # a noVNC browser viewer, served at /vault
+# location_upstream = "http://127.0.0.1:8811"  # gets the phone's location (OwnTracks JSON) each time the app opens
 # Extra long-press shortcuts on the installed app's icon, as [name, url] pairs:
 # shortcuts = [["Browser controls", "https://your-machine.your-tailnet.ts.net:16081/"]]
 # More panes in the bottom bar, as [name, url, icon]: other pages on this origin.

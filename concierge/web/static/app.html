@@ -1043,8 +1043,20 @@ addEventListener("hashchange", route);
 // Coming back refreshes a thread or home, never New thread or Settings: on a phone the file picker hides the page,
 // and redrawing those threw away what they'd typed and attached.
 document.addEventListener("visibilitychange", () => { if (document.visibilityState !== "visible") return;
-  lineDue = true; if (current) thread(current.id, true); else if (!$("#cap") && location.hash !== "#settings") route(); });
-route();
+  sendLocation(); lineDue = true; if (current) thread(current.id, true); else if (!$("#cap") && location.hash !== "#settings") route(); });
+// Where they are, for every Claude session (whereami): sent as the app opens or comes back on screen, if the server
+// has location_upstream. The browser asks once; it only answers while the page is visible, so nothing in between.
+let locOn, locSent = 0;
+async function sendLocation() {
+  if (!navigator.geolocation || Date.now() - locSent < 120e3) return;
+  locOn ??= await api("loc").then(j => j.on, () => undefined);
+  if (!locOn) return;
+  locSent = Date.now();
+  navigator.geolocation.getCurrentPosition(
+    p => api("loc", {lat: p.coords.latitude, lon: p.coords.longitude, acc: p.coords.accuracy}).catch(() => {}),
+    () => {}, {maximumAge: 120e3, timeout: 20e3});
+}
+route(); sendLocation();
 </script>
 </body>
 </html>

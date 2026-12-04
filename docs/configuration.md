@@ -207,6 +207,7 @@ owner = "Alex"
 | `extra_origins` | none | Other origins whose pages may POST to the app |
 | `brief_upstream` | none | A Morning Brief server to show at `/brief` |
 | `vault_upstream` | none | A noVNC browser viewer (`host:port`) to show at `/vault` |
+| `location_upstream` | none | A URL that gets the phone's location, as an OwnTracks `location` POST, each time the app opens or comes back on screen (only while it's visible; the browser asks permission once). Empty means the app never asks |
 | `shortcuts` | none | More long-press shortcuts on the app's icon, as `[name, url]` pairs |
 | `panes` | none | More panes in the app's bottom bar, as `[name, url, icon]`: other pages on the same origin, e.g. `["Money", "/money/", "£"]` |
 | `voice` | `in their voice, free of AI tells` | How a chat message a job drafts must read. Name your own writing skills here |
