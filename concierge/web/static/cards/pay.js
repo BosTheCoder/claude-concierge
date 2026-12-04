@@ -1,7 +1,7 @@
 // A payment to approve (concierge pay): who gets how much, the ways to pay, Claude's pick ticked.
 // "Type a card" opens card fields: what you type goes to the Concierge server, which fills it into the
 // checkout and presses pay; it is kept only in `pays` (this page's memory) and dropped once sent.
-// The fields carry cc- autocomplete, so the phone's own password manager can fill them.
+// The fields carry cc- autocomplete and Bitwarden-shaped names, so the phone's password manager can fill them.
 // Pay takes two taps.
 const pays = {};
 function payOf(m) {
@@ -10,7 +10,9 @@ function payOf(m) {
 function payCard(m) {
   const s = payOf(m), amt = `${s.p.currency}${s.p.amount.toFixed(2)}`, typed = s.method === "Type a card";
   const ways = m.options.map(o => `<label class="pway"><input type="radio" name="pay${m.id}" data-pm="${m.id}" value="${esc(o)}" ${o === s.method ? "checked" : ""}> ${esc(o)}</label>`).join("");
-  const f = (k, label, ac, extra) => `<label>${label}</label><input data-pc="${k}" data-pid="${m.id}" value="${esc(s.card[k])}" autocomplete="${ac}" ${extra}>`;
+  // name is for Bitwarden on Android: it matches name against its own patterns, and cc-exp / cc-csc aren't among them
+  const names = {number: "cc-number", exp: "cc-exp-date", cvc: "card-cvc", name: "cc-name"};
+  const f = (k, label, ac, extra) => `<label>${label}</label><input data-pc="${k}" data-pid="${m.id}" name="${names[k]}" value="${esc(s.card[k])}" autocomplete="${ac}" ${extra}>`;
   const card = typed ? `<div class="pcard">${f("number", "Card number", "cc-number", `inputmode="numeric" placeholder="1234 5678 9012 3456"`)}
       <div class="prow"><div>${f("exp", "Expiry", "cc-exp", `inputmode="numeric" placeholder="MM/YY"`)}</div><div>${f("cvc", "Security code", "cc-csc", `inputmode="numeric" placeholder="123"`)}</div></div>
       ${f("name", "Name on card", "cc-name", "")}<small>Goes straight into the checkout. Claude never sees it, and it isn't saved.</small></div>` : "";
