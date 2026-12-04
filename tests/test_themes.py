@@ -50,3 +50,9 @@ def test_a_deleted_theme_falls_back(own):
     themes.choose("mine")
     (themes.OWN / "mine.toml").unlink()
     assert themes.current()["id"] == "quiet"
+
+
+def test_a_new_install_opens_on_classic_with_the_phones_own_font(own):
+    html = themes.page("<html><head></head><body>")
+    assert 'window.THEME={"id": "classic"' in html
+    assert "woff2" not in html and "--font:system-ui" in html

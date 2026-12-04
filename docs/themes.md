@@ -9,6 +9,7 @@ Sessions, the bottom bar) without writing code. Pick one in Settings → Look.
 2. Put a file in it, say `themes/mine.toml`. The file's name is the theme's id.
 3. Write only what you want to be different. Anything you leave out comes from
    [Quiet](../concierge/web/themes/quiet.toml). The ones that come with the app are in the same folder.
+   A new install opens on Classic, the look the app started with.
 
 ```toml
 name = "Mine"
@@ -31,7 +32,7 @@ file and reload the page.
 | Setting | What it takes |
 |---|---|
 | `name` | What Settings calls it |
-| `font` | A font in [`static/fonts`](../concierge/web/static/fonts), without `.woff2` |
+| `font` | A font in [`static/fonts`](../concierge/web/static/fonts), without `.woff2`, or `system` for the phone's own font |
 | `size` | Text size, 14 to 20 |
 | `corners` | How round things are, 0 to 40 |
 | `home` | The layout of the list of threads: a name from [`static/home`](../concierge/web/static/home) |

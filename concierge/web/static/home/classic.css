@@ -1,0 +1,14 @@
+/* The old cards, lighter: a hairline border, and a coloured edge only on the ones waiting for you. */
+header { border-bottom:1px solid var(--line); }
+.swipe:has(.clrow) { margin:0 0 8px; border-radius:var(--r); }
+.clrow { display:grid; grid-template-columns:1fr auto; align-items:baseline; align-content:start; gap:2px 12px; padding:12px 14px 12px 16px;
+  background:var(--card); border:1px solid var(--line); border-radius:var(--r); box-shadow:inset 3px 0 0 transparent; }
+.clrow.ask { box-shadow:inset 3px 0 0 var(--accent); }
+.clrow.urgent { box-shadow:inset 3px 0 0 var(--warn); } .clrow.critical { box-shadow:inset 3px 0 0 var(--urgent); }
+.clrow .t { min-width:0; font-size:17px; font-weight:600; line-height:23px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.clrow .age { font-size:14px; }
+.clrow .new { display:inline-block; background:var(--raised); color:var(--ink); border-radius:8px; padding:0 7px; line-height:20px; font-size:13px; font-weight:600; margin-right:8px; }
+.clrow .need { grid-column:1/3; font-size:14px; font-weight:600; color:var(--warn); }
+.clrow.ask .need { color:var(--accent); } .clrow.critical .need { color:var(--urgent); }
+.clrow .last { grid-column:1/3; font-size:15px; line-height:21px; color:var(--dim); display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; }
+.clrow .last .working { color:var(--accent); }

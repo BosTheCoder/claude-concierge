@@ -1,0 +1,28 @@
+# The look the app started with, tidied: its colours, the phone's own font, and a card per thread with an
+# edge that shows what it needs. What a new install opens with.
+name = "Classic"
+font = "system"
+size = 16
+corners = 12
+home = "classic"
+filter = "classic"
+bar = "classic"
+
+[colors]
+bg = "#0e1116"
+card = "#171b22"
+raised = "#212733"
+line = "#2a313c"
+ink = "#e6edf3"
+soft = "#c9d1d9"
+dim = "#8b949e"
+accent = "#58a6ff"
+accent-ink = "#04162b"
+urgent = "#f85149"
+warn = "#d29922"
+good = "#3fb950"
+faint = "#6e7681"
+mine = "#1f3a5f"
+mine-ink = "#ffffff"
+selected = "#2d4a73"
+selected-ink = "#ffffff"

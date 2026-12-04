@@ -22,8 +22,9 @@ you as buttons. Tap one and the job carries on. Several jobs run at once.
 
 ## Looks
 
-Four come with it. Switch in Settings → Look, or [make your own](docs/themes.md) with one small settings file.
+Five come with it. Classic, the one it opens with, is the look it always had, tidied. Switch in Settings → Look, or [make your own](docs/themes.md) with one small settings file.
 
+<img src="docs/screenshots/theme-classic.png" width="200" alt="Classic">&nbsp;
 <img src="docs/screenshots/theme-quiet.png" width="200" alt="Quiet">&nbsp;
 <img src="docs/screenshots/theme-deck.png" width="200" alt="Deck">&nbsp;
 <img src="docs/screenshots/theme-dusk.png" width="200" alt="Dusk">&nbsp;

@@ -1,0 +1,8 @@
+/* One row of pills, the selected one filled blue, as the app always had. */
+.chips { display:flex; align-items:center; gap:8px; }
+.chips .seg { flex-wrap:wrap; }
+.chips .seg { flex:1; display:flex; gap:8px; background:none; padding:0; border-radius:0; }
+.chips .seg button { flex:0 1 auto; padding:7px 14px; border:1px solid var(--line); border-radius:99px; background:var(--card); color:var(--soft); font-size:15px; }
+.chips .seg button[aria-pressed=true] { background:var(--accent); border-color:var(--accent); color:var(--accent-ink); font-weight:600; }
+.chips .seg span { margin-left:3px; opacity:.75; }
+.chips .icon { margin-left:auto; }

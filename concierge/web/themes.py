@@ -22,7 +22,9 @@ from concierge.core import settings
 STATIC = Path(__file__).with_name("static")
 BUILT_IN = Path(__file__).with_name("themes")
 OWN = settings.REPO_ROOT / "themes"
-DEFAULT = "quiet"
+BASE = "quiet"  # what a theme falls back on for anything it leaves out, and what a broken one shows
+DEFAULT = "classic"  # what the app opens with until someone picks
+SYSTEM_FONT = "system"  # the phone's own font: no file to load
 
 COLORS = ("bg", "card", "raised", "line", "ink", "soft", "dim", "accent", "accent-ink",
           "urgent", "warn", "good", "faint", "mine", "mine-ink", "selected", "selected-ink")
@@ -45,7 +47,8 @@ class ThemeError(ValueError):
 
 def names(part: str) -> list[str]:
     folder, ext = PARTS[part]
-    return sorted(p.stem for p in (STATIC / folder).glob("*" + ext))
+    have = sorted(p.stem for p in (STATIC / folder).glob("*" + ext))
+    return [SYSTEM_FONT, *have] if part == "font" else have
 
 
 def _rgb(color: str) -> tuple[int, int, int]:
@@ -78,7 +81,7 @@ def read(path: Path) -> dict:
 
     def name(key: str) -> str:
         value, have = raw.get(key), names(key)
-        if value is None and path != BUILT_IN / f"{DEFAULT}.toml":
+        if value is None and path != BUILT_IN / f"{BASE}.toml":
             return _quiet()[key]
         if value not in have:
             wrong(key, f'{key} = "{value}" is not one of: {", ".join(have)}')
@@ -104,7 +107,7 @@ def read(path: Path) -> dict:
             wrong(key, f"{key} is not a colour. The colours are {', '.join(COLORS)}")
         if not isinstance(v, str) or not HEX.fullmatch(v):
             wrong(key, f'{key} should be a colour like "#1b1c1f"')
-    if path == BUILT_IN / f"{DEFAULT}.toml":
+    if path == BUILT_IN / f"{BASE}.toml":
         if missing := [c for c in COLORS if c not in colors]:
             wrong("colors", f"{path.name} is what other themes fall back on, so it needs every colour. Missing: {', '.join(missing)}")
     else:
@@ -122,7 +125,7 @@ def read(path: Path) -> dict:
 
 
 def _quiet() -> dict:
-    return _load(BUILT_IN / f"{DEFAULT}.toml", (BUILT_IN / f"{DEFAULT}.toml").stat().st_mtime)
+    return _load(BUILT_IN / f"{BASE}.toml", (BUILT_IN / f"{BASE}.toml").stat().st_mtime)
 
 
 @lru_cache(maxsize=64)
@@ -182,7 +185,7 @@ def variables(t: dict) -> str:
     for key, color in t["colors"].items():
         for n in (key, *ALIASES.get(key, ())):
             v[n] = color
-    v |= {"font": f"'{t['font']}', system-ui, sans-serif", "size": f"{t['size']}px", "corner": f"{t['corners']}px",
+    v |= {"font": "system-ui, -apple-system, 'Segoe UI', sans-serif" if t["font"] == SYSTEM_FONT else f"'{t['font']}', system-ui, sans-serif", "size": f"{t['size']}px", "corner": f"{t['corners']}px",
           "backdrop": t["background"]}
     return "".join(f"--{k}:{x};" for k, x in v.items()) + f"color-scheme:{t['scheme']};"
 
@@ -202,8 +205,10 @@ def page(html: str) -> str:
     `html:root` beats a page's own `:root`, so a page keeps its colours as a plain fallback."""
     t = current()
     font = f"/claude/fonts/{t['font']}.woff2"
-    head = (f'<link rel="preload" href="{font}" as="font" type="font/woff2" crossorigin>'
-            f"<style>@font-face{{font-family:'{t['font']}';src:url({font}) format('woff2');font-weight:100 900;font-display:fallback}}"
+    head = ("<style>" if t["font"] == SYSTEM_FONT else
+            f'<link rel="preload" href="{font}" as="font" type="font/woff2" crossorigin>'
+            f"<style>@font-face{{font-family:'{t['font']}';src:url({font}) format('woff2');font-weight:100 900;font-display:fallback}}")
+    head += (
             f"html:root{{{variables(t)}background:var(--bg)}}"
             f"html body{{font-family:var(--font);font-size:var(--size);background:transparent}}"
             f"body::before{{content:'';position:fixed;inset:0;z-index:-1;background:var(--backdrop);pointer-events:none}}</style>")
