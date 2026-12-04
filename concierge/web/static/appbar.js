@@ -31,6 +31,8 @@
     {id: "review", href: "/claude/review", icon: svg('<path d="m5 19 1-4L16 5l3 3L9 18z"/>'), name: "Review"},
     // Their Notion interview questions, five at a time, offline (practice.html).
     {id: "practice", href: "/claude/practice", icon: svg('<circle cx="12" cy="12" r="7.5"/><circle cx="12" cy="12" r="2.8"/>'), name: "Practice"},
+    // Every alarm, reminder, later job and workflow Claude was asked for (scheduled.html).
+    {id: "scheduled", href: "/claude/scheduled", icon: svg('<circle cx="12" cy="12" r="7.5"/><path d="M12 8v4.2l2.8 1.8"/>'), name: "Scheduled"},
     // The vault browser's viewer, proxied by the concierge so it opens inside the app.
     // Its controls (restart, tabs) are on the Apps page and the icon's long-press menu.
     {id: "browser", href: "/claude/vault/", icon: svg('<rect x="3.5" y="5" width="17" height="14" rx="4"/><path d="M3.5 9.5h17"/>'), name: "Browser"},

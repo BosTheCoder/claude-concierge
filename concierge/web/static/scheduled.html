@@ -1,0 +1,155 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#14161a">
+<title>Scheduled</title>
+<!-- Everything Claude was asked to do repeatedly or later, soonest first (scheduled.py): alarms and reminders
+     (they ring through glance), later jobs, the Practice reminder, and workflows from Task Scheduler (wst).
+     Machine upkeep is folded at the bottom. Tap a row for what it is, its thread, and Pause / Delete. -->
+<style>
+  :root { --bg:#fff; --fg:#1d2024; --muted:#5d636b; --card:#f3f4f6; --line:#e3e5e8; --accent:#2f6fde;
+    --bad:#c0392b; --ok:#1e8449; --alarm:#b9770e; color-scheme:light }
+  @media (prefers-color-scheme: dark) { :root { --bg:#14161a; --fg:#e7e9ec; --muted:#9aa1aa; --card:#1d2026; --line:#2a2e35;
+    --accent:#6c9cf0; --bad:#ff7b6e; --ok:#5fd18a; --alarm:#f0b45a; color-scheme:dark } }
+  * { box-sizing:border-box }
+  html, body { margin:0; background:var(--bg); color:var(--fg); font:16px/1.45 system-ui, -apple-system, sans-serif }
+  header { position:sticky; top:0; z-index:5; display:flex; align-items:center; gap:8px;
+    padding:calc(env(safe-area-inset-top) + 10px) 16px 10px; background:var(--bg); border-bottom:1px solid var(--line) }
+  header h1 { margin:0; font-size:22px; flex:1 }
+  .chip { font-size:14px; color:var(--muted) }
+  main { max-width:640px; margin:0 auto; padding:8px 16px calc(var(--appbar, 0px) + 40px) }
+  h2 { font-size:14px; font-weight:650; color:var(--muted); text-transform:uppercase; letter-spacing:.04em; margin:22px 0 4px }
+  .row { border-bottom:1px solid var(--line) }
+  .row > summary { list-style:none; display:grid; grid-template-columns:1fr auto; gap:2px 12px; padding:12px 0; cursor:pointer }
+  .row > summary::-webkit-details-marker { display:none }
+  .t { font-weight:600; overflow-wrap:anywhere }
+  .n { text-align:right; white-space:nowrap; font-variant-numeric:tabular-nums }
+  .w, .l { font-size:14px; color:var(--muted) }
+  .l { text-align:right; white-space:nowrap }
+  .k { font-size:12px; font-weight:700; text-transform:uppercase; letter-spacing:.04em; margin-right:6px; color:var(--muted) }
+  .k.alarm { color:var(--alarm) } .k.reminder { color:var(--accent) }
+  .ok { color:var(--ok) } .bad { color:var(--bad) } .ring { color:var(--alarm); font-weight:600 }
+  .more { padding:0 0 14px; font-size:15px }
+  .more p { margin:0 0 10px; color:var(--muted); overflow-wrap:anywhere }
+  .more a { color:var(--accent) }
+  .acts { display:flex; gap:8px; margin-top:8px }
+  .acts button { min-height:44px; padding:0 18px; border-radius:12px; border:1px solid var(--line); background:var(--card);
+    color:inherit; font:inherit; font-weight:600; cursor:pointer }
+  .acts button.del { color:var(--bad) } .acts button.sure { background:var(--bad); color:#fff; border-color:var(--bad) }
+  .acts button:disabled { opacity:.5 }
+  details.fold > summary { padding:14px 0; color:var(--muted); cursor:pointer; font-weight:600 }
+  .note { color:var(--muted); font-size:14px; margin:12px 0 }
+  .err { color:var(--bad) }
+  .empty { color:var(--muted); padding:12px 0 }
+</style>
+<script src="/claude/appbar.js" defer></script>
+<script src="/claude/claude.js" defer></script>
+</head>
+<body>
+<header><h1>Scheduled</h1><span class="chip" id="count"></span></header>
+<main id="main"><p class="note">Loading…</p></main>
+<script>
+const API = "/claude/api/scheduled", $ = id => document.getElementById(id);
+const KIND = {alarm: "Alarm", reminder: "Reminder", workflow: "Workflow", later: "Later"};
+const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;"}[c]));
+const open = new Set();  // rows left open survive a refresh
+
+function when(iso) {
+  if (!iso) return "";
+  const d = new Date(iso), now = new Date(), day = 864e5;
+  const t = d.toLocaleTimeString("en-GB", {hour: "2-digit", minute: "2-digit"});
+  const days = Math.round((new Date(d).setHours(0, 0, 0, 0) - new Date(now).setHours(0, 0, 0, 0)) / day);
+  if (days === 0) return `Today ${t}`;
+  if (days === 1) return `Tomorrow ${t}`;
+  if (days === -1) return `Yesterday ${t}`;
+  const opts = Math.abs(days) < 7 ? {weekday: "short"} : {weekday: "short", day: "numeric", month: "short"};
+  return `${d.toLocaleDateString("en-GB", opts)} ${t}`;
+}
+
+function last(x) {
+  if (x.running) return `<span class="ring">Running</span>`;
+  if (x.ringing) return `<span class="ring">Ringing</span>`;
+  if (x.kind === "workflow") {
+    if (!x.last) return "Never run";
+    return x.ok ? `<span class="ok">✓</span> ${when(x.last)}` : `<span class="bad">✗ failed</span> ${when(x.last)}`;
+  }
+  return x.last ? `Rang ${when(x.last)}` : "";
+}
+
+function row(x) {
+  const key = `${x.src}:${x.id}`;
+  const acts = (x.can || []).map(a => `<button data-a="${a}" class="${a === "delete" ? "del" : ""}">${a[0].toUpperCase() + a.slice(1)}</button>`).join("");
+  const thread = x.thread ? `<p>In <a href="/claude/app${x.decision ? `?d=${x.decision}` : ""}#t=${x.thread}">${esc(x.thread_title)}</a></p>` : "";
+  const link = x.link ? `<p><a href="${esc(x.link)}">Change it in Practice</a></p>` : "";
+  const fail = x.kind === "workflow" && x.last && !x.ok ? `<p class="err">Last run ended with code ${esc(x.result)}.</p>` : "";
+  const why = x.src === "wst" ? `<p>Pause or resume is saved in its Task Scheduler definition. To delete it, ask Claude.</p>` : "";
+  return `<details class="row" data-key="${esc(key)}" data-src="${esc(x.src)}" data-id="${esc(x.id)}"${open.has(key) ? " open" : ""}>
+    <summary><span class="t"><span class="k ${esc(x.kind)}">${KIND[x.kind] || esc(x.kind)}</span>${esc(x.text)}</span>
+      <span class="n">${x.paused ? "Paused" : when(x.next)}</span>
+      <span class="w">${esc(x.when)}</span><span class="l">${last(x)}</span></summary>
+    <div class="more">${x.about ? `<p>${esc(x.about)}</p>` : ""}${thread}${link}${fail}${why}<div class="acts">${acts}</div></div>
+  </details>`;
+}
+
+function section(title, items) {
+  return items.length ? `<h2>${title}</h2>${items.map(row).join("")}` : "";
+}
+
+function render(d) {
+  const mine = d.items.filter(x => !x.housekeeping), upkeep = d.items.filter(x => x.housekeeping);
+  const live = mine.filter(x => !x.paused), paused = mine.filter(x => x.paused);
+  const ringing = live.filter(x => x.ringing);
+  $("count").textContent = `${live.length} active`;
+  $("main").innerHTML =
+    section("Ringing now", ringing) +
+    section("Coming up", live.filter(x => !x.ringing)) +
+    section("Paused", paused) +
+    (d.wst_loading ? `<p class="note">Fetching workflows from Task Scheduler…</p>` : "") +
+    (d.wst_error ? `<p class="note err">Couldn't read Task Scheduler: ${esc(d.wst_error)}</p>` : "") +
+    (upkeep.length ? `<details class="fold"${open.has("fold") ? " open" : ""} data-key="fold"><summary>Machine upkeep (${upkeep.length})</summary>${upkeep.map(row).join("")}</details>` : "") +
+    (mine.length ? "" : `<p class="empty">Nothing scheduled.</p>`);
+  if (d.wst_loading) setTimeout(load, 2500);
+}
+
+async function load() {
+  try {
+    const r = await fetch(API);
+    render(await r.json());
+  } catch (e) { $("main").innerHTML = `<p class="note err">Couldn't load: ${esc(e.message)}</p>`; }
+}
+
+document.addEventListener("toggle", e => {
+  const k = e.target.dataset?.key;
+  if (k) e.target.open ? open.add(k) : open.delete(k);
+}, true);
+
+$("main").addEventListener("click", async e => {
+  const b = e.target.closest("button[data-a]");
+  if (!b) return;
+  const r = b.closest(".row");
+  if (b.dataset.a === "delete" && !b.classList.contains("sure")) {  // a second tap, not a browser dialog
+    b.classList.add("sure"); b.textContent = "Delete it";
+    setTimeout(() => { b.classList.remove("sure"); b.textContent = "Delete"; }, 4000);
+    return;
+  }
+  b.disabled = true;
+  try {
+    const res = await fetch(API, {method: "POST", headers: {"Content-Type": "application/json"},
+      body: JSON.stringify({src: r.dataset.src, id: r.dataset.id, action: b.dataset.a})});
+    const d = await res.json();
+    if (!d.ok) throw new Error(d.error || res.status);
+    render(d);
+  } catch (err) {
+    b.disabled = false;
+    r.querySelector(".more").insertAdjacentHTML("beforeend", `<p class="err">${esc(err.message)}</p>`);
+  }
+});
+
+load();
+setInterval(() => { if (!document.hidden) load(); }, 60000);
+document.addEventListener("visibilitychange", () => { if (!document.hidden) load(); });
+</script>
+</body>
+</html>

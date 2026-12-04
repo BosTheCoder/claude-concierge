@@ -62,6 +62,10 @@ CREATE TABLE IF NOT EXISTS payments (
   id INTEGER PRIMARY KEY, thread INTEGER NOT NULL REFERENCES threads(id), amount REAL NOT NULL,
   currency TEXT NOT NULL, payee TEXT NOT NULL, what TEXT NOT NULL, created TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS kv (key TEXT PRIMARY KEY, value TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS schedules (
+  id INTEGER PRIMARY KEY, thread INTEGER NOT NULL REFERENCES threads(id), kind TEXT NOT NULL, text TEXT NOT NULL,
+  at TEXT NOT NULL, repeat TEXT NOT NULL, every INTEGER NOT NULL DEFAULT 5, next TEXT,
+  paused INTEGER NOT NULL DEFAULT 0, last TEXT, last_msg INTEGER, created TEXT NOT NULL);
 CREATE INDEX IF NOT EXISTS messages_thread ON messages(thread, id);
 """
 
@@ -1063,6 +1067,9 @@ def tick(db, *, at: datetime | None = None, sender=None) -> str:
                     at=t, msg=top["id"] if len(release) == 1 else None, sender=sender)
         said.append(f"released {len(release)} held")
     said += _ring_reminders(db, t, sender=sender)
+    from concierge.app import scheduled  # the dashboard rings them on time; this is the backup
+
+    said += scheduled.fire_due(db, t, sender=sender)
     # An answer whose worker died in its undo window (dashboard restart) still goes.
     for m in db.execute("SELECT id FROM messages WHERE state='held' AND answered_at < ?",
                         (_iso(t - timedelta(seconds=UNDO_SECONDS * 3)),)).fetchall():

@@ -34,6 +34,7 @@ from pathlib import Path
 from concierge.claude import sessions
 from concierge.core import config, settings as settings_mod, tmuxctl
 from concierge.extras import practice, taskchats
+from concierge.app import scheduled
 from concierge.web import app_api, endpoints, proxies, tailnet, themes
 from concierge.web.sampler import Sampler
 
@@ -49,6 +50,7 @@ FILES = {
     "/tasks": "tasks.html",
     "/review": "review.html", "/review/": "review.html",
     "/practice": "practice.html", "/practice/": "practice.html",
+    "/scheduled": "scheduled.html", "/scheduled/": "scheduled.html",
     "/overlay": "overlay.html",
     "/claude.js": "claude.js", "/appbar.js": "appbar.js", "/search.js": "search.js", "/keys.js": "keys.js", "/sw.js": "sw.js",
     "/icon-512.png": "icon-512.png",
@@ -149,6 +151,8 @@ def handler_for(sampler: Sampler):
                 self._json(*app_api.get(route, self._query()))
             elif route.startswith("/api/practice/"):
                 self._json(*practice.get(route))
+            elif route == "/api/scheduled":
+                self._json(*scheduled.api_get())
             elif route in ("/api/tt/all", "/api/tt/task"):
                 self._json(*endpoints.ticktick_get(route, self._query()))
             elif route == "/api/tt/chats":
@@ -200,6 +204,9 @@ def handler_for(sampler: Sampler):
             elif route == "/api/loc":  # the phone's location, sent each time the app opens
                 body = endpoints.read_post(self.headers, raw)
                 self._json(*(body if isinstance(body, tuple) else proxies.location(body)))
+            elif route == "/api/scheduled":
+                body = endpoints.read_post(self.headers, raw)
+                self._json(*(body if isinstance(body, tuple) else scheduled.api_post(body)))
             elif route == "/api/jobs/remove":
                 self._json(*endpoints.tray_remove(raw))
             elif self.path == "/api/reap":
@@ -293,6 +300,7 @@ def serve(
 ) -> None:
     sampler = Sampler()
     sampler.start()
+    scheduled.start()  # alarms and reminders on time, and the Task Scheduler list
     # One reading exists immediately; the second arrives on the next tick, so
     # the first ~25 seconds of rows honestly say "no CPU sample yet".
     server = ThreadingHTTPServer((host, port), handler_for(sampler))

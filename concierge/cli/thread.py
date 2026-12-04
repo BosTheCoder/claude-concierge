@@ -181,6 +181,57 @@ def remind_cmd(
     _nudge_summary(th)
 
 
+@app.command("schedule")
+def schedule_cmd(
+    text: str = typer.Argument(..., help='What it says when it rings: "Take the bins out"'),
+    at: str = typer.Option(..., help='HH:MM, or "YYYY-MM-DD HH:MM" for a one-off on a date (UK time)'),
+    repeat: str = typer.Option("once", help='once | daily | weekdays | weekends | days like "mon,thu"'),
+    kind: str = typer.Option("reminder", help="alarm: rings then, whatever the hour or mode | reminder: waits for 08:00 and the Sabbath"),
+    every: int = typer.Option(5, help="Minutes between rings until they tap Done"),
+    thread: str = typer.Option(None),
+):
+    """An alarm or reminder at a set time, once or repeating. It rings through glance with Done, in this thread, and
+    rings again every --every minutes until they tap it. It's on their Scheduled page, where they can pause or delete it."""
+    from concierge.app import scheduled, threads
+
+    with threads.connect() as db:
+        th = _open_thread(db, thread)
+        try:
+            sid = scheduled.add(db, th, kind, text, at, repeat=repeat, every=every)
+        except ValueError as exc:
+            raise typer.BadParameter(str(exc)) from exc
+        s = scheduled.get(db, sid)
+    first = scheduled._local(s["next"])
+    typer.echo(f"{kind} {sid}: {scheduled.describe(s['repeat'], s['at'], s['next'])}; first rings {first:%a %-d %b %H:%M}. "
+               f"Tell them which kind you made and when it first rings.")
+
+
+@app.command("schedules")
+def schedules_cmd():
+    """Everything on their Scheduled page: alarms, reminders, later jobs, workflows."""
+    from concierge.app import scheduled, threads
+
+    with threads.connect() as db:
+        for x in scheduled.listing(db)["items"]:
+            if x.get("housekeeping"):
+                continue
+            nxt = f"next {scheduled._local(x['next']):%a %-d %b %H:%M}" if x.get("next") else "paused" if x.get("paused") else ""
+            typer.echo(f"{x['src']} {x['id']}  {x['kind']}: {x['text']}  ({x['when']}; {nxt})")
+
+
+@app.command("unschedule")
+def unschedule_cmd(schedule_id: int = typer.Argument(..., help="From `concierge schedules`")):
+    """Delete an alarm or reminder you scheduled. A card of it still ringing stops too."""
+    from concierge.app import scheduled, threads
+
+    with threads.connect() as db:
+        try:
+            scheduled.delete(db, schedule_id)
+        except KeyError as exc:
+            raise typer.BadParameter(str(exc)) from exc
+    typer.echo(f"deleted schedule {schedule_id}")
+
+
 @app.command("draft")
 def draft_cmd(
     draft_id: str = typer.Argument(..., help="The Gmail draft id (gdraft list shows it)"),

@@ -9,6 +9,8 @@ a job never passes an id. What each one looks like in the app: [cards.md](cards.
 | `concierge ask "<question>" --option A --option B --recommend A` | a decision as buttons (`--context`, `--why`, `--card`, `--image`, `--browser`) |
 | `concierge revise <id>` / `withdraw <id> "<why>"` / `decisions` | keep open decisions current |
 | `concierge remind "<text>" [--every 15] [--urgency urgent] [--done "Yes, given"]` | a card that rings every 15 minutes until you tap Done, on the alarm itself or in the app |
+| `concierge schedule "<text>" --at 07:30 [--repeat once\|daily\|weekdays\|weekends\|mon,thu] [--kind alarm\|reminder] [--every 5]` | an alarm or reminder at a set time: posts a remind card in the thread then. An alarm rings at any hour; a reminder waits for 08:00 and the Sabbath. Listed on the Scheduled page (`/claude/scheduled`) |
+| `concierge schedules` / `concierge unschedule <id>` | list everything on the Scheduled page / delete an alarm or reminder |
 | `concierge steps "<step>" ...` | the job's steps, shown as live progress on its thread; `--next` ticks one off |
 | `concierge summary "<text>"` | what you read first when you open the thread |
 | `concierge facts "Money=£400" "Due=Fri"` | the facts card |

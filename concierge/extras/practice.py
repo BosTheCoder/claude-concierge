@@ -456,13 +456,14 @@ def remind(now: datetime | None = None, *, db=None, sender=None, reviewed=None) 
     if (reviewed or (lambda: streak(review_counts(), today)["done"]))():
         return "practice: already reviewed today"
     db.execute("INSERT OR REPLACE INTO kv VALUES ('reminded', ?)", (today.isoformat(),))  # one a day, even if send fails
-    if sender is None:
-        from concierge.core import registry
-        from concierge import telegram
+    if sender is None:  # through glance, like every reminder (the Scheduled page lists it)
+        from concierge.app import alerts, threads
 
-        chat = registry.last_chat()
-        if not chat:
-            return "practice: no chat to remind"
-        sender = lambda text: telegram.send(chat, text)
+        def sender(text):
+            tdb = threads.connect()
+            try:
+                alerts.raise_alarm(tdb, "needs", "Practice", text, f"{config.SETTINGS.app.base_url}/practice", at=now)
+            finally:
+                tdb.close()
     sender(f"Today's 5 questions are ready when you are, about 5 minutes: {config.SETTINGS.app.base_url}/practice")
     return "practice: reminder sent"

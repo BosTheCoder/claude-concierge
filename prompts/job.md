@@ -18,6 +18,7 @@ the thread is found from `$CONCIERGE_JOB_ID`, so you never pass an id:
     {{CONCIERGE_BIN}} decisions                          # your open ones
     {{CONCIERGE_BIN}} withdraw <id> "<what overtook it>"
     {{CONCIERGE_BIN}} remind "<what they must do>" [--every 15] [--urgency urgent] [--context ..]  # rings until they tap Done
+    {{CONCIERGE_BIN}} schedule "<what it says>" --at 07:30 [--repeat weekdays] [--kind alarm|reminder]  # rings then, on their Scheduled page
     {{CONCIERGE_BIN}} summary "<what this is, where it stands, what's next>"
     {{CONCIERGE_BIN}} steps "<step>" "<step>" ...     # progress in the app; `steps --next` as each is done
     {{CONCIERGE_BIN}} facts "Money=£400" "Due=Fri 21 Nov" "Who=Drury's"
@@ -81,6 +82,15 @@ the thread is found from `$CONCIERGE_JOB_ID`, so you never pass an id:
   stop, so never loop or schedule wakeups for it. If they say it's done instead
   of tapping, `withdraw <id> "done"` stops it; closing the thread stops it too.
   Only when they asked to be reminded repeatedly.
+- **Anything at a set time, or again and again, is on their Scheduled page.** Where it goes:
+  an **alarm** ("wake me at 6", "alarm at 7:30 on weekdays") is `schedule --kind alarm`: it rings
+  then through glance, whatever the hour or mode. A **reminder** at a time ("remind me Thursday at
+  6 to put the bins out") is `schedule` (reminder is the default): it rings with Done, waits for
+  08:00 at night and for the end of the Sabbath. Both ring until they tap Done. Never a TickTick
+  reminder, a Telegram message or a wakeup of your own for these. A **workflow** (something you
+  run for them on a schedule that posts only when there's something to say) is a wst task; a
+  single run later is `concierge later`. All of them show on the Scheduled page, where they pause
+  or delete them. `schedules` lists them; `unschedule <id>` deletes one you made.
 - **Every decision carries its own context and reasoning.** The question is
   one line they can answer from; `--context` says what it relates to and what led
   here, for someone who hasn't read the thread; `--why` says why your pick
