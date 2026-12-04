@@ -97,17 +97,81 @@
     main > .msg, main > .flash, main > .grp, .t.open { column-span:all }
     .t { break-inside:avoid; margin-top:0; margin-bottom:10px }
   }
+
+  /* Concierge look (2026-12-04): a title with quiet icons, one row of pill filters, borderless cards,
+     small pills for the triage controls and one accent button. Sits last so it wins over the rules above. */
+  .i { width:20px; height:20px; fill:none; stroke:currentColor; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round; flex:none }
+  header { position:static; border-bottom:0; padding:16px 16px 4px; background:none }
+  .hd { display:flex; align-items:center; gap:2px; margin-bottom:12px }
+  .hd h1 { flex:1; margin:0; font-size:26px; font-weight:600; letter-spacing:-.03em; line-height:1.15 }
+  .icon { width:40px; height:40px; border:0; background:none; color:var(--muted, var(--mute)); display:inline-grid; place-items:center; padding:0; border-radius:50% }
+  .icon:hover, .icon[aria-expanded=true] { background:var(--raised, var(--chip)); color:var(--ink) }
+  .search { position:relative; display:block }
+  .search .i { position:absolute; left:13px; top:12px; color:var(--muted, var(--mute)); pointer-events:none }
+  input[type=search] { min-height:44px; border:0; background:var(--raised, var(--chip)); border-radius:var(--corner, 12px); padding:0 12px 0 42px }
+  input[type=search]:focus { outline:none; box-shadow:inset 0 0 0 1.5px var(--accent, var(--blue)) }
+  .tabs { gap:8px; margin-top:10px }
+  .tabs button { flex:none; min-height:36px; padding:0 16px; border-radius:999px; background:var(--raised, var(--chip)); font-size:14px; font-weight:500 }
+  .tabs button[aria-pressed=true] { background:var(--ink); color:var(--bg); font-weight:500 }
+  .help { line-height:1.7 }
+  main { padding:4px 16px 120px }
+  .grp { font-size:15px; font-weight:600; margin:20px 0 6px }
+  .t { border:0; border-radius:var(--corner, 14px); margin:6px 0 }
+  .t.sub { margin-left:16px } .t.sub2 { margin-left:32px } .t.sub3 { margin-left:48px }
+  .head .p { border-width:1.75px; border-radius:6px }
+  .meta .ls::before { content:""; display:inline-block; width:7px; height:7px; border-radius:50%; margin-right:5px; vertical-align:1px; background:var(--lc, var(--line)) }
+  .dot { color:var(--accent, var(--blue)); padding-top:1px } .dot .i { width:17px; height:17px }
+  .fold .i { width:16px; height:16px; transition:transform .15s } .fold[aria-expanded=true] .i { transform:rotate(90deg) }
+  .body { padding:2px 14px 6px; border-top:1px solid var(--line) }
+  .content { margin:12px 0 4px }
+  .noimg { display:inline-block; font-size:13px; color:var(--muted, var(--mute)); background:var(--raised, var(--chip)); border-radius:8px; padding:4px 10px }
+  .ghost { all:unset; box-sizing:border-box; display:inline-flex; align-items:center; gap:6px; min-height:36px; padding:0 10px; margin-left:-10px;
+    border-radius:999px; color:var(--muted, var(--mute)); font-size:14px; font-weight:500; cursor:pointer; text-decoration:none }
+  .ghost .i { width:18px; height:18px } .ghost:hover { background:var(--raised, var(--chip)); color:var(--ink) }
+  .ghost:focus-visible { outline:2px solid var(--accent, var(--blue)) } .ghost:disabled { opacity:.5 }
+  .ctl { display:grid; grid-template-columns:64px 1fr; align-items:start; gap:8px; margin-top:12px }
+  .ctl .lbl { width:auto; padding-top:8px }
+  .opts { display:flex; flex-wrap:wrap; gap:6px }
+  .chip { min-height:34px; padding:0 12px; border:0; border-radius:999px; background:var(--raised, var(--chip)); font-size:14px;
+    display:inline-flex; align-items:center; gap:6px }
+  .chip .i { width:16px; height:16px }
+  .chip[aria-pressed=true] { background:var(--ink); color:var(--bg) }
+  .chip.p5, .chip.p3, .chip.p1 { color:inherit }
+  .chip.p5::before, .chip.p3::before, .chip.p1::before { content:""; width:7px; height:7px; border-radius:50% }
+  .chip.p5::before { background:var(--red) } .chip.p3::before { background:var(--orange) } .chip.p1::before { background:var(--blue) }
+  input[type=date] { min-height:34px; border:0; border-radius:999px; background:var(--raised, var(--chip)); font-size:14px; padding:0 12px }
+  .act { margin-top:14px }
+  .row.go .btn { min-height:44px; width:auto; max-width:none; font-size:15px; border-radius:22px; flex:none }
+  .btn { background:var(--accent, var(--blue)); color:var(--accent-ink, var(--bg)) }
+  .row.ask { flex-wrap:nowrap; align-items:flex-end; margin-top:0 }
+  .row.ask textarea { flex:1; min-width:0; min-height:44px; max-height:30vh; field-sizing:content; resize:none; border:0; border-radius:22px;
+    background:var(--raised, var(--chip)); padding:11px 16px; font-size:15px }
+  textarea:focus { outline:none; box-shadow:inset 0 0 0 1.5px var(--accent, var(--blue)) }
+  p.status { margin:6px 0 0 } p.status:empty { display:none }
+  .foot { display:flex; align-items:center; gap:4px; flex-wrap:wrap; margin:10px 0 0; padding:4px 0 0 10px; border-top:1px solid var(--line) }
+  .foot .sp { flex:1 } .foot a.ghost { margin:0 -10px 0 0 }
+  .foot .status { font-size:13px }
+  .flash { background:var(--raised, var(--chip)) }
+  @media (min-width:1100px) {
+    header { position:sticky; top:0; padding:24px 24px 20px 0 }
+    .tabs { flex-direction:column; gap:2px; margin-top:16px }
+    .tabs button { min-height:38px; border-radius:10px; background:none; color:var(--muted, var(--mute)); padding:0 12px }
+    .tabs button:hover { background:var(--raised, var(--chip)); color:var(--ink) }
+    .tabs button[aria-pressed=true] { background:var(--raised, var(--chip)); color:var(--ink) }
+    main { padding:24px 0 48px }
+  }
 </style>
 </head>
 <body>
 <header>
-  <div class="top"><input id="q" type="search" enterkeyhint="search" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" placeholder="Search tasks, or paste a TickTick link" aria-label="Search all tasks, or paste a TickTick link">
-    <button class="icon" id="reload" aria-label="Refresh from TickTick">↻</button></div>
+  <div class="hd"><h1>Tasks</h1>
+    <button class="icon" id="reload" aria-label="Refresh from TickTick"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.3-5.7"/><path d="M20 4v4.5h-4.5"/></svg></button>
+    <button class="icon" id="helpbtn" aria-expanded="false" aria-controls="help" aria-label="How search works"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.6 9.4a2.5 2.5 0 0 1 4.8.9c0 1.7-2.4 2.1-2.4 3.7"/><path d="M12 17.2v.1"/></svg></button></div>
+  <label class="search"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.3-4.3"/></svg><input id="q" type="search" enterkeyhint="search" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" placeholder="Search, or paste a TickTick link" aria-label="Search all tasks, or paste a TickTick link"></label>
   <div class="tabs" role="group" aria-label="View">
     <button data-view="today" aria-pressed="true">Today</button>
     <button data-view="next" aria-pressed="false">Next</button>
-    <button data-view="chats" aria-pressed="false">✦ Threads</button>
-    <button class="icon" id="helpbtn" aria-expanded="false" aria-controls="help" aria-label="How search works">?</button>
+    <button data-view="chats" aria-pressed="false">Threads</button>
   </div>
   <div class="help" id="help" hidden>Search works like Tickfind.
     Every word must match; one typo is forgiven if nothing matches exactly. <code>#tag</code> <code>~list</code> <code>-~list</code>
@@ -120,6 +184,11 @@
 // First tap starts the task's chat; later taps open the same chat, resumed if the concierge closed it.
 // Server: claude-concierge dashboard (taskchats.py, ticktick.py).
 const $ = s => document.querySelector(s);
+const ico = d => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`;
+const I = {check: ico('<path d="m5 12.5 4.5 4.5L19 7"/>'), x: ico('<path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/>'),
+  pen: ico('<path d="M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16z"/>'), chev: ico('<path d="m9 6 6 6-6 6"/>'),
+  ext: ico('<path d="M14 4h6v6M20 4l-9 9"/><path d="M18 14v5H5V6h5"/>'),
+  chat: ico('<path d="M5.5 17.5 4 21l4.2-1.6A8.5 8.5 0 1 0 5.5 17.5z"/>')};
 const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;"}[c]));
 const store = {get: k => { try { return localStorage.getItem(k); } catch { return null; } },
                set: (k, v) => { try { localStorage.setItem(k, v); } catch {} }};
@@ -192,8 +261,9 @@ function action(t) {
   if (c && c.rc_url) return `<div class="row go"><a class="btn" href="${esc(c.rc_url)}" target="_blank" rel="noopener" data-resume="${esc(t.id)}">Open chat ›</a>
     <span class="status">${c.live ? "running" : "resumes as you open it"}</span></div>`;
   if (c) return `<div class="row go"><button class="btn" data-start="${esc(t.id)}">Reopen chat</button><span class="status" id="st-${esc(t.id)}">Starting…</span></div>`;
-  return `<textarea id="note-${esc(t.id)}" placeholder="What should it do? (optional)" aria-label="Note for Claude"></textarea>
-    <div class="row go"><button class="btn" data-start="${esc(t.id)}">Start thread</button><span class="status" id="st-${esc(t.id)}"></span></div>`;
+  return `<div class="row go ask"><button class="btn" data-start="${esc(t.id)}">Start thread</button>
+    <textarea id="note-${esc(t.id)}" rows="1" placeholder="Note for Claude (optional)" aria-label="Note for Claude"></textarea></div>
+    <p class="status" id="st-${esc(t.id)}"></p>`;
 }
 
 // --- the task itself: notes as Markdown, and the triage controls ---
@@ -205,7 +275,7 @@ function md(text) {
 function notes(t) {
   if (editing && editing.id === t.id) return `<textarea class="edit" id="edit-${esc(t.id)}" aria-label="Notes (Markdown)">${esc(editing.text)}</textarea>
     <div class="row"><button class="btn" data-save="${esc(t.id)}">Save</button><button class="chip" data-unedit>Cancel</button></div>`;
-  return (t.content ? md(t.content) : "") + (t.closed || !t.etag ? "" : `<div class="row"><button class="chip" data-edit="${esc(t.id)}">✎ ${t.content ? "Edit notes" : "Add notes"}</button></div>`);
+  return (t.content ? md(t.content) : "") + (t.closed || !t.etag ? "" : `<button class="ghost" data-edit="${esc(t.id)}">${I.pen}${t.content ? "Edit notes" : "Add notes"}</button>`);
 }
 function controls(t) {
   if (t.closed || !t.etag) return "";
@@ -213,12 +283,16 @@ function controls(t) {
   const day = (label, v) => `<button class="chip" data-day="${v}" ${on(d === v)}>${label}</button>`;
   const pri = (n, label) => `<button class="chip p${n}" data-pri="${n}" ${on((t.priority || 0) === n)}>${label}</button>`;
   return `<div class="ctl" data-task="${esc(t.id)}"><span class="lbl">Due${t.repeatFlag ? " (repeats)" : ""}</span>
-      ${day("Today", today())}${day("Tomorrow", addDays(1))}${day("+1 week", addDays(7))}
+      <span class="opts">${day("Today", today())}${day("Tomorrow", addDays(1))}${day("+1 week", addDays(7))}
       <input type="date" value="${d || ""}" aria-label="Due date"${dis}>
-      <button class="chip" data-day="" ${on(!d)}>No date</button></div>
-    <div class="ctl" data-task="${esc(t.id)}"><span class="lbl">Priority</span>${pri(5, "High")}${pri(3, "Med")}${pri(1, "Low")}${pri(0, "None")}</div>
-    <div class="ctl" data-task="${esc(t.id)}"><button class="chip" data-status="2"${dis}>✓ Done</button>
-      <button class="chip" data-status="-1"${dis}>✕ Won't do</button><span class="status" id="ed-${esc(t.id)}"></span></div>`;
+      <button class="chip" data-day="" ${on(!d)}>No date</button></span></div>
+    <div class="ctl" data-task="${esc(t.id)}"><span class="lbl">Priority</span><span class="opts">${pri(5, "High")}${pri(3, "Med")}${pri(1, "Low")}${pri(0, "None")}</span></div>`;
+}
+function footer(t, tt) {  // finish it, or open it in TickTick
+  const dis = busy ? " disabled" : "";
+  const fin = t.closed || !t.etag ? "" : `<button class="ghost" data-status="2"${dis}>${I.check}Done</button>
+    <button class="ghost" data-status="-1"${dis}>${I.x}Won't do</button><span class="status" id="ed-${esc(t.id)}"></span>`;
+  return `<div class="foot" data-task="${esc(t.id)}">${fin}<span class="sp"></span>${tt}</div>`;
 }
 
 async function change(id, fields, msg) {
@@ -263,17 +337,17 @@ function render() {
   $("#out").innerHTML = (flash ? `<p class="flash">${flash}</p>` : "") + (head ? `<p class="msg">${head}</p>` : "") + shown.map(t => {
     if (t.header) return `<h2 class="grp">${t.header}<span class="n">${t.n}</span></h2>`;
     const c = chats[t.id], kids = kidsOf(t.id).length, folded = !unfolded.has(t.id);
-    const meta = [dueText(t), esc(t.list), t.closed ? "done or deleted" : ""].filter(Boolean).join(" · ");
-    const tt = t.projectId ? `<a class="link" href="https://ticktick.com/webapp/#p/${esc(t.projectId)}/tasks/${esc(t.id)}" target="_blank" rel="noopener">TickTick ›</a>` : "";
+    const meta = [dueText(t), t.list ? `<span class="ls">${esc(t.list)}</span>` : "", t.closed ? "done or deleted" : ""].filter(Boolean).join(" · ");
+    const tt = t.projectId ? `<a class="ghost" href="https://ticktick.com/webapp/#p/${esc(t.projectId)}/tasks/${esc(t.id)}" target="_blank" rel="noopener">TickTick${I.ext}</a>` : "";
     const fold = kids ? `<button class="fold" data-fold="${esc(t.id)}" aria-expanded="${!folded}"
-        aria-label="${folded ? "Show" : "Hide"} ${kids} subtask${kids === 1 ? "" : "s"}">${kids} ${folded ? "▸" : "▾"}</button>` : "";
+        aria-label="${folded ? "Show" : "Hide"} ${kids} subtask${kids === 1 ? "" : "s"}">${kids}${I.chev}</button>` : "";
     return `<div class="t${openId === t.id ? " open" : ""}${t.sub ? " sub" + (t.sub > 1 ? " sub" + t.sub : "") : ""}"${listColor(t)}>
       <div class="head">${t.closed || !t.etag ? `<span class="chk"><span class="p p${t.priority || 0}"></span></span>`
         : `<button class="chk" data-check="${esc(t.id)}" aria-label="Complete: ${esc(t.title)}"${busy ? " disabled" : ""}><span class="p p${t.priority || 0}"></span></button>`}
-        <button aria-expanded="${openId === t.id}" data-toggle="${esc(t.id)}"><span class="ti">${esc(t.title)}<span class="meta">${meta}</span></span>${c ? '<span class="dot">✦</span>' : ""}</button>${fold}</div>
+        <button aria-expanded="${openId === t.id}" data-toggle="${esc(t.id)}"><span class="ti">${esc(t.title)}<span class="meta">${meta}</span></span>${c ? `<span class="dot" title="Has a thread">${I.chat}</span>` : ""}</button>${fold}</div>
       <div class="body">${openId === t.id ? notes(t) : ""}
         ${openId === t.id ? controls(t) : ""}
-        <div style="margin-top:10px">${action(t)}</div><div class="row">${tt}</div></div></div>`;
+        <div class="act">${action(t)}</div>${openId === t.id ? footer(t, tt) : ""}</div></div>`;
   }).join("");
 }
 
@@ -334,7 +408,7 @@ document.addEventListener("contextmenu", e => {
   if (!h) return;
   e.preventDefault(); $("#menu")?.remove();
   document.body.insertAdjacentHTML("beforeend", `<div id="menu" role="menu" data-task="${esc(h.dataset.check)}">
-    <button class="chip" role="menuitem" data-status="2">✓ Completed</button><button class="chip" role="menuitem" data-status="-1">✕ Won't do</button></div>`);
+    <button class="chip" role="menuitem" data-status="2">${I.check}Completed</button><button class="chip" role="menuitem" data-status="-1">${I.x}Won't do</button></div>`);
   const m = $("#menu"), r = m.getBoundingClientRect();
   m.style.left = Math.max(8, Math.min(e.clientX, innerWidth - r.width - 8)) + "px";
   m.style.top = Math.max(8, Math.min(e.clientY, innerHeight - r.height - 8)) + "px";
@@ -374,6 +448,11 @@ document.addEventListener("click", e => {
   if (res) fetch("api/task-chat", {method: "POST", keepalive: true, headers: {"Content-Type": "application/json"},
     body: JSON.stringify({task_id: res.dataset.resume, list: "", note: ""})}).catch(() => {});
 });
+// TickTick's attached pictures need its login, so they can't load here: say where they are instead of a broken image.
+document.addEventListener("error", e => {
+  const img = e.target;
+  if (img.tagName === "IMG" && img.closest(".content")) img.replaceWith(Object.assign(document.createElement("span"), {className: "noimg", textContent: "Picture: open in TickTick"}));
+}, true);
 document.addEventListener("input", e => { if (editing && e.target.id === `edit-${editing.id}`) editing.text = e.target.value; });
 document.addEventListener("change", e => {
   const box = e.target.closest("[data-task]");
