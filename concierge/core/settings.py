@@ -105,6 +105,10 @@ class Reaper:
     # A finished job is asked whether anything is left on their side this long
     # after it went quiet; 12h was their ceiling, shorter is fine (2026-11-15).
     wrapup_hours: float = 3.0
+    # Any job, whatever its row says, with no thread activity this long and an idle
+    # pane is closed. Their next message resumes it (threads.revive), so this costs
+    # nothing; 35 such windows held ~26 GB on 2026-12-04.
+    dormant_hours: float = 24.0
     enabled: bool = True
 
 
@@ -292,6 +296,7 @@ def load(path: Path | None = None) -> Settings:
             finished_grace_minutes=int(reap.get("finished_grace_minutes", 15)),
             waiting_nudge_hours=float(reap.get("waiting_nudge_hours", 24)),
             waiting_grace_hours=float(reap.get("waiting_grace_hours", 6)),
+            dormant_hours=float(reap.get("dormant_hours", 24)),
             enabled=bool(reap.get("enabled", True)),
         ),
         app=App(

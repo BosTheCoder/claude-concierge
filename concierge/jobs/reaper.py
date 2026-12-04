@@ -33,7 +33,11 @@ WHAT IT DOES
   C. `waiting` — blocked on a human. NOT reaped on the same timer. After
      `waiting_nudge_hours` it re-sends the question once; if it is still
      waiting `waiting_grace_hours` after that, it is closed.
-  D. `running` — never touched, at any age.
+  D. `running` — never touched by B or C. But see E.
+  E. Any status, no activity in its thread for `dormant_hours` and an idle
+     pane: closed. Rows say `running` long after a job went quiet (68 windows,
+     ~40 GB, 2026-12-04), and a closed job resumes with its history on their
+     next message or answer (`threads.revive`), so nothing is lost.
 
 WHAT MAKES IT SAFE
 ------------------
@@ -221,6 +225,28 @@ def has_written_output(job: dict) -> bool:
         except OSError:
             continue
     return False
+
+
+def thread_activity(job_id: str) -> datetime | None:
+    """When this job's latest thread last changed or got a message."""
+    from concierge.app import threads
+
+    try:
+        db = threads.connect()
+        row = db.execute(
+            "SELECT max(t.updated, coalesce((SELECT max(created) FROM messages m WHERE m.thread = t.id), ''))"
+            " FROM threads t WHERE t.job = ? ORDER BY t.id DESC LIMIT 1",
+            (job_id,),
+        ).fetchone()
+    except Exception:  # noqa: BLE001 - unknown means no opinion, which spares
+        return None
+    return _parse(row[0]) if row else None
+
+
+def quiet_hours(job: dict, now: datetime, activity) -> float | None:
+    """Hours since anything happened on this job, or None when unknown."""
+    seen = [t for t in (_parse(job.get("last_update")), activity(job.get("id"))) if t]
+    return (now - max(seen)).total_seconds() / 3600 if seen else None
 
 
 def pane_pid(session: str, window: str, tmux=tmuxctl) -> int | None:
@@ -450,6 +476,7 @@ def run(
     archived=None,
     archive=None,
     wrapup_dir: Path | None = None,
+    activity=None,
 ) -> str:
     """Sweep every registry row once. Silent and near-free when nothing is due.
 
@@ -462,6 +489,7 @@ def run(
     archived = archived or archived_in_app
     archive = archive or archive_in_app
     wrapup_dir = wrapup_dir or WRAPUP_DIR
+    activity = activity or thread_activity
     if not settings.enabled:
         return "disabled"
 
@@ -509,6 +537,21 @@ def run(
             fresh.pop(job_id, None)
             reaped += 1
             notable.append(f"  REAP {job_id}: archived in the app")
+            continue
+
+        # Rule E. Only CPU can say it is not mid-turn; only a session id lets it come back.
+        quiet = quiet_hours(job, now, activity)
+        if (
+            command and "claude" in command
+            and rate is not None and rate <= BUSY_TICKS_PER_SECOND
+            and job.get("claude_session_id")
+            and quiet is not None and quiet >= settings.dormant_hours
+        ):
+            tmux.kill_window(config.TMUX_SESSION, window)
+            registry.upsert(job_id, registry_path, touch=False, status="reaped")
+            fresh.pop(job_id, None)
+            reaped += 1
+            notable.append(f"  REAP {job_id}: quiet {quiet:.0f}h; resumes on their next message")
             continue
 
         if job.get("wrapup_sent_at") and not job.get("wrapup"):

@@ -160,6 +160,10 @@ def send(
             raise KeyError(
                 f"unknown job, and no live tmux session with that id: {job_id}"
             )
+    if job_id in jobs and runner is None:  # a dormant job the reaper closed comes back first
+        from concierge.app.threads import revive
+
+        revive(pane, state_path=state_path)
     problem = tmuxctl.submit(pane, text, runner=runner, sleeper=sleeper)
     if problem:
         raise RuntimeError(f"[{job_id}] not delivered: {problem}")

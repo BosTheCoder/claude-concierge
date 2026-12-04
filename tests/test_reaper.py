@@ -545,3 +545,31 @@ def test_archive_in_app_calls_the_sessions_api(monkeypatch):
     monkeypatch.setattr(api, "call", lambda method, path: calls.append((method, path)) or {})
     assert reaper.archive_in_app("s1") is True
     assert calls == [("POST", "/v1/sessions/s1/archive")]
+
+
+def test_a_dormant_job_is_closed_whatever_its_row_says(tmp_path, monkeypatch):
+    # 2026-12-04: 35 windows marked "running", idle for days, held ~26 GB.
+    state, cpu = tmp_path / "jobs.json", tmp_path / "reaper.json"
+    old = (NOW - timedelta(hours=30)).isoformat()
+    registry.save(
+        {
+            "Q1": job(id="Q1", tmux_window="Q1", status="running", last_update=old, claude_session_id="s1"),
+            "Q2": job(id="Q2", tmux_window="Q2", status="running", last_update=old, claude_session_id="s2"),
+            "Q3": job(id="Q3", tmux_window="Q3", status="running", last_update=old, claude_session_id="s3"),
+        },
+        state,
+    )
+    earlier = (NOW - timedelta(minutes=5)).isoformat()
+    cpu.write_text(json.dumps({"cpu": {"Q1": 900, "Q2": 900, "Q3": 0}, "ranAt": earlier}))  # Q3 busy
+    monkeypatch.setattr(reaper, "pane_pid", lambda s, w, tmux=None: 4242)
+    monkeypatch.setattr(reaper, "cpu_ticks", lambda pid: 900)
+    tmux = FakeTmux({"Q1": "claude", "Q2": "claude", "Q3": "claude"})
+    recent = {"Q2": NOW - timedelta(hours=2)}  # Kelvin wrote in Q2's thread this morning
+
+    reaper.run(
+        now=NOW, registry_path=state, cpu_path=cpu, tmux=tmux, logger=lambda *a: None,
+        archived=lambda j, pid: False, activity=recent.get,
+    )
+
+    assert tmux.killed == ["Q1"]
+    assert registry.load(state)["Q1"]["status"] == "reaped"
