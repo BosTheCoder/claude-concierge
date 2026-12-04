@@ -92,6 +92,7 @@
     border:0; background:var(--accent); color:var(--accent-ink); box-shadow:0 8px 24px rgb(0 0 0/.35); cursor:pointer; display:grid; place-items:center; } .fab svg.i { width:26px; height:26px; }
   html:has(#appbar) .fab { display:none; }
   .muted { color:var(--dim); font-size:15px; }
+  .locline { margin:0 0 12px; } .locline .warnc { color:var(--warn); }
   .top h1 { font-size:27px; line-height:1.18; font-weight:600; letter-spacing:-.022em; margin:4px 0 0; overflow-wrap:anywhere; text-wrap:pretty; }
   .top .st { color:var(--dim); font-size:15px; margin:6px 0 4px; } .st .ask1 { color:var(--urgent); font-weight:500; }
   .known:has(*) { margin:14px 0 22px; } .facts { display:grid; grid-template-columns:1fr 1fr; gap:14px 18px; font-size:15.5px; } .facts + .facts { margin-top:14px; }
@@ -475,7 +476,7 @@ function filterSheet() {
 // Behind the ring: Claude usage, connections that are down, Settings.
 function statusSheet() {
   const d = lastHome || {};
-  openSheet(`<h2>Status</h2>${usageCard(d.usage)}${mcpStrip(d.mcp)}<button class="choice" id="tosettings">Settings${icon("next")}</button>`, el => {
+  openSheet(`<h2>Status</h2>${locLine()}${usageCard(d.usage)}${mcpStrip(d.mcp)}<button class="choice" id="tosettings">Settings${icon("next")}</button>`, el => {
     el.querySelector("#tosettings").onclick = () => { el.close(); location.hash = "settings"; };
     el.querySelectorAll("[data-mcp]").forEach(b => b.onclick = async () => {
       const s = d.mcp.down[+b.dataset.mcp]; b.disabled = true; b.textContent = "Starting…";
@@ -1053,9 +1054,21 @@ async function sendLocation() {
   if (!locOn) return;
   locSent = Date.now();
   navigator.geolocation.getCurrentPosition(
-    p => api("loc", {lat: p.coords.latitude, lon: p.coords.longitude, acc: p.coords.accuracy}).catch(() => {}),
-    e => { locSent = 0; api("loc", {error: `${e.code} ${e.message}`}).catch(() => {}); },  // try again next time it's back
+    p => api("loc", {lat: p.coords.latitude, lon: p.coords.longitude, acc: p.coords.accuracy})
+      .then(() => locNote({acc: Math.round(p.coords.accuracy)}), () => locNote({err: "the desktop didn't take it"})),
+    e => { locSent = 0;  // try again next time it's back
+      locNote({err: e.code === 1 ? "blocked, allow it in Chrome's site settings" : e.code === 3 ? "the phone took too long to find you" : "the phone couldn't find you"});
+      api("loc", {error: `${e.code} ${e.message}`}).catch(() => {}); },
     {maximumAge: 120e3, timeout: 30e3});
+}
+// The Status sheet's line on it: when it last went through, or why it didn't.
+const locNote = s => { try { localStorage.loc = JSON.stringify({...s, at: Date.now()}); } catch {} };
+function locLine() {
+  const s = JSON.parse(localStorage.loc || "null");
+  if (locOn === false || (!s && !locOn)) return "";
+  const a = s && age(s.at), when = a === "now" ? "just now" : a + " ago";
+  return `<p class="muted locline">${!s ? "Location not sent yet" : s.err ? `<span class="warnc">Location not sent: ${esc(s.err)}</span>`
+    : `Location sent ${when}, to within ${s.acc} m`}</p>`;
 }
 route(); sendLocation();
 </script>
