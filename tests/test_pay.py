@@ -13,6 +13,7 @@ CARD = {"number": "4242 4242 4242 4242", "exp": "08/39", "cvc": "737", "name": "
 
 def _card(db, th, monkeypatch, *extra):
     monkeypatch.setattr(paycard, "enabled", lambda: True)
+    monkeypatch.setattr(paycard, "check", lambda tab, submit, amount: None)
     res = CliRunner().invoke(cli.app, ["pay", "--amount", "24.38", "--to", "ASDA", "--question", "ASDA groceries",
                                        "--method", "Monzo ending 6101 (saved at ASDA)", "--browser", "asda.com/checkout",
                                        "--submit", "Place order", "--thread", str(th["id"]), *extra])
@@ -103,3 +104,17 @@ def test_a_job_is_told_to_log_what_it_paid_and_the_log_lands_on_its_thread(monke
     p = db.execute("SELECT * FROM payments").fetchone()
     assert (p["thread"], p["amount"], p["currency"], p["payee"]) == (th["id"], 24.4, "$", "ASDA")
     assert CliRunner().invoke(cli.app, ["paid", "--amount", "0", "--to", "x", "--what", "y", "--thread", "1"]).exit_code
+
+
+def test_type_a_card_is_offered_only_when_the_card_form_is_showing(monkeypatch):
+    db = threads.connect()
+    th = threads.find_or_create(db, job="A1", title="Bowl", pane="concierge:A1")
+    monkeypatch.setattr(threads, "_alert", lambda *a, **k: None)
+    monkeypatch.setattr(paycard, "enabled", lambda: True)
+    monkeypatch.setattr(paycard, "check", lambda tab, submit, amount: "Couldn't find where the card number goes on this checkout.")
+    res = CliRunner().invoke(cli.app, ["pay", "--amount", "24.38", "--to", "ASDA", "--question", "ASDA groceries",
+                                       "--browser", "asda.com/checkout", "--submit", "Place order", "--thread", str(th["id"])])
+    assert res.exit_code == 0, res.output
+    row = db.execute("SELECT options FROM messages WHERE kind='pay' ORDER BY id DESC").fetchone()
+    assert threads.TYPED not in json.loads(row["options"])
+    assert "card number" in res.output  # the job hears why, so it can open the form and ask again

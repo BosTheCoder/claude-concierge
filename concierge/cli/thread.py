@@ -433,14 +433,15 @@ def pay_cmd(
     replaces: list[int] = typer.Option(None, "--replaces", help="Decision id(s) this card overtakes: withdrawn"),
 ):
     """Before ANY payment: a Pay card where they choose how to pay and approve the amount. Nothing is paid
-    without one. "Type a card" (needs --browser and --submit, on the checkout page with the card fields showing)
+    without one. "Type a card" (needs --browser and --submit; offered only if the card fields and --submit are showing)
     lets them type a card on their phone: Concierge fills it in and presses --submit itself, so it never
     reaches you, and you hear only the brand, last four and where the checkout went. Never type, read,
     snapshot or screenshot card details yourself. Running it again replaces the open Pay card in this thread."""
     from concierge.app import paycard, threads
 
-    options = [*(method or []), *([threads.TYPED] if browser and submit and paycard.enabled() else []),
-               *([threads.IN_BROWSER] if browser else [])]
+    # Type a card only once the card form is really there: some checkouts want a "Card" option pressed first.
+    no_typed = paycard.check(browser, submit, amount) if browser and submit and paycard.enabled() else "off"
+    options = [*(method or []), *([] if no_typed else [threads.TYPED]), *([threads.IN_BROWSER] if browser else [])]
     if not options:
         raise typer.BadParameter("give at least one --method, or --browser")
     if recommend and recommend not in options:
@@ -455,6 +456,9 @@ def pay_cmd(
         _overtake(db, [*stale, *(replaces or [])], f"replaced by decision {mid}")
     typer.echo(f"pay card in thread {th['id']} (decision {mid}), {currency}{amount:.2f} to {to}, ways: {', '.join(options)}. "
                "Their choice arrives as a message; pay only then, only that way. A typed card is paid for you.")
+    if no_typed and no_typed != "off":
+        typer.echo(f"Type a card left off: {no_typed} Open the card form on the tab (press its card option if it has "
+                   "one) and run pay again to offer it.")
     _nudge_summary(th)
 
 

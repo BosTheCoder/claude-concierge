@@ -111,8 +111,11 @@ concierge pay --amount 24.38 --to ASDA --question "ASDA groceries, Wed 2 Dec 6-7
 ```
 
 "Type a card" shows only with `--browser` and `--submit`, and when
-`browser_cdp` and `playwright_core` are set in `concierge.toml`. If the total
-changes, the job sends a new card.
+`browser_cdp` and `playwright_core` are set in `concierge.toml`, and only if
+the tab shows the card fields, the total and the `--submit` button right then.
+Otherwise the job is told what's missing (often a "Card" option to press
+first) and sends the card again once the form is up. If the total changes, the
+job sends a new card.
 
 A Pay card says you approved it, not that the money left. Once it has, the job
 logs each charge with `concierge paid --amount 24.38 --to ASDA --what "Weekly

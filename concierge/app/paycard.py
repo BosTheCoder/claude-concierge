@@ -62,6 +62,20 @@ def clean(card) -> dict:
     return {"number": number, "month": month, "year": year, "cvc": cvc, "name": name}
 
 
+def check(tab: str, submit: str, amount: float) -> str | None:
+    """Why Type a card wouldn't work on that tab right now (the card form or pay button isn't showing, the amount
+    isn't on it), or None when it would. Finds the fields only; nothing is typed."""
+    a = config.SETTINGS.app
+    try:
+        out = subprocess.run(["node", str(FILLER)], capture_output=True, text=True, timeout=60,
+                             input=json.dumps({"cdp": a.browser_cdp, "core": a.playwright_core, "tab": tab,
+                                               "submit": submit, "amount": f"{amount:.2f}", "check": True}))
+        res = json.loads(out.stdout.splitlines()[0])
+    except (subprocess.TimeoutExpired, ValueError, IndexError):
+        return "The card filler didn't answer."
+    return None if res.get("ok") else (res.get("error") or "").replace(" Pay in the browser instead.", "")
+
+
 def press(pay: dict, card: dict) -> tuple[str | None, subprocess.Popen | None]:
     """Fill the card in on the job's tab and press its pay button. Returns (why it failed, None) or
     (None, the filler), which goes on to print one line when the checkout moves on: `outcome()`."""

@@ -2,6 +2,7 @@
 // on a Pay card (paycard.py). Run by the Concierge server, never by a job.
 //
 //   stdin   {"cdp", "core", "tab", "submit", "amount", "card": {"number", "month", "year", "cvc", "name"}}
+//           or {..., "check": true} and no card: only finds the fields and the pay button, types nothing
 //   stdout  one line when it has pressed pay (or failed): {"ok": true} / {"ok": false, "error"}
 //           then, if it pressed, one line when the tab has moved on or 3 minutes have gone:
 //           {"moved": true|false, "url", "title"}
@@ -76,6 +77,11 @@ async function main() {
   if (!cvc) fail("Couldn't find where the security code goes on this checkout. Pay in the browser instead.");
   const exp = await find(page, "exp"), month = exp ? null : await find(page, "month"), year = exp ? null : await find(page, "year");
   if (!exp && !(month && year)) fail("Couldn't find where the expiry date goes on this checkout. Pay in the browser instead.");
+  if (job.check) {  // `concierge pay` offers Type a card only when the form is showing and pay can be pressed
+    for (const frame of page.frames())
+      if (await frame.getByRole("button", {name: job.submit}).first().isVisible().catch(() => false)) { say({ok: true}); process.exit(0); }
+    fail(`There's no "${job.submit}" button showing on the checkout.`);
+  }
   const name = card.name ? await find(page, "name") : null;
   // Some checkouts (Ticketmaster UK) want the card type picked from a list first.
   const brand = /^4/.test(card.number) ? "Visa" : /^(5[1-5]|2[2-7])/.test(card.number) ? "Mastercard" : /^3[47]/.test(card.number) ? "American Express" : null;
