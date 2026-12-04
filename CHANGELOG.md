@@ -5,6 +5,8 @@ afterwards, on the commit where each stage was complete.
 
 ## Unreleased
 
+## 0.6.0 (2026-12-04): Looks, live progress and reminders
+
 - **Classic is back, and the default.** A new look, Classic, keeps the app's first look (its blues, the phone's own font, a card per thread with a coloured edge) with the new filters and bar. A new install opens on it; a look you picked stays picked. Themes can use `font = "system"`.
 - **Four looks, and your own.** Settings → Look switches the whole app between Quiet, Deck (decisions as cards you swipe), Dusk (a sentence you tap to filter) and Brass (three big numbers). Make your own with one small settings file: [docs/themes.md](docs/themes.md). Controls that took five rows now take one, icons replace emoji, and settings and filters open from the bottom.
 - **Choice cards fit a laptop screen.** Full screen, the photos fit the window on the left while the details and Pick stay in view on the right. ‹ › buttons, the arrow keys and Esc work with a mouse and keyboard. In the thread, the cards fill the width as a grid. Phones are unchanged.
