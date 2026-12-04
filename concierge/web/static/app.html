@@ -281,9 +281,16 @@
     .dcard { width:auto; } .dcard img { height:auto; max-height:300px; object-position:top; }
   }
   /* Start: big, by the thumb, and above the keyboard. Its side is Settings → Start button (startSide). */
-  .startbar { position:sticky; bottom:calc(var(--appbar, 0px) + env(safe-area-inset-bottom)); z-index:2; display:flex; flex-wrap:wrap; justify-content:flex-end; padding:8px 0; }
-  .startbar .btn:not(.ghost) { min-height:56px; width:60%; max-width:320px; font-size:18px; border-radius:var(--r); }
-  html.startleft .startbar { justify-content:flex-start; }
+  .startbar { position:sticky; bottom:calc(var(--appbar, 0px) + env(safe-area-inset-bottom)); z-index:2; display:flex; flex-wrap:wrap; align-items:center; justify-content:flex-end; gap:8px; padding:10px 0; background:var(--bg); }
+  .startbar .btn:not(.ghost) { min-height:56px; flex:1 1 0; max-width:320px; margin-left:auto; font-size:18px; border-radius:var(--r); }
+  html.startleft .startbar { flex-direction:row-reverse; } html.startleft .startbar .btn:not(.ghost) { margin:0 auto 0 0; }
+  .startbar .clip { width:44px; min-width:0; height:44px; flex:none; border-radius:50%; background:var(--raised); color:var(--ink); }
+  /* New thread: the box fills the screen above the bar; the usage meters sit small above it. */
+  .cappage { display:flex; flex-direction:column; min-height:calc(100dvh - 120px - var(--appbar, 0px)); }
+  .cappage .usage { font-size:13px; margin:12px 0; padding:0; } .cappage .usage .muted { font-size:inherit; }
+  .cappage .usage .u { gap:4px; margin-bottom:10px; } .cappage .usage .bar { height:4px; }
+  .cappage textarea.capture { flex:1; min-height:9em; resize:none; padding:16px; line-height:1.45; }
+  .cappage textarea.capture:focus { outline:none; border-color:var(--accent); }
   textarea.capture { width:100%; min-height:40vh; background:var(--card); border:1px solid var(--line); border-radius:var(--r); padding:12px; font-size:17px; }
 
   /* Desktop: use the width. Home: search and filters become a sticky left sidebar, threads a grid of cards.
@@ -835,10 +842,9 @@ function capture() {
   head("New thread", true);
   const p = new URLSearchParams(location.search);
   const shared = [p.get("title"), p.get("text"), p.get("url")].filter(Boolean).join("\n");
-  $("#main").innerHTML = `<div id="usage"></div><textarea class="capture" id="cap" placeholder="What do you need? (tap the mic on the keyboard to talk; paste or drop files)">${esc(shared)}</textarea>
+  $("#main").innerHTML = `<div class="cappage"><div id="usage"></div><textarea class="capture" id="cap" placeholder="What do you need? Type, talk or drop files">${esc(shared)}</textarea>
     <div class="thumbs" id="thumbs"></div>
-    <p>${attachBtns("btn ghost", true)}</p>
-    <div class="startbar"><button class="btn" id="go">Start</button></div>`;
+    <div class="startbar">${attachBtns("clip", false)}<button class="btn" id="go">Start</button></div></div>`;
   history.replaceState(null, "", location.pathname + location.hash);
   $("#cap").focus(); slashMenu($("#cap"));
   api("usage").then(u => $("#usage") && ($("#usage").innerHTML = usageCard(u)), () => {});
@@ -869,7 +875,7 @@ async function sharedIn(att) {
   } catch { toast("Couldn't read what was shared"); }
   try {
     const d = await api("threads");
-    $("#go").insertAdjacentHTML("beforebegin", `<select id="to" class="btn ghost" aria-label="Send to" style="display:block;width:100%;box-sizing:border-box;margin-bottom:8px"><option value="">New thread</option>${d.threads.filter(t => t.status !== "closed").map(t => `<option value="${t.id}">${esc(t.title)}</option>`).join("")}</select> `);
+    $(".startbar").insertAdjacentHTML("afterbegin", `<select id="to" class="btn ghost" aria-label="Send to" style="display:block;width:100%;box-sizing:border-box;margin-bottom:8px"><option value="">New thread</option>${d.threads.filter(t => t.status !== "closed").map(t => `<option value="${t.id}">${esc(t.title)}</option>`).join("")}</select> `);
     $("#to").onchange = e => $("#go").textContent = e.target.value ? "Send" : "Start";
   } catch {}
 }
