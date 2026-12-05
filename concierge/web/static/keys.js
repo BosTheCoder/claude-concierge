@@ -266,7 +266,20 @@ function inside(el) {
 // Keys they gave a button that isn't listed above and may not be on screen.
 const named = () => Object.keys(mine).filter(id => id.startsWith("btn:")).map(id => { const [, where, ...n] = id.split(":");
   return {id, name: n.join(":"), at: where, el: () => loose().find(x => x.id === id)?.el() || null}; });
-const actions = () => [...OWN, ...panes(), ...added.values(), ...remembered(), ...named()];
+// Every look, to switch to from the panel (Settings → Look does the same). Kept from last time so the panel opens with them.
+let looks = read("keys-looks", []);
+const getLooks = () => fetch(`${B}/api/settings/themes`).then(r => r.ok ? r.json() : null).then(j => {
+  if (!j) return; looks = j.themes.filter(t => !t.error).map(t => ({id: t.id, name: t.name, on: t.id === j.chosen})); write("keys-looks", looks);
+}).catch(() => {});
+getLooks();
+const lookTo = t => ({id: `look.${t.id}`, name: `Look: ${t.name}`, more: "theme", at: "any", area: t.on ? "Look · now" : "Look", run: async () => {
+  const r = await fetch(`${B}/api/settings/theme`, {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({id: t.id})}).catch(() => null);
+  if (!r?.ok) return;
+  // The pages kept for offline are in the old look: fetch them again before redrawing.
+  await Promise.all(["app", "tasks", "practice", "review"].map(p => fetch(`${B}/${p}`, {cache: "reload"}).catch(() => {})));
+  location.reload();
+}});
+const actions = () => [...OWN, ...panes(), ...looks.map(lookTo), ...added.values(), ...remembered(), ...named()];
 const here = a => a.at === "any" || a.at === area();
 const can = a => { try { return a.can ? !!a.can() : a.el ? !!a.el() && !a.el().disabled : true; } catch { return false; } };
 const areaName = a => a.area || AREAS[a.at] || a.at;
