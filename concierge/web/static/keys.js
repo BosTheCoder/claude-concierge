@@ -347,12 +347,12 @@ addEventListener("focusin", e => {
   const r = ROWS[area()], el = r && e.target.closest(r.sel);
   if (el && el !== on()) mark(el, false);
 });
-// Long-press on the phone: what can be done to this thread or decision.
+// Long-press on the phone, or right-click: what can be done to this thread or decision. Shift+right-click is the browser's own menu.
 addEventListener("contextmenu", e => {
-  if (e.pointerType !== "touch" || page !== "app" || !(e.target instanceof Element)) return;
+  if (e.shiftKey || page !== "app" || !(e.target instanceof Element)) return;
   const el = e.target.closest(ROWS.home.sel + "," + ROWS.thread.sel);
   if (!el || e.target.closest(EDITS + ", img, details")) return;
-  e.preventDefault(); mark(el, false); itemPanel(true);
+  e.preventDefault(); mark(el, false); itemPanel(e.pointerType === "touch");
 });
 
 // ---- The panel: a search box over a list, in the browser's own dialog (focus and Esc come with it).

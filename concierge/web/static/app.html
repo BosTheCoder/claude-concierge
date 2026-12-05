@@ -339,8 +339,13 @@
   .pk-m { display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:3; overflow:hidden; color:var(--soft, var(--ink)); }
   .peek.full .pk-m { -webkit-line-clamp:10; } .peek:not(.full) .pk-sum { display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:3; overflow:hidden; }
   .pk-m b { font-weight:550; color:var(--dim); font-size:13px; margin-right:4px; } .pk-m.me b { color:var(--accent); }
+  .pk-foot { display:flex; align-items:center; gap:22px; }
+  .pk-close { border:0; background:none; padding:4px 0; color:var(--dim); font:inherit; font-weight:550; cursor:pointer; }
   .pk-open { align-self:flex-start; display:flex; align-items:center; gap:2px; text-decoration:none; font-weight:550; padding:4px 0; }
   .pk-open svg.i { width:18px; height:18px; }
+  /* A row with its preview open: the preview takes over the row's last line, so it isn't said twice. */
+  .peeking:has(.peek.open) .row .last { display:none; }
+  .list > .beside { align-self:start; }
 </style>
 </head>
 <body>
@@ -384,7 +389,7 @@ let sortBy = localStorage.getItem("sort"); if (!SORT[sortBy]) sortBy = "latest";
 let timer = null, filter = {need:"all", urg:"all"}, homeQ = "", showClosed = false;
 // "Close quiet threads": the open ones that need nothing from you, quiet for sweepDays or more.
 // Same test as threads.close_quiet; a second tap within 4s does it (closed threads reopen when the job posts).
-let sweepDays = 3, sweepArmed = 0;
+let sweepDays = +(localStorage.getItem("sweepdays") ?? 3), sweepArmed = 0;  // the age they picked, kept per device
 const quietRows = ts => ts.filter(t => t.status !== "closed" && t.needs === "nothing" && !t.working
   && Date.now() - new Date(t.updated) >= sweepDays * 864e5);
 
@@ -531,7 +536,7 @@ function peekHTML(t, mid) {
       ${(full || onCard) && m.why && m.recommend ? `<p class="pk-why"><b>Why “${esc(m.recommend)}”:</b> ${linkify(m.why)}</p>` : ""}
       ${!onCard && m.kind === "msg" && m.options?.length ? `<div class="pk-opts">${m.options.map((o, k) => `<button data-pk="${m.id}:${k}" class="${o === m.recommend ? "rec" : ""}">${esc(o)}</button>`).join("")}</div>` : ""}`).join("")}
     ${said.length ? `<div class="pk-msgs">${said.map(m => `<p class="pk-m ${m.author}"><b>${who(m)} · ${age(m.created)}</b>${esc(unmark(m.text))}</p>`).join("")}</div>` : ""}
-    <a class="pk-open" href="#t=${t.id}">Open thread${icon("next")}</a></div>`;
+    <div class="pk-foot"><a class="pk-open" href="#t=${t.id}">Open thread${icon("next")}</a>${t.status !== "closed" ? `<button class="pk-close" data-pkclose>Close</button>` : ""}</div></div>`;
 }
 function peekFill(box, t) {
   box.firstElementChild.innerHTML = peekHTML(t, box.dataset.mid === undefined ? undefined : +box.dataset.mid || null);
@@ -539,12 +544,19 @@ function peekFill(box, t) {
     const [id, k] = b.dataset.pk.split(":").map(Number), m = t.messages.find(m => m.id === id);
     peekAt = null; swipedAt = 0; answer(t, m, m.options[k]);
   });
+  const shut = box.querySelector("[data-pkclose]");  // the row's own Close (swipeAct), so Undo and the decisions-left warning come too
+  if (shut) shut.onclick = () => { peekAt = null; swipedAt = 0; swipeAct(lastHome?.threads.find(x => x.id === t.id) || t, "close"); };
 }
-// The link they tapped: the preview goes under its row, or inside its card just after it.
+// The link they tapped: the preview goes inside its card just after it, or under its row. A row and its
+// preview are wrapped in one .peeking, so they stay one cell of the list (one card, where the look has cards),
+// and what sits beside it on a wide screen keeps its own height (.beside) instead of stretching down with it.
 function peekBox(a, id) {
   const box = document.createElement("div");
   box.className = `peek${peekMode() === "full" ? " full" : ""}`; box.dataset.id = id; box.innerHTML = "<div></div>";
-  if (a.dataset.peek !== undefined) { box.dataset.mid = a.dataset.peek; a.after(box); } else (a.closest(".swipe") || a).after(box);
+  if (a.dataset.peek !== undefined) { box.dataset.mid = a.dataset.peek; a.after(box); return box; }
+  const row = a.closest(".swipe") || a, w = document.createElement("div");
+  w.className = "peeking"; row.before(w); w.append(row, box);
+  [...w.parentElement.children].forEach(e => e !== w && e.offsetTop === w.offsetTop && e.classList.add("beside"));
   return box;
 }
 async function peekLoad(box, id) {
@@ -561,7 +573,10 @@ function peekRead() {
 }
 function peekShut() {
   peekRead();
-  document.querySelectorAll(".peek").forEach(b => { b.classList.remove("open"); setTimeout(() => b.remove(), still() ? 0 : 320); });
+  document.querySelectorAll(".peek").forEach(b => { b.classList.remove("open"); setTimeout(() => {
+    const w = b.parentElement; b.remove();
+    if (w?.classList.contains("peeking")) { w.parentElement?.querySelectorAll(".beside").forEach(e => e.classList.remove("beside")); w.replaceWith(...w.childNodes); }
+  }, still() ? 0 : 320); });
   peekAt = null;
 }
 const peekLink = a => `.list a[href="#t=${a.id}"]${a.mid === undefined ? ".row" : `[data-peek="${a.mid ?? ""}"]`}`;
@@ -644,7 +659,6 @@ const QUIETDAYS = {0:"any time", 1:"1 day", 3:"3 days", 7:"a week", 14:"2 weeks"
 function quietLine(d) {
   const n = quietRows(d.threads).length;
   if (homeQ || showClosed || !d.threads.some(t => t.needs === "nothing")) return "";
-  if (!n && sweepDays === 3) return "";
   return `<div class="quietline"><button id="swd">${n} ${n === 1 ? "has" : "have"} needed nothing for ${QUIETDAYS[sweepDays]}</button>${n ? `<button id="sweep">${Date.now() < sweepArmed ? `Sure? Close ${n}` : "Close"}</button>` : ""}</div>`;
 }
 let homeN = 0, homeShown = 0, searchSoon;  // homeShown: an answer older than what's on screen is dropped
@@ -703,7 +717,7 @@ async function home(quiet) {
   if ($("#closed")) $("#closed").onclick = () => setFilter("closed", "");
   $("#main").querySelectorAll("[data-read]").forEach(b => b.onclick = async e => { e.preventDefault(); e.stopPropagation();
     try { await api(`threads/${b.dataset.read}/read`, {}, "Mark read"); } catch (err) { toast(err.message); } home(); });
-  if ($("#swd")) $("#swd").onclick = () => choiceSheet("Needed nothing for", QUIETDAYS, sweepDays, v => { sweepDays = +v; sweepArmed = 0; home(); });
+  if ($("#swd")) $("#swd").onclick = () => choiceSheet("Needed nothing for", QUIETDAYS, sweepDays, v => { sweepDays = +v; localStorage.setItem("sweepdays", v); sweepArmed = 0; home(); });
   if ($("#sweep")) {
     $("#sweep").onclick = async () => {
       if (Date.now() >= sweepArmed) { sweepArmed = Date.now() + 4000; setTimeout(() => home(true), 4100); return home(); }

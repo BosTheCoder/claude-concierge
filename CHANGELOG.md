@@ -6,6 +6,7 @@ runs every Sunday at 09:00 and releases whatever is under Unreleased.
 
 ## Unreleased
 
+- **Close a thread quickly.** A thread's preview has Close next to Open thread. On a computer, right-clicking a thread brings up what you can do to it (Close, Snooze, Not now, Turn down, Mark read), the same as holding your finger on it on the phone; Shift+right-click is the browser's own menu. The "needed nothing for 3 days · Close" line under the list now stays there whenever a thread needs nothing, even when none is old enough yet, and keeps the age you picked.
 - **Find a chat from Ctrl+K, anywhere.** Type a name in the action panel and your Beeper chats come up among the threads; Enter opens that chat in the Inbox. *Message someone…* (or `n` in the Inbox) starts a new one with what you typed already searched.
 - **Inbox, Scheduled and Morning Brief in the action panel.** Every Inbox button and filter (skip, snooze, archive, calendar, to-do, regenerate, ask, focus, memory, filters) is in Ctrl+K with its key; nothing there sends. Scheduled gets `j`/`k` to move, `p` to pause or resume and `r` to refresh; the Brief `j`/`k` between sections, `r` and `q` to ask Claude.
 - **Focus, a look with nothing but cards.** One card fills the screen: the question, its options as big buttons, Claude's pick in white. Swipe for the next. Cards come most pressing first: critical and urgent, then the soonest date (read from the question or the thread's Due), then what's waited longest. Unread threads follow as cards too. Pick it in Settings → Look.

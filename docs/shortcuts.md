@@ -4,7 +4,7 @@
 |---|---|
 | `Ctrl+K` (`Cmd+K`) | The action panel: search every action, thread, pane and setting. The last row starts a thread with what you typed |
 | `Ctrl+K`, then a look's name | Switch to that look (theme) on every device |
-| `.` | What can be done to the selected thread or decision. On a phone, hold your finger on it |
+| `.` | What can be done to the selected thread or decision. On a phone, hold your finger on it; on a computer, right-click it (Shift+right-click for the browser's menu) |
 | `?` | Every shortcut that works here |
 | `g` then a letter | Go to a pane, such as `g c` for Concierge |
 

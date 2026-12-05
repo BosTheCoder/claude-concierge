@@ -84,7 +84,7 @@ Closed, until then, so its last word can't vanish into Closed threads unseen.
 
 ## Quick actions on the home list
 
-Swipe a thread left: *Not now* (sets aside every open decision in it; only there if it has one), *Turn down* to FYI (or *Turn up*) and *Close*. Close takes it off the list and marks it read; Undo in the message at the bottom puts both back. Closed is the archive: the thread is kept under Closed threads and reopens when the job posts or you send something. There, a swipe shows *Reopen*.
+Swipe a thread left (or right-click it on a computer, or hold your finger on it): *Not now* (sets aside every open decision in it; only there if it has one), *Turn down* to FYI (or *Turn up*) and *Close*. Close takes it off the list and marks it read; Undo in the message at the bottom puts both back. Closed is the archive: the thread is kept under Closed threads and reopens when the job posts or you send something. There, a swipe shows *Reopen*. A thread's preview has *Close* beside *Open thread* too. Shift+right-click still gives the browser's own menu.
 
 ## Sorting the home list
 
@@ -92,7 +92,7 @@ Swipe a thread left: *Not now* (sets aside every open decision in it; only there
 
 ## Closing quiet threads in bulk
 
-The home list's "Nothing needed" row closes every open thread that needs nothing from you, at any age or only those quiet 1, 3, 7 or 14 days; a second tap confirms. A thread whose Claude is mid-turn stays open, and a job that posts later reopens its thread. So does anything you send the job from the app (a message, a decision, a card); Not now doesn't.
+The home list's "Nothing needed" row closes every open thread that needs nothing from you, at any age or only those quiet 1, 3, 7 or 14 days (tap the count to change it; the device remembers); a second tap confirms. It sits at the bottom of the list, under the threads, whenever any open thread needs nothing. A thread whose Claude is mid-turn stays open, and a job that posts later reopens its thread. So does anything you send the job from the app (a message, a decision, a card); Not now doesn't.
 
 ## Alerts
 
