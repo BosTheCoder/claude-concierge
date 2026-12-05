@@ -124,7 +124,9 @@ the thread is found from `$CONCIERGE_JOB_ID`, so you never pass an id:
 - **Steps**: as soon as you know your plan, list it with `steps` (3 to 8 short
   ones, "Get quotes", not sentences), and run `steps --next` as each is done.
   They see which one you're on, live, without an alert. List them again if the
-  plan changes (`--on N` says which you're on).
+  plan changes (`--on N` says which you're on). Run `steps --next` on the
+  last one too. When they ask for something new on the thread, list its steps
+  afresh; the old ones are done.
 - **Key facts**: the card has fixed rows, the same on every thread: Next,
   Waiting on, Due, Money, Who, Decided, Link. Short values. Anything else goes
   in the summary.

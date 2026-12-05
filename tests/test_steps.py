@@ -18,6 +18,18 @@ def test_steps_move_on_and_never_count_as_a_reply(tmp_path):
     assert threads.detail(db, th["id"])["steps"]["on"] == 4  # one past the last: all done
 
 
+def test_closing_ticks_off_the_last_step(tmp_path):
+    db = threads.connect(tmp_path / "t.db")
+    th = threads.find_or_create(db, job="A1", title="Gym pass", pane="concierge:A1")
+    threads.set_steps(db, th["id"], ["Pay", "Confirm PIN"], on=2)
+    threads.close(db, th["id"])
+    threads.reopen(db, th["id"])  # they write again on the thread
+    assert threads.detail(db, th["id"])["steps"]["on"] == 3
+    bare = threads.find_or_create(db, job="A2", title="No steps", pane="concierge:A2")
+    threads.close(db, bare["id"])
+    assert threads.detail(db, bare["id"])["steps"] is None
+
+
 def test_doing_never_shows_the_raw_command(tmp_path, monkeypatch):
     monkeypatch.setattr(transcripts, "TRANSCRIPTS", tmp_path)
     log = tmp_path / "p" / "u-1.jsonl"

@@ -6,6 +6,8 @@ runs every Sunday at 09:00 and releases whatever is under Unreleased.
 
 ## Unreleased
 
+- **Progress no longer sticks after a job finishes.** Closing a thread ticks off any step the job left open, so writing again on a finished thread doesn't bring back a bar stuck on its last step. Jobs now tick the last step too, and list fresh steps for a new ask on the same thread.
+
 ## 0.6.0 (2026-12-04): Looks, live progress and reminders
 
 - **Classic is back, and the default.** A new look, Classic, keeps the app's first look (its blues, the phone's own font, a card per thread with a coloured edge) with the new filters and bar. A new install opens on it; a look you picked stays picked. Themes can use `font = "system"`.

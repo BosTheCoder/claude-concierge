@@ -233,7 +233,10 @@ def set_steps(db, thread_id: int, steps: list[str] | None = None, *, on: int | N
 
 
 def close(db, thread_id: int) -> None:
-    db.execute("UPDATE threads SET status='closed', closed=? WHERE id=?", (_iso(now()), thread_id))
+    # Closed means done: a last step left unticked would come back as a stuck bar if they write again.
+    db.execute("UPDATE threads SET status='closed', closed=?, "
+               "steps=json_set(steps, '$.on', json_array_length(steps, '$.list') + 1) WHERE id=?",
+               (_iso(now()), thread_id))
 
 
 def reopen(db, thread_id: int, *, read_upto: int | None = None, closed: bool = False) -> None:
