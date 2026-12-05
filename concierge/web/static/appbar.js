@@ -8,7 +8,7 @@
     if (e.key !== "Enter" || !(e.ctrlKey || e.metaKey) || e.isComposing || !e.target.matches?.("textarea, input")) return;
     if (e.target.form) { e.preventDefault(); e.target.form.requestSubmit(); return; }
     for (let el = e.target.parentElement; el; el = el.parentElement) {
-      const b = [...el.querySelectorAll("button.btn:not(.ghost)")]
+      const b = [...el.querySelectorAll("button.btn:not(.ghost), button.send")]
         .find(b => !b.disabled && e.target.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING);
       if (b) { e.preventDefault(); b.click(); return; }
     }
