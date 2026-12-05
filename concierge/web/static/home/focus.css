@@ -40,3 +40,7 @@ header h1 { font-size:22px; font-weight:600; letter-spacing:-.02em; }
   main:has(.fc) { display:block; max-width:620px; margin:0 auto; } main:has(.fc) > .side { display:none; }
   .fc-deck { margin:0; } .fc-card { height:min(760px, calc(100dvh - 190px)); }
 }
+/* A tap on the question unfolds the thread under it, inside the card: the question steps down a size. */
+.fc-card .peek { flex:0 1 auto; min-height:0; padding:0 22px; } .fc-card .peek.open { max-height:58%; }
+.fc-read { overflow:hidden; } .fc-card:has(.peek.open) .fc-q { font-size:22px; line-height:1.25; letter-spacing:-.02em; }
+.fc-card .pk-open { display:none; }  /* the card has its own Open thread */

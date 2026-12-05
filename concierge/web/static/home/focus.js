@@ -17,7 +17,7 @@ const HOME = {
     const x = m || t, text = unmark(m ? m.text : t.last || "").trim(), opts = m?.kind === "msg" ? m.options || [] : [];
     const tag = [HOME.rank(x) >= 2 ? `<b class="fc-hot">${URG[x.urgency]}</b>` : "", x.due ? `<span class="fc-due${x.due < new Date().toISOString().slice(0, 10) ? " late" : ""}">${HOME.when(x.due)}</span>` : ""].join("");
     return `<article class="fc-card${HOME.rank(x) >= 2 ? " hot" : ""}" data-row="${t.id}">
-      <a class="fc-read" href="#t=${t.id}"><span class="fc-top"><span>${esc(t.title)}</span><span class="fc-n">${i + 1}<i>/${all.length}</i></span></span>
+      <a class="fc-read" href="#t=${t.id}" data-peek="${m?.id ?? ""}"><span class="fc-top"><span>${esc(t.title)}</span><span class="fc-n">${i + 1}<i>/${all.length}</i></span></span>
         ${tag ? `<span class="fc-tags">${tag}</span>` : ""}
         <span class="fc-q${m ? "" : " said"}${text.length > (m ? 90 : 160) || /\S{17}/.test(text) ? " long" : ""}">${esc(m ? text : text.slice(0, 280))}</span></a>
       <div class="fc-opts">${m ? opts.length ? opts.map((o, k) => `<button data-k="${m.id}:${k}" class="${o === m.recommend ? "rec" : ""}">${esc(o)}</button>`).join("")

@@ -88,6 +88,7 @@ Both can use these, from `app.html` and `cards/`:
 | `needLine(t)`, `lastLine(t)` | What the thread needs in a word or two ("1 decision", "To read", or what the agent is doing now); its last message. Both are already safe HTML: don't `esc` them again |
 | `age(t.updated)`, `esc(text)`, `icon(name)` | Time ago; safe text; an icon |
 | `filter`, `setFilter(key, value)` | What's chosen now; change it. Keys: `need`, `urg`, `sort`, `closed` |
+| `data-peek="${m.id}"` | On a card's main link (`href="#t=ID"`): a tap unfolds the thread's preview inside the card, just after the link, about decision `m` (empty for a card with no decision). A `swipeRow` gets its preview under the row without it |
 | `data-row="${t.id}"` | Put it on anything that isn't a `swipeRow`, so j, k and Enter reach it |
 | `count(d, need)` | How many threads a choice would show |
 | `SHOW`, `URG`, `SORT` | The choices and their words |

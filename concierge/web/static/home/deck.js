@@ -11,7 +11,7 @@ const HOME = {
     // At most three on the card, Claude's pick always among them. The rest are in the thread.
     const few = all.length < 4 ? all : all.filter((o, i) => i < 2 || o === m.recommend).slice(0, 3);
     return `<article class="dk-card ${HOME.color(m)}" data-row="${t.id}">
-      <a class="dk-read" href="#t=${t.id}"><span class="dk-top"><span>${esc(t.title)}</span>${HOME.rank(m) ? `<b>${URG[m.urgency]}</b>` : ""}</span>
+      <a class="dk-read" href="#t=${t.id}" data-peek="${m.id}"><span class="dk-top"><span>${esc(t.title)}</span>${HOME.rank(m) ? `<b>${URG[m.urgency]}</b>` : ""}</span>
         <span class="dk-q${text.length > 70 ? " long" : ""}">${esc(text)}</span></a>
       <div class="opts">${few.map(o => `<button data-k="${m.id}:${all.indexOf(o)}" class="${o === m.recommend ? "rec" : ""}"><span>${esc(o)}</span></button>`).join("")}
         ${few.length < all.length || !all.length ? `<a href="#t=${t.id}">${all.length ? `${all.length - few.length} more` : "Open"}${icon("next")}</a>` : ""}</div></article>`;
