@@ -11,7 +11,7 @@ main:has(.du-say) { padding-inline:12px; } .side { padding:0 10px; }
 .list > .brief::before { left:20px; top:50%; margin-top:-10px; background:var(--accent); }
 .list > .brief .muted { color:#ffe6da; line-height:22px; } .list > .brief .red { color:var(--accent); white-space:nowrap; }
 .du-pane { background:var(--du-glass); -webkit-backdrop-filter:blur(26px); backdrop-filter:blur(26px); border-radius:30px; overflow:hidden; box-shadow:inset 0 1px 0 rgb(255 255 255/.12); }
-.du-pane .swipe + .swipe { border-top:1px solid rgb(255 255 255/.09); }
+.du-pane > * + * { border-top:1px solid rgb(255 255 255/.09); } .du-pane .peeking .peek .pk { padding:0 20px 16px; }
 .du-row { --good:var(--soft); display:grid; grid-template-columns:minmax(0,1fr) auto; column-gap:14px; padding:16px 20px 15px; }
 .du-row .t { display:block; font-size:17.5px; line-height:24px; letter-spacing:-.02em; }
 .du-row .last { grid-column:1/3; font-size:16.5px; line-height:24px; color:var(--soft); margin-top:2px; }

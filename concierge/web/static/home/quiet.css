@@ -8,3 +8,4 @@
 .qrow .new { display:inline-block; background:var(--raised); color:var(--ink); border-radius:8px; padding:0 7px; line-height:20px; font-size:14px; font-weight:600; margin-right:8px; }
 .qrow .last { grid-column:2/4; display:block; font-size:16px; line-height:24px; margin-top:1px; white-space:nowrap; text-overflow:ellipsis; }
 .qrow .last .working { display:block; overflow:hidden; text-overflow:ellipsis; }
+.peeking .peek .pk { padding-inline:18px 0; }

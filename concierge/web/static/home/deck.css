@@ -78,3 +78,4 @@ header h1 { font-size:30px; letter-spacing:-.03em; }
 @media (max-width:1099px) { .dk-card:only-child { flex-basis:100%; max-width:none; } .list:has(> .dk) { display:flex; flex-direction:column; } .dk { order:-1; } }
 .dk-card.k-on { outline:none; }
 .dk-card .peek.open { max-height:300px; } .dk-deck:has(.peek.open) { align-items:flex-start; }
+.peeking .peek .pk { padding-left:60px; } .peeking:has(.peek.open) .dk-row { padding-bottom:0; }
