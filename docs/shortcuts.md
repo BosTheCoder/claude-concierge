@@ -42,4 +42,13 @@ They show in the panel, under `?` and in Settings as soon as the page has been o
 Chosen from another pane, Concierge opens the page and then runs it. `can: () => true or false` hides one when
 it makes no sense. A page in `panes` ([configuration](configuration.md)) gets a *Go to* action by itself.
 
+Two more fields, for an action that should work from every pane:
+
+- `href`: the page it opens when chosen elsewhere (the Inbox's *Message someone…* opens `/inbox/#direct`).
+- `find`: an address that answers `{items: [{name, area, href}]}` for what's typed, with the search text appended.
+  Its items show in the panel among the threads (the Inbox's puts your chats there, Beeper-style).
+
+The Inbox, Scheduled and Morning Brief pages all add theirs this way. On those pages a single-letter key is the
+page's own: Concierge's lettered keys (`c` New thread and so on) step aside there, and Esc is the page's too.
+
 The code is `concierge/web/static/keys.js`; `concierge/web/static/appbar.js` loads it on every pane.

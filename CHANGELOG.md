@@ -6,6 +6,8 @@ runs every Sunday at 09:00 and releases whatever is under Unreleased.
 
 ## Unreleased
 
+- **Find a chat from Ctrl+K, anywhere.** Type a name in the action panel and your Beeper chats come up among the threads; Enter opens that chat in the Inbox. *Message someone…* (or `n` in the Inbox) starts a new one with what you typed already searched.
+- **Inbox, Scheduled and Morning Brief in the action panel.** Every Inbox button and filter (skip, snooze, archive, calendar, to-do, regenerate, ask, focus, memory, filters) is in Ctrl+K with its key; nothing there sends. Scheduled gets `j`/`k` to move, `p` to pause or resume and `r` to refresh; the Brief `j`/`k` between sections, `r` and `q` to ask Claude.
 - **Focus, a look with nothing but cards.** One card fills the screen: the question, its options as big buttons, Claude's pick in white. Swipe for the next. Cards come most pressing first: critical and urgent, then the soonest date (read from the question or the thread's Due), then what's waited longest. Unread threads follow as cards too. Pick it in Settings → Look.
 - **Snooze a thread.** Swipe a row, open a thread's ⋯ menu, or tap Snooze on a Focus card: 3 hours, this evening, tomorrow, in 3 days or next Monday. It leaves home until then and comes back on top, or sooner if Claude asks you something new on it. "N snoozed" under the list shows them, with Wake.
 - **Preview a thread without leaving the list.** Tap a thread, or a card's question, and it opens in place: the context, the choice (answer it right there) and the latest messages. Open thread goes the rest of the way. Settings → Thread preview sets how much it shows (Short or Full, with the summary, Claude's reasons and more messages) or turns it off. Works in every look.

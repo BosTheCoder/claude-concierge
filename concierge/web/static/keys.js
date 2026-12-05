@@ -164,7 +164,7 @@ const OWN = [
   {id: "any.help", name: "List of shortcuts", at: "any", key: "?", run: () => help()},
   {id: "any.new", name: "New thread", at: "any", key: "c", run: () => go(`${home()}#new`)},
   {id: "any.search", name: "Search", at: "any", key: "/", run: () => { const q = first("#q"); if (q) { q.focus(); q.select(); } else { after("home.search"); go(home() + "#"); } }},
-  {id: "any.back", name: "Back", at: "any", key: "Esc", hide: true, el: () => first("#aboutx") || first("#back")},
+  {id: "any.back", name: "Back", at: "any", key: "Esc", hide: true, el: () => guest ? null : first("#aboutx") || first("#back")},  // a guest's #back is its own (Inbox: previous chat)
   press("home", "search", "Search threads", "", "#q", {...focusOn("#q"), hide: true}),
   {id: "home.next", name: "Next thread", at: "home", key: ["j", "Down"], hide: true, can: () => rows().length > 0, run: () => move(1)},
   {id: "home.prev", name: "Previous thread", at: "home", key: ["k", "Up"], hide: true, can: () => rows().length > 0, run: () => move(-1)},
@@ -237,7 +237,7 @@ function panes() {
 const added = new Map();
 function remembered() {
   return Object.values(read("keys-added", {})).filter(a => !added.has(a.id))
-    .map(a => ({...a, run: () => { after(a.id); location.assign(a.href); }, elsewhere: true}));
+    .map(a => ({...a, run: () => { if (!a.link) after(a.id); location.assign(a.href); }, elsewhere: true}));
 }
 function add(more) {
   const kept = read("keys-added", {});
@@ -245,7 +245,10 @@ function add(more) {
     if (!a?.id || !a.name || typeof a.run !== "function" || OWN.some(o => o.id === a.id)) continue;
     const act = {id: a.id, name: a.name, key: a.key || "", area: a.area || document.title, at: page, can: a.can, run: a.run};
     added.set(a.id, act);
-    const shown = {id: act.id, name: act.name, key: act.key, area: act.area, at: act.at, href: location.pathname};
+    // href: where it goes when chosen from another page (else here, then run). find: a URL that, with the typed
+    // words on the end, answers {items: [{name, area, href}]}: things to go to, such as chats, in every pane's panel.
+    const shown = {id: act.id, name: act.name, key: act.key, area: act.area, at: act.at, href: a.href || location.pathname,
+      ...(a.href && {link: true}), ...(a.find && {find: a.find})};
     if (JSON.stringify(kept[a.id]) !== JSON.stringify(shown)) { kept[a.id] = shown; write("keys-added", kept); }
   }
   tick();
@@ -279,7 +282,8 @@ const lookTo = t => ({id: `look.${t.id}`, name: `Look: ${t.name}`, more: "theme"
   await Promise.all(["app", "tasks", "practice", "review"].map(p => fetch(`${B}/${p}`, {cache: "reload"}).catch(() => {})));
   location.reload();
 }});
-const actions = () => [...OWN, ...panes(), ...looks.map(lookTo), ...added.values(), ...remembered(), ...named()];
+// On a guest page single letters are the page's, so the actions it added get first claim on keys ("c" is its Calendar, not New thread).
+const actions = () => [...(guest ? added.values() : []), ...OWN, ...panes(), ...looks.map(lookTo), ...(guest ? [] : added.values()), ...remembered(), ...named()];
 const here = a => a.at === "any" || a.at === area();
 const can = a => { try { return a.can ? !!a.can() : a.el ? !!a.el() && !a.el().disabled : true; } catch { return false; } };
 const areaName = a => a.area || AREAS[a.at] || a.at;
@@ -356,7 +360,7 @@ const dialog = document.createElement("dialog");
 dialog.id = "k-panel";
 dialog.innerHTML = `<input role="combobox" aria-expanded="true" aria-controls="k-list" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="go"><ul id="k-list" role="listbox"></ul>`;
 const box = $("input", dialog), ul = $("ul", dialog);
-let items = [], shown = [], cursor = 0, opt = {}, threads = [], found = [], asked;
+let items = [], shown = [], cursor = 0, opt = {}, threads = [], found = [], people = [], asked;
 const style = document.createElement("style");
 style.textContent = `
   .k-on { outline:2px solid var(--blue, LinkText); outline-offset:2px; scroll-margin:90px 0 120px }
@@ -380,7 +384,7 @@ style.textContent = `
   #keycfg { column-span:all }`;
 const caps = ks => (ks || []).map(k => `<kbd>${esc(k).replace(/ /g, "</kbd> <kbd>")}</kbd>`).join(" <small>or</small> ");
 function show(list, o = {}) {
-  items = list; opt = o; box.value = ""; found = []; cursor = 0;
+  items = list; opt = o; box.value = ""; found = []; people = []; cursor = 0;
   box.placeholder = o.title || "What do you want to do?"; box.setAttribute("aria-label", box.placeholder);
   if (!dialog.isConnected) document.body.append(dialog);
   draw();
@@ -390,7 +394,7 @@ function show(list, o = {}) {
 }
 function draw() {
   const q = box.value.trim(), keys = resolve(actions(), mine);
-  const pool = opt.all ? [...items, ...(q ? threads.concat(found.filter(f => !threads.some(t => t.id === f.id))) : threads.slice(0, 8))] : items;
+  const pool = opt.all ? [...items, ...(q ? threads.concat(found.filter(f => !threads.some(t => t.id === f.id)), people) : threads.slice(0, 8))] : items;
   shown = (opt.asis && !q ? pool : rank(pool, q, read("keys-used", {}))).slice(0, opt.all ? 60 : 400);
   if (opt.all && q) shown.push({id: "", name: `Start a thread: “${q}”`, fixed: true, run: () => location.assign(`${home()}?text=${encodeURIComponent(q)}#new`)});
   cursor = Math.min(cursor, Math.max(shown.length - 1, 0));
@@ -436,6 +440,17 @@ function search() {
   clearTimeout(asked);
   const q = box.value.trim();
   if (q.length > 1) asked = setTimeout(async () => { try { found = (await getThreads(q)).map(t => ({...t, more: q})); } catch { return; } if (box.value.trim() === q && dialog.open) draw(); }, 200);
+  else people = [];
+  if (q.length > 1) for (const f of Object.values(read("keys-added", {})).filter(a => a.find)) setTimeout(async () => {
+    if (box.value.trim() !== q) return;
+    try {
+      const r = await fetch(f.find + encodeURIComponent(q)), base = new URL(f.href, location.origin);
+      const got = r.ok ? ((await r.json()).items || []).map(it => ({id: `find:${f.id}:${it.href}`, name: it.name, area: it.area || f.area,
+        more: q, fixed: true, from: f.id, run: () => go(new URL(it.href, base).href)})) : [];
+      if (box.value.trim() !== q || !dialog.open) return;
+      people = people.filter(p => p.from !== f.id).concat(got); draw();
+    } catch {}
+  }, 200);
 }
 function panel() {
   const mineHere = a => a.at === area();
