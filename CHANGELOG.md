@@ -6,6 +6,8 @@ runs every Sunday at 09:00 and releases whatever is under Unreleased.
 
 ## Unreleased
 
+- **Focus, a look with nothing but cards.** One card fills the screen: the question, its options as big buttons, Claude's pick in white. Swipe for the next. Cards come most pressing first: critical and urgent, then the soonest date (read from the question or the thread's Due), then what's waited longest. Unread threads follow as cards too. Pick it in Settings → Look.
+- **Snooze a thread.** Swipe a row, open a thread's ⋯ menu, or tap Snooze on a Focus card: 3 hours, this evening, tomorrow, in 3 days or next Monday. It leaves home until then and comes back on top, or sooner if Claude asks you something new on it. "N snoozed" under the list shows them, with Wake.
 - **Progress no longer sticks after a job finishes.** Closing a thread ticks off any step the job left open, so writing again on a finished thread doesn't bring back a bar stuck on its last step. Jobs now tick the last step too, and list fresh steps for a new ask on the same thread.
 
 ## 0.6.0 (2026-12-04): Looks, live progress and reminders

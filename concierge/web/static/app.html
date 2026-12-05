@@ -103,6 +103,7 @@
   .ask > .q { font-size:20px; line-height:1.3; font-weight:600; letter-spacing:-.012em; text-wrap:pretty; }
   .askrow { display:flex; gap:6px; margin-top:10px; justify-content:space-between; } .askrow .btn.ghost { background:none; color:var(--dim); padding:10px 6px; font-size:15px; } .askrow .btn:not(.ghost) { flex:1; }
   .quietline { display:flex; gap:12px; justify-content:space-between; margin:18px 0 8px; } .quietline button { background:none; border:0; padding:10px 0; color:var(--dim); font-size:15px; cursor:pointer; text-align:left; } .quietline #sweep { color:var(--ink); font-weight:600; }
+  .snzrow { display:flex; gap:8px; align-items:center; } .snzrow .choice { flex:1; min-width:0; display:block; } .snzrow small { display:block; color:var(--dim); font-size:14px; }
   .ask.mail { white-space:normal; }
   .ask.mail label { display:block; font-size:12px; color:var(--dim); margin:8px 0 2px; }
   .ask.mail input, .ask.mail select { width:100%; background:var(--bg); border:1px solid var(--line); border-radius:var(--r-s); padding:8px 10px; }
@@ -437,7 +438,7 @@ $("#main").addEventListener("click", e => {
   const s = e.target.closest(".swipe");
   if (s && s.scrollLeft > 20 && !e.target.closest(".acts")) { e.preventDefault(); e.stopPropagation(); s.scrollTo({left: 0, behavior: "smooth"}); }
 }, true);
-const swipeActs = t => `<div class="acts">${t.decisions && t.status !== "closed" ? `<button data-act="setaside" data-id="${t.id}">Not now</button>` : ""}
+const swipeActs = t => `<div class="acts">${t.status !== "closed" ? `<button data-act="snooze" data-id="${t.id}">Snooze</button>` : ""}${t.decisions && t.status !== "closed" ? `<button data-act="setaside" data-id="${t.id}">Not now</button>` : ""}
   ${t.status === "closed" ? `<button data-act="reopen" data-id="${t.id}">Reopen</button>` : `<button data-act="floor" data-id="${t.id}">${t.floor ? "Turn up" : "Turn down"}</button>`}
   ${t.status !== "closed" || t.needs === "unread" ? `<button class="close" data-act="close" data-id="${t.id}">Close</button>` : ""}</div>`;
 async function swipeAct(t, act) {
@@ -448,10 +449,43 @@ async function swipeAct(t, act) {
       toast(t.decisions ? `Closed, with ${needText({needs: "decision", decisions: t.decisions})} still open` : "Closed",
         async () => { try { await post("reopen", {read_upto: r.was, keep_closed: t.status === "closed"}, "Undo close"); } catch (e) { toast(e.message); } home(); });
     } else if (act === "floor") { await post("floor", {floor: t.floor ? null : "fyi"}, "Turn down"); toast(t.floor ? "Turned back up" : "Turned down: no more alerts from it"); }
+    else if (act === "snooze") return snoozeSheet(t);
     else if (act === "setaside") { await post("setaside", {all: true}, "Not now"); toast("Set aside: Claude carries on without it"); }
     else { await post("reopen", {}, "Reopen"); toast("Reopened"); }
   } catch (e) { toast(e.message); }
   home();
+}
+// Snooze: the thread is off home until then, or sooner if Claude asks something new (threads.snooze).
+const until = iso => new Date(iso).toLocaleString("en-GB", {weekday: "short", hour: "2-digit", minute: "2-digit"});
+function snoozeSheet(t) {
+  const at = (days, h) => { const d = new Date(); d.setDate(d.getDate() + days); d.setHours(h, 0, 0, 0); return d; };
+  const now = new Date(), choices = {};
+  choices[new Date(+now + 3 * 36e5).toISOString()] = "3 hours";
+  if (now.getHours() < 16) choices[at(0, 18).toISOString()] = "This evening, 18:00";
+  choices[at(1, 8).toISOString()] = `Tomorrow, 08:00`;
+  choices[at(3, 8).toISOString()] = `${at(3, 8).toLocaleDateString("en-GB", {weekday: "long"})}, 08:00`;
+  choices[at((8 - now.getDay()) % 7 || 7, 8).toISOString()] = "Next week, Monday 08:00";
+  if (t.snoozed) choices[""] = "Wake it now";
+  choiceSheet(t.snoozed ? `Snoozed until ${until(t.snoozed)}` : "Snooze until", choices, null, async v => {
+    const go = to => api(`threads/${t.id}/snooze`, {until: to}, "Snooze");
+    try { await go(v || null); toast(v ? `Snoozed until ${until(v)}` : "Back on your list", v ? async () => { await go(null).catch(e => toast(e.message)); refresh(); } : null); }
+    catch (e) { toast(e.message); }
+    refresh();
+  });
+  const refresh = () => (swipedAt = 0, current) ? (lastSig = "", thread(current.id, true)) : home(true);
+}
+function snoozeLine(d) {
+  const z = d.threads.filter(t => t.snoozed);
+  return z.length && !homeQ && !showClosed ? `<div class="quietline"><button id="snz">${z.length} snoozed</button></div>` : "";
+}
+function snoozedSheet(d) {
+  const z = d.threads.filter(t => t.snoozed).sort((a, b) => a.snoozed.localeCompare(b.snoozed));
+  openSheet(`<h2>Snoozed</h2>${z.map(t => `<div class="snzrow"><a class="choice" href="#t=${t.id}">${esc(t.title)}<small>until ${until(t.snoozed)}</small></a>
+    <button class="btn ghost" data-wake="${t.id}">Wake</button></div>`).join("")}`, el => {
+    el.querySelectorAll("a").forEach(a => a.addEventListener("click", () => el.close()));
+    el.querySelectorAll("[data-wake]").forEach(b => b.onclick = async () => { el.close();
+      try { await api(`threads/${b.dataset.wake}/snooze`, {until: null}, "Wake"); toast("Back on your list"); } catch (e) { toast(e.message); } swipedAt = 0; home(true); });
+  });
 }
 // --- home -------------------------------------------------------------------------------
 // The look of home comes in two pieces the theme picks, put in above by themes.py (docs/themes.md):
@@ -461,8 +495,9 @@ async function swipeAct(t, act) {
 const URG = {all:"Any", critical:"Critical", urgent:"Urgent", needs:"Needs me", fyi:"FYI"};
 const SHOW = {all:"All", decision:"To decide", unread:"New", nothing:"Nothing needed"};
 let lastHome = null;  // the last answer from the server, for a filter that only needs counting again
-const matching = d => d.threads.filter(t => (filter.need === "all" || t.needs === filter.need) && (filter.urg === "all" || t.urgency === filter.urg));
-const count = (d, need) => d.threads.filter(t => (need === "all" || t.needs === need) && (filter.urg === "all" || t.urgency === filter.urg)).length;
+const awake = t => !!homeQ || !t.snoozed;  // a snoozed thread is off home until it wakes, but search finds it
+const matching = d => d.threads.filter(t => awake(t) && (filter.need === "all" || t.needs === filter.need) && (filter.urg === "all" || t.urgency === filter.urg));
+const count = (d, need) => d.threads.filter(t => awake(t) && (need === "all" || t.needs === need) && (filter.urg === "all" || t.urgency === filter.urg)).length;
 const filtered = () => filter.need !== "all" || filter.urg !== "all" || showClosed;
 // key: need (SHOW), urg (URG), sort (SORT) or closed ("1" or "")
 function setFilter(key, v) {
@@ -553,7 +588,7 @@ async function home(quiet) {
     ${FILTER.html(d)}</div>
     <div class="list">${d.brief && plain ? `<a class="brief" href="${esc(d.brief.url)}"><b>Morning Brief ${esc(d.brief.date || "")}<br></b><span class="muted">${esc(d.brief.headline)}</span>${d.brief.red ? ` <span class="red">${d.brief.red} urgent</span>` : ""}</a>` : ""}
     ${HOME.html(rows, d)}${rows.length ? "" : `<p class="muted">${homeQ ? "Nothing matches." : filtered() ? "Nothing here. Change the filter to see the rest." : "No threads yet. Start one with New."}</p>`}</div>
-    ${quietLine(d)}${leftChats(d.chats || [])}
+    ${quietLine(d)}${snoozeLine(d)}${leftChats(d.chats || [])}
     ${showClosed ? `<p><button class="btn ghost" id="closed">Hide closed threads</button></p>` : ""}
     <button class="fab" id="fab" aria-label="New thread">${icon("plus")}</button>`);
   const again = openRow && $(`.swipe[data-id="${openRow}"]`); if (again && quiet) again.scrollLeft = again.scrollWidth;
@@ -565,6 +600,7 @@ async function home(quiet) {
   $("#main").querySelectorAll("[data-chat]").forEach(a => a.onclick = async e => { e.preventDefault(); toast("Opening the chat, about 20 seconds…");
     try { location.href = (await api("chats/open", {sid: a.dataset.chat})).url; } catch (err) { toast(err.message); } });
   if ($("#allchats")) $("#allchats").onclick = () => { chatsAll = !chatsAll; home(); };
+  if ($("#snz")) $("#snz").onclick = () => snoozedSheet(d);
   if ($("#closed")) $("#closed").onclick = () => setFilter("closed", "");
   $("#main").querySelectorAll("[data-read]").forEach(b => b.onclick = async e => { e.preventDefault(); e.stopPropagation();
     try { await api(`threads/${b.dataset.read}/read`, {}, "Mark read"); } catch (err) { toast(err.message); } home(); });
@@ -688,10 +724,10 @@ async function thread(id, quiet) {
   $("#say").value = draft;
   $("#send").onclick = () => send(); $("#say").oninput = e => { e.target.style.height = "auto"; e.target.style.height = e.target.scrollHeight + "px"; };
   $("#threadmenu").onclick = () => openSheet(`<h2>${esc(t.title)}</h2>${t.chat_url ? `<a class="choice" href="${esc(t.chat_url)}" target="_blank" rel="noopener">Open the Claude chat${icon("next")}</a>` : ""}
-    <button class="choice" data-do="floor">${t.floor ? "Turn back up" : "Turn down to FYI"}</button><button class="choice" data-do="deleg">${t.delegation ? "Decisions handed to Claude" : "Hand decisions to Claude"}</button>
+    ${t.status !== "closed" ? `<button class="choice" data-do="snooze">${t.snoozed ? `Snoozed until ${until(t.snoozed)}` : "Snooze"}</button>` : ""}<button class="choice" data-do="floor">${t.floor ? "Turn back up" : "Turn down to FYI"}</button><button class="choice" data-do="deleg">${t.delegation ? "Decisions handed to Claude" : "Hand decisions to Claude"}</button>
     <button class="choice" data-do="end">${t.status === "closed" ? "Reopen" : "Close thread"}</button>${usageCard(t.usage)}${t.job && !t.chat_url ? `<p class="muted">Claude chat: ${esc(t.job)}</p>` : ""}`, d =>
     d.querySelectorAll("[data-do]").forEach(b => b.onclick = () => { d.close(); const k = b.dataset.do;
-      if (k === "floor") act("floor", {floor: t.floor ? null : "fyi"}); else if (k === "deleg") delegForm(t); else act(t.status === "closed" ? "reopen" : "close", {}); }));
+      if (k === "snooze") snoozeSheet(t); else if (k === "floor") act("floor", {floor: t.floor ? null : "fyi"}); else if (k === "deleg") delegForm(t); else act(t.status === "closed" ? "reopen" : "close", {}); }));
   $("#main").querySelectorAll("[data-choice]").forEach(b => b.onclick = () => choose(+b.dataset.msg, b.dataset.choice));
   $("#main").querySelectorAll("[data-undo]").forEach(b => b.onclick = () => undo(+b.dataset.undo));
   $("#main").querySelectorAll("[data-aside]").forEach(b => b.onclick = () => decisionAct("setaside", +b.dataset.aside, "Set aside: Claude carries on without it"));

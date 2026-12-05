@@ -16,10 +16,11 @@ from __future__ import annotations
 
 import contextlib
 import json
+import re
 import sqlite3
 import threading
 import time
-from datetime import datetime, timedelta, timezone
+from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 
 from concierge.core import config, tmuxctl
@@ -86,7 +87,7 @@ def connect(path: Path | None = None) -> sqlite3.Connection:
     db.row_factory = sqlite3.Row
     db.execute("PRAGMA journal_mode=WAL")
     db.executescript(SCHEMA)
-    for table, col in (("threads", "summary"), ("threads", "steps"), ("threads", "task"), ("messages", "context"), ("messages", "why"), ("messages", "revised"),
+    for table, col in (("threads", "summary"), ("threads", "steps"), ("threads", "task"), ("threads", "snoozed"), ("messages", "context"), ("messages", "why"), ("messages", "revised"),
                        ("messages", "ref"), ("messages", "body"), ("messages", "cards"), ("messages", "retry"),
                        ("messages", "every"), ("messages", "rang"), ("alarms", "msg")):
         if col not in {c["name"] for c in db.execute(f"PRAGMA table_info({table})")}:
@@ -190,6 +191,8 @@ def post(db, thread: sqlite3.Row, text: str, *, author: str = "job", urgency: st
          str(every) if every else None, t if every else None))
     db.execute("UPDATE threads SET updated=?, status=CASE WHEN status='closed' AND ?='job' THEN 'open' ELSE status END "
                "WHERE id=?", (t, author, thread["id"]))
+    if author != "me" and urgency != "fyi":  # something new that needs them wakes a snoozed thread
+        db.execute("UPDATE threads SET snoozed=NULL WHERE id=?", (thread["id"],))
     if author != "me":
         # Anything the job says after their message means it was read and acted on.
         db.execute("UPDATE messages SET state='acted' WHERE thread=? AND author='me' AND state='picked'", (thread["id"],))
@@ -237,6 +240,34 @@ def close(db, thread_id: int) -> None:
     db.execute("UPDATE threads SET status='closed', closed=?, "
                "steps=json_set(steps, '$.on', json_array_length(steps, '$.list') + 1) WHERE id=?",
                (_iso(now()), thread_id))
+
+
+def snooze(db, thread_id: int, until: str | None) -> None:
+    """Off the home list until `until` (any ISO time); None wakes it now. Something new from Claude that needs
+    them wakes it sooner (post), and once the time passes it counts as a fresh reply, so it comes back on top."""
+    db.execute("UPDATE threads SET snoozed=? WHERE id=?", (_iso(datetime.fromisoformat(until)) if until else None, thread_id))
+
+
+_DATE = re.compile(r"\b(today|tonight|tomorrow)\b|\b(\d{1,2})(?:st|nd|rd|th)?\s+(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.?(?:\s+(\d{4}))?", re.I)
+_MONTHS = "jan feb mar apr may jun jul aug sep oct nov dec".split()
+
+
+def due(text: str | None, today: date) -> str | None:
+    """The first date in something written for people ("by Sun 6 Dec", "Today 6-7pm", "20 Mar 2027"), as YYYY-MM-DD.
+    No year: this year's, or next year's if that's over two months gone ("6 Jan" written in December)."""
+    # ponytail: first date wins, deadline or not; a real `--due` on ask if this orders cards wrongly
+    m = _DATE.search(text or "")
+    if not m:
+        return None
+    if m[1]:
+        return (today + timedelta(days=m[1].lower() == "tomorrow")).isoformat()
+    try:
+        d = date(int(m[4] or today.year), _MONTHS.index(m[3][:3].lower()) + 1, int(m[2]))
+        if not m[4] and d < today - timedelta(days=60):
+            d = d.replace(year=d.year + 1)
+    except ValueError:  # 31 Feb, or 29 Feb a year on
+        return None
+    return d.isoformat()
 
 
 def reopen(db, thread_id: int, *, read_upto: int | None = None, closed: bool = False) -> None:
@@ -952,10 +983,15 @@ def summary(db, row: sqlite3.Row) -> dict:
                       "COALESCE(SUM(id > ? AND COALESCE(answered_by, '')!='me'), 0) AS new FROM messages "
                       "WHERE thread=? AND author!='me' AND kind!='close?'", (row["read_upto"], row["id"])).fetchone()
     waiting = open_decisions(db, row["id"])
-    return {"replies": said["replies"], "new": said["new"], "replied": said["at"] or row["created"],
+    today, snoozed = now().astimezone().date(), row["snoozed"]
+    by = due(json.loads(row["facts"]).get("Due"), today)
+    replied = said["at"] or row["created"]
+    if snoozed and snoozed <= _iso(now()):  # woke by itself: back on top, like a new reply
+        replied, snoozed = max(replied, snoozed), None
+    return {"replies": said["replies"], "new": said["new"], "replied": replied, "snoozed": snoozed, "due": by,
             "decisions": len(waiting),
             "open": [{"id": m["id"], "text": m["text"], "kind": m["kind"], "urgency": m["urgency"], "options": json.loads(m["options"]),
-                      "recommend": m["recommend"]} for m in waiting],
+                      "recommend": m["recommend"], "due": due(m["text"], today) or by} for m in waiting],
             "asked": min((m["revised"] or m["created"] for m in waiting), default=None),
             "id": row["id"], "title": row["title"], "status": row["status"], "needs": needs,
             "urgency": urgency, "floor": row["floor"], "updated": row["updated"], "job": row["job"],

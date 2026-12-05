@@ -1,0 +1,42 @@
+/* One card fills the screen; the next is a swipe away. Black, white, and red only for what's urgent. */
+header h1 { font-size:22px; font-weight:600; letter-spacing:-.02em; }
+.fc-deck { display:flex; overflow-x:auto; overflow-y:hidden; scroll-snap-type:x mandatory; overscroll-behavior-x:contain; scrollbar-width:none; margin:0 -20px; }
+.fc-deck::-webkit-scrollbar { display:none; }
+.fc-card { flex:0 0 100%; scroll-snap-align:center; scroll-snap-stop:always; box-sizing:border-box; padding:0 16px; display:flex; flex-direction:column;
+  height:calc(100dvh - var(--appbar, 80px) - env(safe-area-inset-top) - 128px); min-height:440px; transition:opacity .25s, transform .25s; }
+.fc-card.gone { opacity:0; transform:scale(.97); }
+.fc-card > * { background:var(--card); }
+.fc-read { flex:1; display:flex; flex-direction:column; gap:14px; padding:22px 22px 8px; border-radius:var(--r-xl) var(--r-xl) 0 0; color:inherit; text-decoration:none; min-height:0; }
+.fc-card.hot .fc-read { box-shadow:inset 0 3px 0 var(--urgent); }
+.fc-top { display:flex; justify-content:space-between; gap:16px; font-size:14px; color:var(--dim); }
+.fc-top > span:first-child { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.fc-n { font-variant-numeric:tabular-nums; color:var(--soft); } .fc-n i { font-style:normal; color:var(--dim); }
+.fc-tags { display:flex; gap:6px; }
+.fc-tags > * { font-size:13px; font-weight:550; padding:4px 10px; border-radius:99px; background:var(--raised); color:var(--soft); }
+.fc-tags .fc-hot, .fc-tags .late { background:var(--urgent); color:#000; }
+.fc-q { margin-top:auto; font-size:34px; line-height:1.08; font-weight:650; letter-spacing:-.04em; text-wrap:pretty; overflow-wrap:anywhere; }
+.fc-q.long { font-size:25px; line-height:1.18; letter-spacing:-.025em; }
+.fc-q.said { font-size:21px; line-height:1.4; font-weight:450; letter-spacing:-.01em; color:var(--soft); display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:9; overflow:hidden; }
+.fc-opts { display:flex; flex-direction:column; gap:8px; padding:18px 16px 8px; max-height:45%; overflow-y:auto; }
+.fc-opts > * { display:flex; align-items:center; justify-content:center; text-align:center; min-height:54px; padding:10px 18px; border:0; border-radius:var(--r-l); background:var(--raised);
+  color:var(--ink); font:inherit; font-size:16px; font-weight:550; line-height:1.25; text-decoration:none; cursor:pointer; transition:transform .1s; }
+.fc-opts > :active { transform:scale(.98); }
+.fc-opts > .rec { background:var(--accent); color:var(--accent-ink); }
+.fc-foot { display:flex; justify-content:space-between; align-items:center; padding:4px 10px 10px; border-radius:0 0 var(--r-xl) var(--r-xl); }
+.fc-foot > * { display:flex; align-items:center; gap:2px; min-height:44px; padding:0 12px; border:0; background:none; color:var(--dim); font:inherit; font-size:15px; text-decoration:none; cursor:pointer; }
+.fc-foot svg.i { width:18px; height:18px; }
+.fc-bar { height:2px; margin:16px auto 0; width:64px; border-radius:2px; background:var(--line); overflow:hidden; }
+.fc-bar i { display:block; height:100%; background:var(--ink); transition:width .2s; }
+.fc-clear { min-height:55dvh; display:grid; place-content:center; justify-items:center; text-align:center; gap:6px; }
+.fc-clear h2 { font-size:40px; letter-spacing:-.045em; margin:0; } .fc-clear p { margin:0 0 14px; color:var(--dim); }
+.fc-clear button { border:0; border-radius:99px; padding:12px 20px; background:var(--raised); color:var(--ink); font:inherit; font-weight:550; cursor:pointer; }
+.fc-row { display:grid; grid-template-columns:minmax(0,1fr) auto; padding:12px 0; border-bottom:1px solid var(--line); }
+.fc-row :is(.t, .last) { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; } .fc-row .last { grid-column:1/3; color:var(--dim); font-size:15px; margin:0; }
+.list > .brief { margin-bottom:14px; }
+.list:has(> .fc, > .fc-clear) > :is(.brief, p.muted), #main:has(.fc, .fc-clear) > :is(.quietline, .left, .left + .list, .left + .list + p) { display:none; }  /* only cards; snoozed is under the deck */
+.fc-z { display:block; margin:10px auto 0; border:0; background:none; padding:8px 14px; color:var(--dim); font:inherit; font-size:14px; cursor:pointer; }
+.fc-card.k-on { outline:none; } .fc-card.k-on .fc-read { box-shadow:inset 0 0 0 2px var(--ink); }
+@media (min-width:1100px) {
+  main:has(.fc) { display:block; max-width:620px; margin:0 auto; } main:has(.fc) > .side { display:none; }
+  .fc-deck { margin:0; } .fc-card { height:min(760px, calc(100dvh - 190px)); }
+}

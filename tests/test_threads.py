@@ -561,3 +561,32 @@ def test_a_reminder_stops_when_set_aside_or_its_thread_closes(db, clock):
     clock["now"] = WED_NOON + timedelta(hours=2)
     threads.tick(db, sender=sender)
     assert len(out) == 2
+
+
+def test_a_snoozed_thread_wakes_on_time_on_top_or_sooner_when_claude_needs_them(db, clock):
+    quiet = lambda *_: None
+    a = threads.find_or_create(db, job="A1", title="Oven", pane="concierge:A1")
+    b = threads.find_or_create(db, job="B1", title="Trousers", pane="concierge:B1")
+    threads.post(db, a, "Which oven?", urgency="needs", options=["Argos", "Wait"], sender=quiet)
+    clock["now"] += timedelta(minutes=1)
+    threads.post(db, b, "Which pair?", urgency="needs", options=["Reiss", "MD"], sender=quiet)
+    threads.snooze(db, a["id"], (clock["now"] + timedelta(hours=3)).isoformat())
+    row = lambda: {t["title"]: t for t in threads.home(db)}
+    assert row()["Oven"]["snoozed"] and not row()["Trousers"]["snoozed"]
+    clock["now"] += timedelta(hours=3, minutes=1)
+    assert row()["Oven"]["snoozed"] is None
+    assert [t["title"] for t in threads.home(db)][0] == "Oven"  # back on top, as if it had just replied
+    threads.snooze(db, b["id"], (clock["now"] + timedelta(days=3)).isoformat())
+    threads.post(db, b, "Fyi: Reiss is out of stock", sender=quiet)
+    assert row()["Trousers"]["snoozed"]  # an FYI doesn't wake it
+    threads.post(db, b, "Reiss is out: MD then?", urgency="needs", options=["Yes", "No"], sender=quiet)
+    assert row()["Trousers"]["snoozed"] is None
+
+
+@pytest.mark.parametrize("text, want", [
+    ("Oven for Benson: what do I tell him by Sun 6 Dec?", "2026-12-06"),
+    ("Today 6–7pm", "2026-12-05"), ("For tomorrow: blue by 22:50", "2026-12-06"),
+    ("Thu 7 Jan", "2027-01-07"), ("Contract ends 20 Mar 2027, or 2 months' notice", "2027-03-20"),
+    ("Tue 1 Dec", "2026-12-01"), ("Which trousers?", None), ("31 Feb", None)])
+def test_due_reads_the_first_date_people_wrote(text, want):
+    assert threads.due(text, date(2026, 12, 5)) == want

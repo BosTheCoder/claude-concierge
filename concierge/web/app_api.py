@@ -492,6 +492,8 @@ def post(path: str, body: dict, *, lock=None, finish=None) -> tuple[int, dict]:
             return 200, {"ok": True, "was": was}
         elif action == "reopen":
             threads.reopen(db, tid, read_upto=body.get("read_upto"), closed=body.get("keep_closed") is True)
+        elif action == "snooze":
+            threads.snooze(db, tid, body.get("until") or None)
         elif action == "floor":
             threads.set_floor(db, tid, body.get("floor") if body.get("floor") in threads.LEVELS else None)
         elif action == "delegate":

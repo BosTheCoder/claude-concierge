@@ -97,8 +97,11 @@ Both can use these, from `app.html` and `cards/`:
 
 A thread `t` has `id`, `title`, `urgency` (`critical`, `urgent`, `needs`, `fyi`), `needs`
 (`decision`, `unread` or `nothing`), `decisions` (how many are open), `open` (those decisions: `id`,
-`text`, `kind`, `urgency`, `options`, `recommend`), `new` (unread messages),
-`updated`, `last`, `working` (an agent is on it now) and `steps`. Everything in the app shares one page, so wrap your
+`text`, `kind`, `urgency`, `options`, `recommend`, `due`), `new` (unread messages),
+`updated`, `last`, `working` (an agent is on it now), `steps`, `due` (the first date in its Due fact,
+`YYYY-MM-DD`, or null; a decision's own `due` is the first date in its question, else the thread's) and
+`snoozed` (when it wakes, or null). The app already leaves snoozed threads out of `matching(d)`; `snoozeSheet(t)` opens the Snooze picker
+and `snoozedSheet(d)` the list of snoozed threads. Everything in the app shares one page, so wrap your
 own helpers inside `HOME` or `FILTER`, and start your CSS rules with a class of your own.
 
 `home/<name>.css` is on the page for every screen, so a thread, the header and the sheets can be
