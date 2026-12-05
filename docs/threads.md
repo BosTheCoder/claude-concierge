@@ -78,7 +78,8 @@ job, the decision stays on your list.
 
 A thread shows *To read* while Claude has said something (above FYI) that you haven't
 opened: fetching a thread in the app marks it read up to what it showed, and Mark read on
-the row does it without opening. A thread the job closed stays on the home list, marked
+the row does it without opening. A preview on home is read when you move on from it (shut it,
+open another, or go anywhere), never on a timer. A thread the job closed stays on the home list, marked
 Closed, until then, so its last word can't vanish into Closed threads unseen.
 
 ## Quick actions on the home list
@@ -87,7 +88,7 @@ Swipe a thread left: *Not now* (sets aside every open decision in it; only there
 
 ## Sorting the home list
 
-*Latest reply* (the default), *Decisions first* (then to read, then the rest, by urgency) or *Oldest decision*. The choice is kept on the device. A reply is anything Claude posted or a decision it revised; your own messages and summary or fact rewrites don't count. A row's *new* count is replies since you last opened the thread or tapped Mark read, FYI ones included.
+*Latest reply* (the default), *Decisions first* (then to read, then the rest, by urgency), *Oldest decision* or *Recently closed*. Closed threads sort the same way. The choice is kept on the device. A reply is anything Claude posted or a decision it revised; your own messages and summary or fact rewrites don't count. A row's *new* count is replies since you last opened the thread or tapped Mark read, FYI ones included.
 
 ## Closing quiet threads in bulk
 

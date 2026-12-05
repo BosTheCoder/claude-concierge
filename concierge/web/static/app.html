@@ -377,7 +377,7 @@ const IMGURL = /^(https:\/\/github\.com\/\S+\.(png|jpe?g|webp|gif)(\?raw=true)?|
 const LV = ["fyi","needs","urgent","critical"], LVNAME = {fyi:"FYI", needs:"Needs me", urgent:"Urgent", critical:"Critical"};
 const NEED = {decision:"Decision needed", unread:"To read", nothing:"Nothing needed"};
 const DAYS = ["Mon","Tue","Wed","Thu","Fri","Sat","Sun"];
-const SORT = {latest:"Latest reply", decisions:"Decisions first", oldest:"Oldest decision"};
+const SORT = {latest:"Latest reply", decisions:"Decisions first", oldest:"Oldest decision", closed:"Recently closed"};
 const startSide = v => document.documentElement.classList.toggle("startleft", v === "left");  // kept per device; Tasks reads it too
 startSide(localStorage.getItem("startside"));
 let sortBy = localStorage.getItem("sort"); if (!SORT[sortBy]) sortBy = "latest";  // kept per device
@@ -548,12 +548,19 @@ function peekBox(a, id) {
   return box;
 }
 async function peekLoad(box, id) {
-  try { const t = await api(`threads/${id}`);
+  try { const t = await api(`threads/${id}?peek=1`);  // a preview doesn't mark it read: peekShut does, when they move on
     if (JSON.stringify(t) === JSON.stringify(peeked[id]) && box.firstElementChild.innerHTML) return;
     peeked[id] = t; if (box.isConnected) peekFill(box, t); }
   catch (e) { if (!peeked[id]) toast(e.message); }
 }
+// Moving on from a preview (shutting it, opening another, going somewhere) is what reads it, never a timer:
+// a closed thread that was waiting to be read then leaves home at its next redraw.
+function peekRead() {
+  const t = peekAt && peeked[peekAt.id];
+  if (t) api(`threads/${t.id}/read`, {upto: Math.max(0, ...t.messages.map(m => m.id))}).catch(() => {});
+}
 function peekShut() {
+  peekRead();
   document.querySelectorAll(".peek").forEach(b => { b.classList.remove("open"); setTimeout(() => b.remove(), still() ? 0 : 320); });
   peekAt = null;
 }
@@ -600,7 +607,7 @@ function setFilter(key, v) {
 }
 function filterSheet() {
   openSheet(`<h2>Filter</h2><div class="lab">Show</div>${seg("need", SHOW, filter.need)}<div class="lab">Urgency</div>${seg("urg", URG, filter.urg)}
-    <div class="lab">Order</div>${seg("sort", {latest:"Latest", decisions:"Decisions", oldest:"Oldest"}, sortBy)}
+    <div class="lab">Order</div>${seg("sort", {latest:"Latest", decisions:"Decisions", oldest:"Oldest", closed:"Closed"}, sortBy)}
     <div class="lab">Threads</div>${seg("closed", {"":"Open", yes:"Closed"}, showClosed ? "yes" : "")}<button class="go" id="showN">Show ${matching(lastHome).length}</button>`, d => {
     d.querySelectorAll("[data-seg] button").forEach(b => b.onclick = async () => {
       b.parentElement.querySelectorAll("button").forEach(x => x.ariaPressed = x === b);
@@ -1195,6 +1202,7 @@ $("#back").onclick = () => history.length > 1 ? history.back() : (location.hash 
 addEventListener("scroll", () => document.documentElement.classList.toggle("scrolled", scrollY > 4), {passive: true});
 // Into a thread the page slides in from the right, back out from the left. It waits for the new page at most 400ms.
 addEventListener("hashchange", () => {
+  peekRead(); peekAt = null;
   if (still() || !document.startViewTransition) return route();
   document.documentElement.dataset.dir = location.hash.startsWith("#t=") ? "in" : "out";
   document.startViewTransition(() => Promise.race([route(), new Promise(r => setTimeout(r, 400))]));

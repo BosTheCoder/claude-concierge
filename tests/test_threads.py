@@ -590,3 +590,38 @@ def test_a_snoozed_thread_wakes_on_time_on_top_or_sooner_when_claude_needs_them(
     ("Tue 1 Dec", "2026-12-01"), ("Which trousers?", None), ("31 Feb", None)])
 def test_due_reads_the_first_date_people_wrote(text, want):
     assert threads.due(text, date(2026, 12, 5)) == want
+
+
+def test_a_preview_leaves_a_closed_result_on_home_until_they_move_on(db, clock, monkeypatch, tmp_path):
+    # 5 Dec: opening the preview of a "Closed, to read" thread marked it read, so the next 10-second
+    # redraw took it (and the preview) off home before they'd finished reading.
+    monkeypatch.setattr(threads, "DB_FILE", tmp_path / "t.db")
+    monkeypatch.setattr(threads, "mark_working", lambda rows, **_: rows)
+    monkeypatch.setattr(app_api.chats, "reconcile", lambda db: None)
+    monkeypatch.setattr(app_api.usage, "get", lambda: {})
+    th = threads.find_or_create(db, job="A1", title="Result", pane="p")
+    upto = threads.post(db, th, "Here's what I found", urgency="needs", sender=lambda *_: None)
+    threads.post(db, th, "One more thing", urgency="needs", sender=lambda *_: None)
+    threads.close(db, th["id"])
+    on_home = lambda: [t["title"] for t in threads.home(db)]  # noqa: E731
+    assert app_api.get(f"/api/threads/{th['id']}", {"peek": ["1"]})[0] == 200
+    assert on_home() == ["Result"]
+    # Read only up to what the preview showed: anything after it still waits.
+    assert app_api.post(f"/api/threads/{th['id']}/read", {"upto": upto})[0] == 200
+    assert on_home() == ["Result"]
+    assert app_api.post(f"/api/threads/{th['id']}/read", {})[0] == 200
+    assert on_home() == []
+
+
+def test_closed_threads_sort_by_when_they_were_closed_or_latest_reply(db, clock):
+    ids = {}
+    for title in ("First", "Second"):
+        ids[title] = threads.find_or_create(db, job=title, title=title, pane="p")
+        threads.post(db, ids[title], "done", sender=lambda *_: None)
+        clock["now"] += timedelta(hours=1)
+    threads.close(db, ids["Second"]["id"])
+    clock["now"] += timedelta(hours=1)
+    threads.close(db, ids["First"]["id"])
+    order = lambda sort: [t["title"] for t in threads.home(db, closed=True, sort=sort)]  # noqa: E731
+    assert order("closed") == ["First", "Second"]
+    assert order("latest") == ["Second", "First"]

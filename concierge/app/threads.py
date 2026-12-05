@@ -993,7 +993,7 @@ def summary(db, row: sqlite3.Row) -> dict:
             "open": [{"id": m["id"], "text": m["text"], "kind": m["kind"], "urgency": m["urgency"], "options": json.loads(m["options"]),
                       "recommend": m["recommend"], "due": due(m["text"], today) or by} for m in waiting],
             "asked": min((m["revised"] or m["created"] for m in waiting), default=None),
-            "id": row["id"], "title": row["title"], "status": row["status"], "needs": needs,
+            "id": row["id"], "title": row["title"], "status": row["status"], "closed": row["closed"], "needs": needs,
             "urgency": urgency, "floor": row["floor"], "updated": row["updated"], "job": row["job"],
             "steps": json.loads(row["steps"] or "null"), "pane": row["pane"], "task": row["task"], "last": (last["text"][:160] if last else ""), "last_author": last["author"] if last else None}
 
@@ -1003,25 +1003,28 @@ ORDER = {"decision": 0, "unread": 1, "nothing": 2}
 
 def home(db, *, q: str = "", closed: bool = False, sort: str = "latest") -> list[dict]:
     """The home list. Sorts: `latest` reply first; `decisions` first, then to read, then the rest; `oldest`
-    decision first, to clear the stale ones. A thread with no reply yet counts from when it was started."""
+    decision first, to clear the stale ones; `closed`, most recently closed first (open ones after).
+    A thread with no reply yet counts from when it was started. Search keeps its own order."""
     if q:
         like = f"%{q}%"
         rows = db.execute("SELECT DISTINCT t.* FROM threads t LEFT JOIN messages m ON m.thread=t.id "
                           "WHERE t.title LIKE ? OR m.text LIKE ? OR t.facts LIKE ? ORDER BY t.updated DESC LIMIT 100",
                           (like, like, like)).fetchall()
     elif closed:
-        rows = db.execute("SELECT * FROM threads WHERE status='closed' ORDER BY updated DESC LIMIT 200").fetchall()
+        rows = db.execute("SELECT * FROM threads WHERE status='closed' ORDER BY COALESCE(closed, updated) DESC LIMIT 200").fetchall()
     else:
         # A thread the job closed stays on the list until they've read what it said last.
         rows = db.execute(f"SELECT * FROM threads t WHERE status='open' OR EXISTS (SELECT 1 FROM messages m "
                           f"WHERE m.thread=t.id AND {UNREAD}) ORDER BY updated DESC LIMIT 200").fetchall()
     out = [summary(db, r) for r in rows]
-    if not q and not closed:
+    if not q:
         out.sort(key=lambda s: s["replied"], reverse=True)  # the other sorts are stable on top of this
         if sort == "decisions":
             out.sort(key=lambda s: (ORDER[s["needs"]], -LEVELS.index(s["urgency"])))
         elif sort == "oldest":
             out.sort(key=lambda s: s["asked"] or "~")  # "~" is after any date: nothing waiting goes last
+        elif sort == "closed":
+            out.sort(key=lambda s: s["closed"] or "", reverse=True)
     return out
 
 

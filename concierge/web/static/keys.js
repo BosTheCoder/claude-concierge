@@ -177,7 +177,7 @@ const OWN = [
     filterTo(`show-${v}`, `Show: ${n}`, String(i + 1), "need", () => v)),
   ...[["all", "any urgency"], ["critical", "Critical"], ["urgent", "Urgent"], ["needs", "Needs me"], ["fyi", "FYI"]].map(([v, n]) =>
     filterTo(`urg-${v}`, `Show: ${n}`, "", "urg", () => v)),
-  filterTo("sort", "Next sort order", "s", "sort", () => ({latest: "decisions", decisions: "oldest"}[sortBy] || "latest")),
+  filterTo("sort", "Next sort order", "s", "sort", () => ({latest: "decisions", decisions: "oldest", oldest: "closed"}[sortBy] || "latest")),
   filterTo("closed", "Closed or open threads", "x", "closed", () => showClosed ? "" : "yes"),
   press("home", "sweep", "Close quiet threads", "", "#sweep"),
   press("home", "sweepdays", "Quiet threads: change the age", "", "#swd"),

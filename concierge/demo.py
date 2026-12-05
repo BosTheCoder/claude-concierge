@@ -164,7 +164,7 @@ def seed(db, media: Path, app: str = "http://127.0.0.1:8765") -> None:
     blinds = db.execute("SELECT id, thread FROM messages WHERE text LIKE 'Ask for new blinds%'").fetchone()
     db.execute("UPDATE messages SET answer='Yes', answered_by='me', answered_at=?, state='sent' WHERE id=?", (threads._iso(now), blinds["id"]))
     done = threads.find_or_create(db, job="D9", title="Cancel the unused gym membership", pane="demo-none:D9")
-    threads.post(db, done, "Cancelled. Last payment is 1 Dec; you get a confirmation email within a day.")
+    threads.post(db, done, "Cancelled. Last payment is 1 Dec; you get a confirmation email within a day.", urgency="needs")
     threads.close(db, done["id"])
 
 

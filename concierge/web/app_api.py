@@ -205,7 +205,9 @@ def get(path: str, query: dict) -> tuple[int, dict]:
                 chats.reconcile(db)
                 d = threads.mark_working([threads.detail(db, int(m.group(1)))])[0]
                 # The app shows them everything it fetched, so that's read (up to what came back).
-                threads.mark_read(db, d["id"], max((x["id"] for x in d["messages"]), default=0))
+                # A preview on home (peek) isn't: the app marks that read when they move on from it.
+                if not query.get("peek"):
+                    threads.mark_read(db, d["id"], max((x["id"] for x in d["messages"]), default=0))
                 sid = d["pane"][5:] if chats.is_chat(d["pane"]) else None
                 if d.get("working"):
                     d["doing"] = threads.doing(d["pane"])
@@ -379,8 +381,9 @@ def post(path: str, body: dict, *, lock=None, finish=None) -> tuple[int, dict]:
         if not db.execute("SELECT 1 FROM threads WHERE id=?", (tid,)).fetchone():
             return 404, {"ok": False, "error": "no such thread"}
         if action == "read":  # Mark read from the home list, without opening it
-            threads.mark_read(db, tid)
-            threads.mark_seen(db, tid)
+            upto = int(body["upto"]) if body.get("upto") is not None else None  # a preview: what it showed
+            threads.mark_read(db, tid, upto)
+            threads.mark_seen(db, tid, upto)
         elif action == "seen":  # how far they've scrolled
             threads.mark_seen(db, tid, int(body["upto"]))
         elif action == "say":
