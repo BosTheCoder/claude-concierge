@@ -100,8 +100,17 @@ def spawn_request(headers, raw: bytes, *, spawner=None, last_chat=None) -> tuple
         return 400, {"ok": False, "error": str(exc)}
     except Exception as exc:  # noqa: BLE001 - report, never 500 silently
         return 500, {"ok": False, "error": f"{type(exc).__name__}: {exc}"}
+    open_thread(job)
     threading.Thread(target=finish_start, args=(job["id"], fields["cwd"]), daemon=True).start()
     return 200, {"ok": True, "id": job["id"], "rc_url": job.get("rc_url")}
+
+
+def open_thread(job: dict) -> None:
+    """The job's thread from the tap, so the home page shows it Working at once; without it
+    the thread only appeared with the job's first post, often its last, already closed."""
+    with threads.connect() as db:
+        threads.find_or_create(db, job=job["id"], title=job.get("title") or job["id"],
+                               pane=f"{config.TMUX_SESSION}:{job.get('tmux_window') or job['id']}")
 
 
 def recording_request(handler) -> tuple[int, dict]:
@@ -130,7 +139,9 @@ def recording_request(handler) -> tuple[int, dict]:
 
     def locked_spawn(**kw):
         with REGISTRY_LOCK:
-            return spawn.spawn_job(**kw)
+            job = spawn.spawn_job(**kw)
+        open_thread({"title": kw.get("title"), **job})
+        return job
 
     recording.start_in_background(folder, note, spawner=locked_spawn, finish=finish_start, chat=chat)
     return 200, {"ok": True, "folder": folder.name}

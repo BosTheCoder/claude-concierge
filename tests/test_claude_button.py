@@ -13,14 +13,16 @@ from http.server import ThreadingHTTPServer
 
 import pytest
 
+from concierge.app import threads
 from concierge.web import dashboard, endpoints
 from concierge.core import registry
 from concierge.jobs import spawn
 
 
 @pytest.fixture
-def server(monkeypatch):
+def server(monkeypatch, tmp_path):
     calls = []
+    monkeypatch.setattr(threads, "DB_FILE", tmp_path / "threads.db")
 
     def fake_spawn(**kw):
         calls.append(kw)
@@ -190,3 +192,11 @@ def test_tray_x_hides_a_chat_and_stop_also_closes_its_window(server, monkeypatch
     assert killed == ["wB2"]
     assert jobs["A1"]["status"] == "running" and jobs["B2"]["status"] == "killed"
     assert post(base + "/claude/api/jobs/remove", {"id": "ZZ"})[0] == 404
+
+
+def test_a_tap_opens_the_jobs_thread_so_home_shows_it_working(server):
+    base, _ = server
+    post(base + "/api/spawn", GOOD)
+    with threads.connect() as db:
+        row = db.execute("SELECT * FROM threads WHERE job='A7'").fetchone()
+    assert row and row["status"] == "open" and row["pane"].endswith(":A7")
