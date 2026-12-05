@@ -6,6 +6,7 @@ runs every Sunday at 09:00 and releases whatever is under Unreleased.
 
 ## Unreleased
 
+- **Reply from a preview.** A thread's preview has a Reply box under the messages, so you can answer without opening the thread. Ctrl+Enter sends too. What you've typed stays put while the list refreshes.
 - **Ctrl+Enter sends in a thread again.** It had stopped pressing Send in a thread's message box when the looks gave that button its own style.
 - **A preview opens inside its thread.** In Classic the card grows to hold the preview, coloured edge and all, instead of the preview landing in the next column on a wide screen. In every look the preview lines up under the thread's title, the thread's last line steps aside while it's open (the preview says it), and the thread beside it on a wide screen keeps its own height.
 - **Close a thread quickly.** A thread's preview has Close next to Open thread. On a computer, right-clicking a thread brings up what you can do to it (Close, Snooze, Not now, Turn down, Mark read), the same as holding your finger on it on the phone; Shift+right-click is the browser's own menu. The "needed nothing for 3 days · Close" line under the list now stays there whenever a thread needs nothing, even when none is old enough yet, and keeps the age you picked.

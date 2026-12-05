@@ -339,6 +339,9 @@
   .pk-m { display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:3; overflow:hidden; color:var(--soft, var(--ink)); }
   .peek.full .pk-m { -webkit-line-clamp:10; } .peek:not(.full) .pk-sum { display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:3; overflow:hidden; }
   .pk-m b { font-weight:550; color:var(--dim); font-size:13px; margin-right:4px; } .pk-m.me b { color:var(--accent); }
+  .pk-say { display:flex; align-items:flex-end; gap:8px; }
+  .pk-say textarea { flex:1; min-width:0; resize:none; background:var(--raised, var(--line)); color:var(--ink); border:0; border-radius:var(--r-l, 18px); padding:9px 14px; min-height:40px; max-height:140px; font:inherit; }
+  .pk-say .send { width:40px; height:40px; flex:none; border:0; border-radius:50%; background:var(--accent); color:var(--accent-ink, #fff); display:grid; place-items:center; cursor:pointer; } .pk-say .send:disabled { opacity:.5; }
   .pk-foot { display:flex; align-items:center; gap:22px; }
   .pk-close { border:0; background:none; padding:4px 0; color:var(--dim); font:inherit; font-weight:550; cursor:pointer; }
   .pk-open { align-self:flex-start; display:flex; align-items:center; gap:2px; text-decoration:none; font-weight:550; padding:4px 0; }
@@ -523,7 +526,7 @@ const peekMode = () => ["off", "full"].includes(localStorage.peek) ? localStorag
 const still = () => localStorage.motion === "off" || (localStorage.motion !== "on" && matchMedia("(prefers-reduced-motion: reduce)").matches);
 document.documentElement.classList.toggle("still", still());
 let peekAt = null;  // {id, mid}: the one open, put back when home is drawn again
-const peeked = {};
+const peeked = {}, peekDrafts = {};
 function peekHTML(t, mid) {
   const full = peekMode() === "full", ms = t.messages, onCard = mid !== undefined;
   const open = ms.filter(m => m.options && m.answer == null).reverse();
@@ -536,6 +539,7 @@ function peekHTML(t, mid) {
       ${(full || onCard) && m.why && m.recommend ? `<p class="pk-why"><b>Why “${esc(m.recommend)}”:</b> ${linkify(m.why)}</p>` : ""}
       ${!onCard && m.kind === "msg" && m.options?.length ? `<div class="pk-opts">${m.options.map((o, k) => `<button data-pk="${m.id}:${k}" class="${o === m.recommend ? "rec" : ""}">${esc(o)}</button>`).join("")}</div>` : ""}`).join("")}
     ${said.length ? `<div class="pk-msgs">${said.map(m => `<p class="pk-m ${m.author}"><b>${who(m)} · ${age(m.created)}</b>${esc(unmark(m.text))}</p>`).join("")}</div>` : ""}
+    <div class="pk-say"><textarea rows="1" placeholder="Reply" aria-label="Reply"></textarea><button class="send" aria-label="Send">${icon("up")}</button></div>
     <div class="pk-foot"><a class="pk-open" href="#t=${t.id}">Open thread${icon("next")}</a>${t.status !== "closed" ? `<button class="pk-close" data-pkclose>Close</button>` : ""}</div></div>`;
 }
 function peekFill(box, t) {
@@ -544,6 +548,19 @@ function peekFill(box, t) {
     const [id, k] = b.dataset.pk.split(":").map(Number), m = t.messages.find(m => m.id === id);
     peekAt = null; swipedAt = 0; answer(t, m, m.options[k]);
   });
+  const ta = box.querySelector(".pk-say textarea"), go = box.querySelector(".pk-say .send");
+  ta.value = peekDrafts[t.id] || "";  // a draft survives the 10-second redraw
+  ta.oninput = () => { peekDrafts[t.id] = ta.value; ta.style.height = "auto"; ta.style.height = ta.scrollHeight + "px"; };
+  go.onclick = async () => {
+    const text = ta.value.trim(); if (!text) return;
+    go.disabled = true;
+    try { const r = await api(`threads/${t.id}/say`, {text}, `Message in “${t.title}”: ${text.slice(0, 80)}`);
+      delete peekDrafts[t.id]; ta.value = ""; ta.style.height = "auto"; ta.blur();
+      toast(r.queued ? "Not sent yet: it sends when the connection is back" : "Sent");
+      setTimeout(() => { const b = $(`.peek[data-id="${t.id}"]`); if (b) peekLoad(b, t.id); }, 400); }
+    catch (e) { toast(e.message); }
+    go.disabled = false;
+  };
   const shut = box.querySelector("[data-pkclose]");  // the row's own Close (swipeAct), so Undo and the decisions-left warning come too
   if (shut) shut.onclick = () => { peekAt = null; swipedAt = 0; swipeAct(lastHome?.threads.find(x => x.id === t.id) || t, "close"); };
 }
@@ -562,6 +579,7 @@ function peekBox(a, id) {
 async function peekLoad(box, id) {
   try { const t = await api(`threads/${id}?peek=1`);  // a preview doesn't mark it read: peekShut does, when they move on
     if (JSON.stringify(t) === JSON.stringify(peeked[id]) && box.firstElementChild.innerHTML) return;
+    if (box.contains(document.activeElement)) return;  // typing a reply: it catches up after Send
     peeked[id] = t; if (box.isConnected) peekFill(box, t); }
   catch (e) { if (!peeked[id]) toast(e.message); }
 }
@@ -679,7 +697,7 @@ function paintHome(html) {
 }
 async function home(quiet) {
   if (!quiet) { current = null; head("Concierge", false); }
-  const typing = () => !!document.activeElement && document.activeElement.id === "q";
+  const typing = () => !!document.activeElement && (document.activeElement.id === "q" || !!document.activeElement.closest(".pk-say"));
   if (quiet && typing()) return;
   const n = quiet ? homeN : ++homeN;
   let d;
