@@ -2,8 +2,9 @@
 
 | Press | What happens |
 |---|---|
-| `Ctrl+K` (`Cmd+K`) | The action panel: search every action, thread, pane and setting. The last row starts a thread with what you typed |
-| `Ctrl+K`, then a look's name | Switch to that look (theme) on every device |
+| `Ctrl+Shift+A` (or `Ctrl+K`) | The action panel: search every action, thread, pane and setting. The last row starts a thread with what you typed |
+| `Ctrl+Shift+F` (or `/`) | Search threads: shows where each one matched |
+| `Ctrl+Shift+A`, then a look's name | Switch to that look (theme) on every device |
 | `.` | What can be done to the selected thread or decision. On a phone, hold your finger on it; on a computer, right-click it (Shift+right-click for the browser's menu) |
 | `?` | Every shortcut that works here |
 | `g` then a letter | Go to a pane, such as `g c` for Concierge |
@@ -20,7 +21,7 @@ update never takes a key you set.
 - Fire while you're typing. Only `Ctrl` and `Alt` keys work in a text box.
 - Reach the browser viewer, or the document inside Review: keys go to those pages.
 - Act on a page that has its own keys (one in `panes`, below): there, single letters stay that page's,
-  and only `Ctrl+K`, `.`, `?` and the `g` pairs are Concierge's.
+  and only `Ctrl+Shift+A`, `Ctrl+Shift+F`, `Ctrl+K`, `.`, `?` and the `g` pairs are Concierge's.
 
 ## Add your own actions
 

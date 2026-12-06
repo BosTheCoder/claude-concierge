@@ -1,5 +1,5 @@
 // Keyboard shortcuts and the action panel, on every pane (appbar.js loads this).
-// One list of actions feeds all of it: the keys, the panel (Ctrl+K), the actions on one item (.),
+// One list of actions feeds all of it: the keys, the panel (Ctrl+Shift+A), the actions on one item (.),
 // the list of shortcuts (?) and Settings → Shortcuts. Most actions press the page's own button, so
 // Undo and "Sure?" work as they do for a tap. Nothing here pays, sends or signs in: see NEVER.
 // Another page on this address adds its own:  (window.conciergeActions ||= []).push({id, name, key, run})
@@ -159,11 +159,11 @@ const heading = t => $$("#main h2").find(h => h.textContent.trim() === t);
 const sibling = d => { const order = read("keys-order", []), id = location.hash.slice(3), i = order.indexOf(id); return i < 0 ? null : order[i + d]; };
 
 const OWN = [
-  {id: "any.panel", name: "Action panel", at: "any", key: "Ctrl+K", hide: true, run: () => dialog.open ? dialog.close() : panel()},
+  {id: "any.panel", name: "Action panel", at: "any", key: ["Ctrl+Shift+A", "Ctrl+K"], hide: true, run: () => dialog.open ? dialog.close() : panel()},
   {id: "any.item", name: "Actions on what's selected", at: "any", key: ".", hide: true, run: () => itemPanel()},
   {id: "any.help", name: "List of shortcuts", at: "any", key: "?", run: () => help()},
   {id: "any.new", name: "New thread", at: "any", key: "c", run: () => go(`${home()}#new`)},
-  {id: "any.search", name: "Search", at: "any", key: "/", run: () => { const q = first("#q"); if (q) { q.focus(); q.select(); } else { after("home.search"); go(home() + "#"); } }},
+  {id: "any.search", name: "Search threads", at: "any", key: ["Ctrl+Shift+F", "/"], run: () => { const q = first("#q"); if (q) { q.focus(); q.select(); } else { after("home.search"); go(home() + "#"); } }},
   {id: "any.back", name: "Back", at: "any", key: "Esc", hide: true, el: () => guest ? null : first("#aboutx") || first("#back")},  // a guest's #back is its own (Inbox: previous chat)
   press("home", "search", "Search threads", "", "#q", {...focusOn("#q"), hide: true}),
   {id: "home.next", name: "Next thread", at: "home", key: ["j", "Down"], hide: true, can: () => rows().length > 0, run: () => move(1)},
