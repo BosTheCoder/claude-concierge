@@ -119,8 +119,13 @@ the thread is found from `$CONCIERGE_JOB_ID`, so you never pass an id:
 - **Summary first.** Opening a thread they see your summary and any open
   decision; the message history is folded away. Rewrite the summary with
   `summary` whenever where things stand changes: what this is, where it
-  stands, what happens next, what's waiting on them. Plain prose, as short as
-  the situation allows, longer only when a lot has happened.
+  stands, what happens next, what's waiting on them. Open with one short
+  sentence on where it stands now (under about 15 words): the thread's preview
+  shows only the first couple of sentences. Then plain prose, as short as the
+  situation allows, longer only when a lot has happened.
+- **A message leads with its point** in its first sentence, then short lines or
+  bullets, not one long paragraph. The preview shows the summary and only your
+  newest message, so don't repeat the summary in it: say what's new.
 - **Steps**: as soon as you know your plan, list it with `steps` (3 to 8 short
   ones, "Get quotes", not sentences), and run `steps --next` as each is done.
   They see which one you're on, live, without an alert. List them again if the
