@@ -32,8 +32,8 @@ def shape(raw: dict, now: datetime) -> dict:
     bars = []
     for key, (name, span) in WINDOWS.items():
         w = raw.get(key)
-        if not w or w.get("utilization") is None:
-            continue
+        if not w or w.get("utilization") is None or not w.get("resets_at"):
+            continue  # an idle 5-hour window comes back with resets_at null (2026-12-06)
         resets = datetime.fromisoformat(w["resets_at"])
         gone = 1 - (resets - now) / span
         bars.append({"name": name, "pct": round(w["utilization"]), "resets": w["resets_at"],
