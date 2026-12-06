@@ -1017,6 +1017,8 @@ def home(db, *, q: str = "", closed: bool = False, sort: str = "latest") -> list
         rows = db.execute(f"SELECT * FROM threads t WHERE status='open' OR EXISTS (SELECT 1 FROM messages m "
                           f"WHERE m.thread=t.id AND {UNREAD}) ORDER BY updated DESC LIMIT 200").fetchall()
     out = [summary(db, r) for r in rows]
+    for s in out if q else []:
+        s["match"] = match(db, s["id"], q)
     if not q:
         out.sort(key=lambda s: s["replied"], reverse=True)  # the other sorts are stable on top of this
         if sort == "decisions":
@@ -1026,6 +1028,23 @@ def home(db, *, q: str = "", closed: bool = False, sort: str = "latest") -> list
         elif sort == "closed":
             out.sort(key=lambda s: s["closed"] or "", reverse=True)
     return out
+
+
+def match(db, thread: int, q: str) -> dict | None:
+    """Where a search hit a thread, as `cr` shows it: how many times `q` is in its messages, and the
+    latest message that has it, cut down to the words around the first hit."""
+    rows = db.execute("SELECT text, author FROM messages WHERE thread=? AND text LIKE ? ORDER BY id DESC",
+                      (thread, f"%{q}%")).fetchall()
+    ql = q.lower()
+    hits = sum(r["text"].lower().count(ql) for r in rows)
+    if not hits:  # LIKE folds ASCII case only, so this can still be nothing
+        return None
+    text = next(r for r in rows if ql in r["text"].lower())
+    i = text["text"].lower().index(ql)
+    start, end = max(0, i - 40), i + len(q) + 120
+    snip = " ".join(text["text"][start:end].split())
+    return {"hits": hits, "author": text["author"],
+            "text": ("…" if start else "") + snip + ("…" if end < len(text["text"]) else "")}
 
 
 def close_quiet(db, days: float) -> int:

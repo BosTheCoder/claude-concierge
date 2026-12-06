@@ -625,3 +625,16 @@ def test_closed_threads_sort_by_when_they_were_closed_or_latest_reply(db, clock)
     order = lambda sort: [t["title"] for t in threads.home(db, closed=True, sort=sort)]  # noqa: E731
     assert order("closed") == ["First", "Second"]
     assert order("latest") == ["Second", "First"]
+
+
+def test_search_says_where_a_thread_matched(db, clock):
+    # Fails if search stops pointing at the message that matched (the row would only show its title).
+    th = threads.find_or_create(db, job="A1", title="Flatmates", pane="concierge:A1")
+    threads.post(db, th, "Asked ziaskia about the room.", sender=lambda *_: None)
+    threads.post(db, th, "x" * 300 + " Ziaskia said yes, and Ziaskia will pay. " + "y" * 300, sender=lambda *_: None)
+    threads.find_or_create(db, job="A2", title="Ziaskia's room", pane="concierge:A2")  # a title hit only
+    rows = {t["title"]: t["match"] for t in threads.home(db, q="ZIASKIA")}
+    hit = rows["Flatmates"]
+    assert hit["hits"] == 3
+    assert hit["text"].startswith("…") and hit["text"].endswith("…") and "Ziaskia said yes" in hit["text"]
+    assert rows["Ziaskia's room"] is None
