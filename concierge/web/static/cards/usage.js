@@ -8,7 +8,7 @@ function usageCard(u) {
   return `<div class="usage">${u.bars.map(b => {
     const c = b.pct >= 90 ? "red" : b.pct >= 75 || b.pct > b.elapsed + 10 ? "amber" : "";
     return `<div class="u"><b>${b.name} ${b.pct}%</b><span class="bar"><i class="${c}" style="width:${Math.min(b.pct, 100)}%"></i><s style="left:${b.elapsed}%"></s></span><span class="muted">resets ${when(b.resets)}</span></div>`;
-  }).join("")}</div>`;
+  }).join("")}${u.as_of ? `<div class="muted">as of ${when(u.as_of)}, Claude's usage check is busy</div>` : ""}</div>`;
 }
 
 // MCP servers that were down at the last hourly check (app/mcp.py), each with a Fix that starts a job on it.
