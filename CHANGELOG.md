@@ -6,6 +6,8 @@ runs every Sunday at 09:00 and releases whatever is under Unreleased.
 
 ## Unreleased
 
+## 0.7.0 (2026-12-06): Week of 2026-12-06
+
 - **Reply from a preview.** A thread's preview has a Reply box under the messages, so you can answer without opening the thread. Ctrl+Enter sends too. What you've typed stays put while the list refreshes.
 - **Ctrl+Enter sends in a thread again.** It had stopped pressing Send in a thread's message box when the looks gave that button its own style.
 - **A preview opens inside its thread.** In Classic the card grows to hold the preview, coloured edge and all, instead of the preview landing in the next column on a wide screen. In every look the preview lines up under the thread's title, the thread's last line steps aside while it's open (the preview says it), and the thread beside it on a wide screen keeps its own height.
