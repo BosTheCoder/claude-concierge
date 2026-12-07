@@ -7,6 +7,7 @@ runs every Sunday at 09:00 and releases whatever is under Unreleased.
 ## Unreleased
 
 - **Previews are easier to read.** Each one shows the summary and only the newest message, cut at the end of a sentence instead of mid-word, with its line breaks and bullets kept. Who wrote a message sits on its own small line above it, your own words are dimmer, and a bare link shows as its site (docs.google.com ↗) instead of a line of URL. Full previews (Settings) still show the last six messages.
+- **A decision stays where you answered it.** Once answered, it sits in the thread at the moment you answered, at the bottom where you tapped, instead of jumping back up to where it was first asked.
 - **Jobs write shorter summaries.** A job's summary opens with one short sentence on where things stand, and its messages lead with what's new instead of repeating the summary.
 
 ## 0.7.0 (2026-12-06): Week of 2026-12-06
