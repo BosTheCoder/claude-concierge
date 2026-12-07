@@ -1,0 +1,27 @@
+# Night on the open sea, and every card a wanted poster. Focus's cards; the poster is filter/grandline.css.
+name = "Grand Line"
+font = "geist"
+corners = 6
+home = "focus"
+filter = "grandline"
+bar = "deck"
+background = "linear-gradient(180deg, #071a2e, #0c2c4a 60%, #134268)"
+
+[colors]
+bg = "#071a2e"
+card = "#102b47"
+raised = "#1a3b5e"
+line = "#2f5679"
+ink = "#fdf6e3"
+soft = "#ddd3ba"
+dim = "#a3b6ca"
+faint = "#2f5679"
+accent = "#f2c230"
+accent-ink = "#2a1a00"
+urgent = "#ff5a45"
+warn = "#f2a93b"
+good = "#7ed6a8"
+mine = "#c62828"
+mine-ink = "#ffffff"
+selected = "#f2c230"
+selected-ink = "#2a1a00"
