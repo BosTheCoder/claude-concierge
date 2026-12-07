@@ -87,7 +87,7 @@ def connect(path: Path | None = None) -> sqlite3.Connection:
     db.row_factory = sqlite3.Row
     db.execute("PRAGMA journal_mode=WAL")
     db.executescript(SCHEMA)
-    for table, col in (("threads", "summary"), ("threads", "steps"), ("threads", "task"), ("threads", "snoozed"), ("messages", "context"), ("messages", "why"), ("messages", "revised"),
+    for table, col in (("threads", "summary"), ("threads", "steps"), ("threads", "task"), ("threads", "snoozed"), ("threads", "pinned"), ("messages", "context"), ("messages", "why"), ("messages", "revised"),
                        ("messages", "ref"), ("messages", "body"), ("messages", "cards"), ("messages", "retry"),
                        ("messages", "every"), ("messages", "rang"), ("alarms", "msg")):
         if col not in {c["name"] for c in db.execute(f"PRAGMA table_info({table})")}:
@@ -246,6 +246,11 @@ def snooze(db, thread_id: int, until: str | None) -> None:
     """Off the home list until `until` (any ISO time); None wakes it now. Something new from Claude that needs
     them wakes it sooner (post), and once the time passes it counts as a fresh reply, so it comes back on top."""
     db.execute("UPDATE threads SET snoozed=? WHERE id=?", (_iso(datetime.fromisoformat(until)) if until else None, thread_id))
+
+
+def pin(db, thread_id: int, on: bool) -> None:
+    """Pinned threads sit at the top of the home list, whatever the sort, until unpinned."""
+    db.execute("UPDATE threads SET pinned=? WHERE id=?", (_iso(now()) if on else None, thread_id))
 
 
 _DATE = re.compile(r"\b(today|tonight|tomorrow)\b|\b(\d{1,2})(?:st|nd|rd|th)?\s+(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.?(?:\s+(\d{4}))?", re.I)
@@ -994,7 +999,7 @@ def summary(db, row: sqlite3.Row) -> dict:
                       "recommend": m["recommend"], "due": due(m["text"], today) or by} for m in waiting],
             "asked": min((m["revised"] or m["created"] for m in waiting), default=None),
             "id": row["id"], "title": row["title"], "status": row["status"], "closed": row["closed"], "needs": needs,
-            "urgency": urgency, "floor": row["floor"], "updated": row["updated"], "job": row["job"],
+            "urgency": urgency, "floor": row["floor"], "pinned": bool(row["pinned"]), "updated": row["updated"], "job": row["job"],
             "steps": json.loads(row["steps"] or "null"), "pane": row["pane"], "task": row["task"], "last": (last["text"][:160] if last else ""), "last_author": last["author"] if last else None}
 
 
@@ -1027,6 +1032,7 @@ def home(db, *, q: str = "", closed: bool = False, sort: str = "latest") -> list
             out.sort(key=lambda s: s["asked"] or "~")  # "~" is after any date: nothing waiting goes last
         elif sort == "closed":
             out.sort(key=lambda s: s["closed"] or "", reverse=True)
+        out.sort(key=lambda s: not s["pinned"])  # pinned on top, in the order above
     return out
 
 

@@ -47,7 +47,8 @@
   .swipe::-webkit-scrollbar { display:none; }
   .swipe > .row { flex:0 0 100%; min-width:0; margin:0; scroll-snap-align:start; }
   .swipe > .acts { flex:none; display:flex; gap:6px; padding-left:6px; scroll-snap-align:end; }
-  .acts button { width:84px; border:0; border-radius:var(--r); background:var(--raised); font-size:15px; cursor:pointer; padding:4px; }
+  .acts button { width:64px; border:0; border-radius:var(--r); background:var(--raised); font-size:15px; cursor:pointer; padding:4px; }
+  .swipe.pinned .row .t::before { content:"📌 "; }
   .acts button.close { background:var(--accent); color:var(--accent-ink); font-weight:600; }
   .row .t { font-weight:600; display:flex; gap:8px; align-items:baseline; }
   .row .t span:first-of-type { flex:1; }
@@ -477,7 +478,7 @@ $("#main").addEventListener("click", e => {
   const s = e.target.closest(".swipe");
   if (s && s.scrollLeft > 20 && !e.target.closest(".acts")) { e.preventDefault(); e.stopPropagation(); s.scrollTo({left: 0, behavior: "smooth"}); }
 }, true);
-const swipeActs = t => `<div class="acts">${t.status !== "closed" ? `<button data-act="snooze" data-id="${t.id}">Snooze</button>` : ""}${t.decisions && t.status !== "closed" ? `<button data-act="setaside" data-id="${t.id}">Not now</button>` : ""}
+const swipeActs = t => `<div class="acts">${t.status !== "closed" ? `<button data-act="pin" data-id="${t.id}">${t.pinned ? "Unpin" : "Pin"}</button>` : ""}${t.status !== "closed" ? `<button data-act="snooze" data-id="${t.id}">Snooze</button>` : ""}${t.decisions && t.status !== "closed" ? `<button data-act="setaside" data-id="${t.id}">Not now</button>` : ""}
   ${t.status === "closed" ? `<button data-act="reopen" data-id="${t.id}">Reopen</button>` : `<button data-act="floor" data-id="${t.id}">${t.floor ? "Turn up" : "Turn down"}</button>`}
   ${t.status !== "closed" || t.needs === "unread" ? `<button class="close" data-act="close" data-id="${t.id}">Close</button>` : ""}</div>`;
 async function swipeAct(t, act) {
@@ -488,6 +489,7 @@ async function swipeAct(t, act) {
       toast(t.decisions ? `Closed, with ${needText({needs: "decision", decisions: t.decisions})} still open` : "Closed",
         async () => { try { await post("reopen", {read_upto: r.was, keep_closed: t.status === "closed"}, "Undo close"); } catch (e) { toast(e.message); } home(); });
     } else if (act === "floor") { await post("floor", {floor: t.floor ? null : "fyi"}, "Turn down"); toast(t.floor ? "Turned back up" : "Turned down: no more alerts from it"); }
+    else if (act === "pin") { await post("pin", {on: !t.pinned}, "Pin"); toast(t.pinned ? "Unpinned" : "Pinned to the top"); }
     else if (act === "snooze") return snoozeSheet(t);
     else if (act === "setaside") { await post("setaside", {all: true}, "Not now"); toast("Set aside: Claude carries on without it"); }
     else { await post("reopen", {}, "Reopen"); toast("Reopened"); }
@@ -691,7 +693,7 @@ const lastLine = t => t.last ? `${t.last_author === "me" ? "You: " : ""}${esc(un
 const hitLine = t => { const m = t.match, cut = homeQ.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
   return `<span class="last hit">${m.hits > 1 ? `<b>${m.hits} matches</b> · ` : ""}${m.author === "me" ? "You: " : ""}${
     unmark(m.text).split(new RegExp(`(${cut})`, "i")).map((x, i) => i % 2 ? `<mark>${esc(x)}</mark>` : esc(x)).join("")}</span>`; };
-const swipeRow = (t, inner) => `<div class="swipe" data-id="${t.id}">${t.match && homeQ ? inner.replace(/<\/a>\s*$/, hitLine(t) + "</a>") : inner}${swipeActs(t)}</div>`;
+const swipeRow = (t, inner) => `<div class="swipe${t.pinned ? " pinned" : ""}" data-id="${t.id}">${t.match && homeQ ? inner.replace(/<\/a>\s*$/, hitLine(t) + "</a>") : inner}${swipeActs(t)}</div>`;
 const QUIETDAYS = {0:"any time", 1:"1 day", 3:"3 days", 7:"a week", 14:"2 weeks"};
 function quietLine(d) {
   const n = quietRows(d.threads).length;
@@ -876,10 +878,10 @@ async function thread(id, quiet) {
   $("#say").value = draft;
   $("#send").onclick = () => send(); $("#say").oninput = e => { e.target.style.height = "auto"; e.target.style.height = e.target.scrollHeight + "px"; };
   $("#threadmenu").onclick = () => openSheet(`<h2>${esc(t.title)}</h2>${t.chat_url ? `<a class="choice" href="${esc(t.chat_url)}" target="_blank" rel="noopener">Open the Claude chat${icon("next")}</a>` : ""}
-    ${t.status !== "closed" ? `<button class="choice" data-do="snooze">${t.snoozed ? `Snoozed until ${until(t.snoozed)}` : "Snooze"}</button>` : ""}<button class="choice" data-do="floor">${t.floor ? "Turn back up" : "Turn down to FYI"}</button><button class="choice" data-do="deleg">${t.delegation ? "Decisions handed to Claude" : "Hand decisions to Claude"}</button>
+    ${t.status !== "closed" ? `<button class="choice" data-do="pin">${t.pinned ? "Unpin" : "Pin to the top"}</button><button class="choice" data-do="snooze">${t.snoozed ? `Snoozed until ${until(t.snoozed)}` : "Snooze"}</button>` : ""}<button class="choice" data-do="floor">${t.floor ? "Turn back up" : "Turn down to FYI"}</button><button class="choice" data-do="deleg">${t.delegation ? "Decisions handed to Claude" : "Hand decisions to Claude"}</button>
     <button class="choice" data-do="end">${t.status === "closed" ? "Reopen" : "Close thread"}</button>${usageCard(t.usage)}${t.job && !t.chat_url ? `<p class="muted">Claude chat: ${esc(t.job)}</p>` : ""}`, d =>
     d.querySelectorAll("[data-do]").forEach(b => b.onclick = () => { d.close(); const k = b.dataset.do;
-      if (k === "snooze") snoozeSheet(t); else if (k === "floor") act("floor", {floor: t.floor ? null : "fyi"}); else if (k === "deleg") delegForm(t); else act(t.status === "closed" ? "reopen" : "close", {}); }));
+      if (k === "pin") act("pin", {on: !t.pinned}); else if (k === "snooze") snoozeSheet(t); else if (k === "floor") act("floor", {floor: t.floor ? null : "fyi"}); else if (k === "deleg") delegForm(t); else act(t.status === "closed" ? "reopen" : "close", {}); }));
   $("#main").querySelectorAll("[data-choice]").forEach(b => b.onclick = () => choose(+b.dataset.msg, b.dataset.choice));
   $("#main").querySelectorAll("[data-undo]").forEach(b => b.onclick = () => undo(+b.dataset.undo));
   $("#main").querySelectorAll("[data-aside]").forEach(b => b.onclick = () => decisionAct("setaside", +b.dataset.aside, "Set aside: Claude carries on without it"));

@@ -583,6 +583,22 @@ def test_a_snoozed_thread_wakes_on_time_on_top_or_sooner_when_claude_needs_them(
     assert row()["Trousers"]["snoozed"] is None
 
 
+
+def test_a_pinned_thread_stays_on_top_whatever_the_sort_until_unpinned(db, clock):
+    quiet = lambda *_: None
+    a = threads.find_or_create(db, job="A1", title="Oven", pane="concierge:A1")
+    b = threads.find_or_create(db, job="B1", title="Trousers", pane="concierge:B1")
+    threads.post(db, a, "Fyi: ordered", sender=quiet)
+    clock["now"] += timedelta(minutes=1)
+    threads.post(db, b, "Which pair?", urgency="needs", options=["Reiss", "MD"], sender=quiet)
+    order = lambda sort: [t["title"] for t in threads.home(db, sort=sort)]
+    assert order("latest") == order("decisions") == ["Trousers", "Oven"]
+    threads.pin(db, a["id"], True)
+    assert order("latest") == order("decisions") == order("oldest") == ["Oven", "Trousers"]
+    threads.pin(db, a["id"], False)
+    assert order("latest") == ["Trousers", "Oven"]
+
+
 @pytest.mark.parametrize("text, want", [
     ("Oven for Benson: what do I tell him by Sun 6 Dec?", "2026-12-06"),
     ("Today 6–7pm", "2026-12-05"), ("For tomorrow: blue by 22:50", "2026-12-06"),
