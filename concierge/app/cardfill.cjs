@@ -56,6 +56,9 @@ async function type(el, value) {
     await el.click();
     await el.fill("");
     await el.pressSequentially(value, {delay: 40});
+    // A box that kept only part of it (a 2-character year box given "2029") must stop us before pay is pressed.
+    const digits = v => v.replace(/\D/g, "");
+    if (digits(await el.inputValue()) !== digits(value)) throw new Error();
   }
 }
 
@@ -75,7 +78,10 @@ async function main() {
   const number = await find(page, "number"), cvc = await find(page, "cvc");
   if (!number) fail("Couldn't find where the card number goes on this checkout. Pay in the browser instead.");
   if (!cvc) fail("Couldn't find where the security code goes on this checkout. Pay in the browser instead.");
-  const exp = await find(page, "exp"), month = exp ? null : await find(page, "month"), year = exp ? null : await find(page, "year");
+  let exp = await find(page, "exp");
+  // "expiry" also matches a month box named expiryMonth (Pay360, Puffin): that's a split expiry, not a whole one.
+  if (exp && /month|year/i.test(await exp.evaluate(e => `${e.name} ${e.id} ${e.getAttribute("autocomplete")}`))) exp = null;
+  const month = exp ? null : await find(page, "month"), year = exp ? null : await find(page, "year");
   if (!exp && !(month && year)) fail("Couldn't find where the expiry date goes on this checkout. Pay in the browser instead.");
   if (job.check) {  // `concierge pay` offers Type a card only when the form is showing and pay can be pressed
     for (const frame of page.frames())
@@ -93,7 +99,11 @@ async function main() {
     await type(number, card.number);
     // "08/28": masked fields skip the slash they add themselves; a plain 4-character field gets digits only.
     if (exp) await type(exp, `${card.month}${await exp.getAttribute("maxlength") === "4" ? "" : "/"}${card.year.slice(-2)}`);
-    else { await type(month, card.month); await type(year, card.year); }
+    else {
+      await type(month, card.month);
+      const short = +(await year.getAttribute("maxlength")) === 2 || /^yy$/i.test(await year.getAttribute("placeholder") || "");
+      await type(year, short ? card.year.slice(-2) : card.year);
+    }
     await type(cvc, card.cvc);
     if (name) await type(name, card.name);
   } catch { fail("The checkout wouldn't take the card details. Pay in the browser instead."); }
