@@ -169,7 +169,7 @@
   .coach .chip.pick::after { content:"Claude's pick"; margin-left:auto; padding-left:8px; flex:none; font-size:12px; color:var(--accent, var(--blue)) }
   .coach .row.ask { margin-top:8px } .coach .row.ask textarea, .coach .row.ask input { background:var(--card) }
   .coach .ps { display:flex; gap:8px; align-items:center; margin:6px 0 }
-  .coach .ps input[type=text] { flex:1; min-width:0; min-height:40px; border:0; border-radius:12px; background:var(--card); color:inherit; font:inherit; font-size:15px; padding:0 12px }
+  .coach .ps textarea { flex:1; min-width:0; min-height:40px; field-sizing:content; resize:none; border:0; border-radius:12px; background:var(--card); color:inherit; font:inherit; font-size:15px; line-height:1.35; padding:10px 12px }
   .coach .ps input[type=checkbox] { flex:none; width:22px; height:22px; margin:0; accent-color:var(--accent, var(--blue)) }
   .coach .ps .chip { flex:none; min-width:72px; justify-content:center }
   .coach .ps span { flex:1; min-width:0 }
@@ -338,7 +338,7 @@ function coach(t) {
     <div class="row"><button class="ghost" data-skip="needs-breakdown"${off}>Clear enough: break it down</button><button class="ghost" data-skip="ready"${off}>Just do it</button></div>`;
   else if (c.stage === "needs-breakdown") body = (c.propose || []).map((s, i) => `<div class="ps">
       <input type="checkbox" data-keep="${i}" ${s.keep === false ? "" : "checked"} aria-label="Add this one">
-      <input type="text" data-title="${i}" value="${esc(s.title)}" placeholder="Add a subtask" aria-label="Subtask">
+      <textarea data-title="${i}" rows="1" placeholder="Add a subtask" aria-label="Subtask">${esc(s.title)}</textarea>
       <button class="chip" data-who="${i}" aria-pressed="${!!s.claude}">${s.claude ? "Claude" : "Mine"}</button></div>`).join("")
     + `<div class="row"><button class="btn" data-add${off}>Add subtasks</button><button class="ghost" data-skip="ready"${off}>No subtasks</button></div>`;
   else body = per + (c.do ? `<div class="row"><button class="btn" data-do="${id}"${off}>Do it</button><span class="status">Claude does it in the task's thread</span></div>` : "");
@@ -529,7 +529,8 @@ document.addEventListener("contextmenu", e => {
   m.querySelector("button").focus();
 });
 const closeMenu = () => $("#menu")?.remove();
-document.addEventListener("keydown", e => { if (e.key === "Escape") closeMenu(); });
+document.addEventListener("keydown", e => { if (e.key === "Escape") closeMenu();
+  if (e.key === "Enter" && e.target.dataset?.title !== undefined) { e.preventDefault(); e.target.blur(); } });  // a subtask wraps to show it all, but stays one line
 addEventListener("scroll", closeMenu, true);
 document.addEventListener("click", e => {
   if (!e.target.closest("#menu")) closeMenu();
@@ -598,7 +599,7 @@ document.addEventListener("input", e => {
   if (editing && e.target.id === `edit-${editing.id}`) editing.text = e.target.value;
   const c = cards[e.target.closest("[data-coach]")?.dataset.coach]; if (!c) return;  // coach edits survive re-renders
   if (e.target.id.startsWith("own-")) c.own = e.target.value;
-  if (e.target.dataset.title !== undefined) c.propose[+e.target.dataset.title].title = e.target.value;
+  if (e.target.dataset.title !== undefined) c.propose[+e.target.dataset.title].title = e.target.value.replace(/\n/g, " ");
   if (e.target.dataset.keep !== undefined) c.propose[+e.target.dataset.keep].keep = e.target.checked;
 });
 document.addEventListener("change", e => {
