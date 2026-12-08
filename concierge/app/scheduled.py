@@ -77,7 +77,8 @@ def _local(iso: str) -> datetime:
 
 
 # --- making and changing them ------------------------------------------------------------
-def add(db, thread, kind: str, text: str, at: str, *, repeat: str = "once", every: int = 5) -> int:
+def _plan(kind: str, at: str, repeat: str, every: int) -> tuple[str, datetime]:
+    """Checks a rule and gives its HH:MM and first ring."""
     if kind not in KINDS:
         raise ValueError("--kind is alarm or reminder")
     if every < 5:
@@ -94,10 +95,25 @@ def add(db, thread, kind: str, text: str, at: str, *, repeat: str = "once", ever
     else:
         hhmm = parts[0]
         first = next_after(days, hhmm, threads.now())
+    return f"{_hhmm(hhmm):%H:%M}", first
+
+
+def add(db, thread, kind: str, text: str, at: str, *, repeat: str = "once", every: int = 5) -> int:
+    hhmm, first = _plan(kind, at, repeat, every)
     cur = db.execute("INSERT INTO schedules(thread, kind, text, at, repeat, every, next, created) VALUES (?,?,?,?,?,?,?,?)",
-                     (thread["id"], kind, text.strip(), f"{_hhmm(hhmm):%H:%M}", repeat.strip().lower(), every,
+                     (thread["id"], kind, text.strip(), hhmm, repeat.strip().lower(), every,
                       threads._iso(first), threads._iso(threads.now())))
     return cur.lastrowid
+
+
+def edit(db, sid: int, *, kind: str, text: str, at: str, repeat: str) -> None:
+    """From the page: a new time, repeat, kind or wording. A paused one stays paused."""
+    s = get(db, sid)
+    if not text.strip():
+        raise ValueError("it needs some words")
+    hhmm, first = _plan(kind, at, repeat, int(s["every"]))
+    db.execute("UPDATE schedules SET kind=?, text=?, at=?, repeat=?, next=? WHERE id=?",
+               (kind, text.strip(), hhmm, repeat.strip().lower(), threads._iso(first), sid))
 
 
 def get(db, sid: int):
@@ -183,7 +199,7 @@ _DEFS = r"""import glob, json, os, yaml
 out = {}
 for f in glob.glob('definitions/*/*.yaml'):
     d = yaml.safe_load(open(f)) or {}
-    out[os.path.basename(os.path.dirname(f)) + '/' + str(d.get('name'))] = {'trigger': d.get('trigger') or {}, 'about': d.get('description') or ''}
+    out[os.path.basename(os.path.dirname(f)) + '/' + str(d.get('name'))] = {'trigger': d.get('trigger') or {}, 'about': d.get('description') or '', 'defined': True}
 print(json.dumps(out, default=str))"""
 
 _wst: dict = {"at": 0.0, "items": None, "error": None}
@@ -203,6 +219,24 @@ def _trigger(tr: dict) -> str:
     if tr.get("logon"):
         return "At sign-in"
     return "On a trigger"
+
+
+def _minutes(every) -> int | None:
+    m = re.fullmatch(r"PT(?:(\d+)H)?(?:(\d+)M)?", str(every or ""))
+    return int(m.group(1) or 0) * 60 + int(m.group(2) or 0) if m else None
+
+
+# The namespaces whose folder name says nothing on a phone.
+NAMES = {"yar": "YNAB reconcile", "ticktick": "TickTick", "fiveam-club": "5am Club", "insta-watch": "Instagram watch"}
+
+
+def _title(ns: str, name: str) -> str:
+    """inbox-brief/Afternoon -> Inbox brief · Afternoon. A time baked into a name (Apply 2100) goes: the
+    trigger says when it really runs, and the two disagree once it's moved."""
+    words = re.sub(r"(?<=[a-z])(?=[A-Z0-9])", " ", name)
+    words = re.sub(r"\s*\b\d{4}$", "", words).strip() or words
+    words = re.sub(r"\bSda\b", "SDA", words)
+    return f"{NAMES.get(ns) or ns.replace('-', ' ').capitalize()} · {words}"
 
 
 def _when(v) -> str | None:
@@ -226,20 +260,36 @@ def refresh_wst(run=subprocess.run) -> None:
             d = defs.get(key, {})
             res = x.get("result")
             last = _when(x.get("last"))
+            tr = d.get("trigger") or {}
+            every = _minutes(tr.get("every"))
             items.append({
-                "src": "wst", "id": key, "kind": "workflow", "text": f"{x['ns']} · {re.sub(r'(?<=[a-z])(?=[A-Z0-9])', ' ', x['name'])}",
-                "about": " ".join(str(d.get("about", "")).split())[:300],
-                "when": _trigger(d.get("trigger") or {}), "next": None if x["state"] == "Disabled" else _when(x.get("next")),
+                "src": "wst", "id": key, "kind": "workflow", "text": _title(x["ns"], x["name"]), "group": x["ns"],
+                "about": " ".join(str(d.get("about", "")).split())[:600], "trigger": tr,
+                "frequent": every is not None and every <= 60,
+                "when": _trigger(tr), "next": None if x["state"] == "Disabled" else _when(x.get("next")),
                 "last": last, "ok": None if not last else (res in OK_CODES),
                 "result": res, "paused": x["state"] == "Disabled", "running": x["state"] == "Running",
                 "housekeeping": x["ns"] in HOUSEKEEPING or bool(SERVICE.search(x["name"])),
-                "can": ["resume"] if x["state"] == "Disabled" else ["pause"],
+                "can": (["resume"] if x["state"] == "Disabled" else ["pause"])
+                + (["edit"] if d.get("defined") and not tr.get("logon") else []),
             })
         with _wst_lock:
             _wst.update(at=_time.time(), items=items, error=None)
     except Exception as exc:  # noqa: BLE001 - the page says why the list is missing
         with _wst_lock:
             _wst.update(at=_time.time(), error=f"{type(exc).__name__}: {exc}")
+
+
+def wst_retime(key: str, trigger: dict, run=subprocess.run) -> None:
+    """Written to the task's YAML by wst (`retime`), then applied, so the definition stays the truth."""
+    if not re.fullmatch(r"[\w.-]+/[\w.-]+", key):
+        raise ValueError("not a task")
+    r = run([str(WST / ".venv/bin/python"), "-m", "wst.sync", "retime", key, json.dumps(trigger)],
+            capture_output=True, text=True, timeout=90, cwd=WST)
+    if r.returncode:
+        err = (r.stderr or r.stdout).strip()
+        raise ValueError(err.splitlines()[-1][-300:] if "ValueError" in err else err[-300:])
+    refresh_wst(run)
 
 
 def wst_toggle(key: str, paused: bool, run=subprocess.run) -> None:
@@ -264,7 +314,9 @@ def listing(db) -> dict:
                       "when": describe(s["repeat"], s["at"], s["next"]), "next": None if s["paused"] else s["next"],
                       "last": s["last"], "paused": bool(s["paused"]), "ringing": bool(ringing),
                       "thread": s["thread"], "thread_title": s["title"],
-                      "can": ["resume" if s["paused"] else "pause", "delete"]})
+                      "rule": {"kind": s["kind"], "at": s["at"], "repeat": s["repeat"],
+                               "date": f"{_local(s['next']):%Y-%m-%d}" if s["next"] else None},
+                      "can": ["resume" if s["paused"] else "pause", "edit", "delete"]})
     owned = {r[0] for r in db.execute("SELECT last_msg FROM schedules WHERE last_msg IS NOT NULL")}
     for m in db.execute("SELECT m.*, th.title FROM messages m JOIN threads th ON th.id=m.thread WHERE m.every IS NOT NULL "
                         "AND m.answer IS NULL AND th.status='open' ORDER BY m.id").fetchall():
@@ -279,8 +331,8 @@ def listing(db) -> dict:
     for i, e in enumerate(later.load()):
         if not e.get("fired"):
             items.append({"src": "later", "id": i, "kind": "later", "text": e["title"], "about": e["brief"][:300],
-                          "when": "Once, as a new job", "next": threads._iso(datetime.fromisoformat(e["when"])),
-                          "can": ["delete"]})
+                          "when": "Once, Claude picks it up as a new job",
+                          "next": threads._iso(datetime.fromisoformat(e["when"])), "can": ["edit", "delete"]})
     items += _practice()
     with _wst_lock:
         wst, err, at = list(_wst["items"] or []), _wst["error"], _wst["at"]
@@ -305,22 +357,33 @@ def _practice() -> list[dict]:
              "link": f"{config.SETTINGS.app.base_url}/practice", "can": []}]
 
 
-def act(db, src: str, ident: str, action: str) -> None:
+def act(db, src: str, ident: str, action: str, fields: dict | None = None) -> None:
+    f = fields or {}
     if src == "schedule":
         {"pause": lambda: pause(db, int(ident), True), "resume": lambda: pause(db, int(ident), False),
-         "delete": lambda: delete(db, int(ident))}[action]()
+         "delete": lambda: delete(db, int(ident)),
+         "edit": lambda: edit(db, int(ident), kind=str(f.get("kind", "")), text=str(f.get("text", "")),
+                              at=str(f.get("at", "")), repeat=str(f.get("repeat", "")))}[action]()
     elif src == "card" and action == "delete":
         threads.withdraw(db, int(ident), "stopped from the Scheduled page")
-    elif src == "later" and action == "delete":
+    elif src == "later" and action in ("delete", "edit"):
         from concierge.jobs import later
 
         entries = later.load()
         if not 0 <= int(ident) < len(entries) or entries[int(ident)].get("fired"):
             raise KeyError("that one has gone")
-        del entries[int(ident)]
+        if action == "edit":
+            when = later.parse_when(str(f.get("when", "")))  # the page sends local time, no offset
+            if when <= threads.now():
+                raise ValueError("pick a time that hasn't passed")
+            entries[int(ident)]["when"] = when.isoformat()
+        else:
+            del entries[int(ident)]
         later.save(entries)
     elif src == "wst" and action in ("pause", "resume"):
         wst_toggle(ident, action == "pause")
+    elif src == "wst" and action == "edit":
+        wst_retime(ident, f.get("trigger") or {})
     else:
         raise ValueError(f"can't {action} that")
 
@@ -362,7 +425,7 @@ def api_get() -> tuple[int, dict]:
 def api_post(body: dict) -> tuple[int, dict]:
     db = threads.connect()
     try:
-        act(db, str(body.get("src", "")), str(body.get("id", "")), str(body.get("action", "")))
+        act(db, str(body.get("src", "")), str(body.get("id", "")), str(body.get("action", "")), body.get("fields"))
         return 200, {"ok": True, **listing(db)}
     except (KeyError, ValueError) as exc:
         return 400, {"ok": False, "error": str(exc).strip("'")}

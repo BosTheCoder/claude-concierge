@@ -5,9 +5,11 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#14161a">
 <title>Scheduled</title>
-<!-- Everything Claude was asked to do repeatedly or later, soonest first (scheduled.py): alarms and reminders
-     (they ring through glance), later jobs, the Practice reminder, and workflows from Task Scheduler (wst).
-     Machine upkeep is folded at the bottom. Tap a row for what it is, its thread, and Pause / Delete. -->
+<!-- Everything Claude was asked to do repeatedly or later (scheduled.py): alarms and reminders (they ring through
+     glance), Claude's later checks, the Practice reminder, and workflows from Task Scheduler (wst).
+     Coming up is the day by day agenda of what's his; anything that runs every hour or more often is folded at the
+     bottom, and paused ones and machine upkeep sit behind their own chips. Tap a row for what it is, its thread, and
+     Change time / Pause / Delete. -->
 <style>
   :root { --bg:#fff; --fg:#1d2024; --muted:#5d636b; --card:#f3f4f6; --line:#e3e5e8; --accent:#2f6fde;
     --bad:#c0392b; --ok:#1e8449; --alarm:#b9770e; color-scheme:light }
@@ -15,51 +17,91 @@
     --accent:#6c9cf0; --bad:#ff7b6e; --ok:#5fd18a; --alarm:#f0b45a; color-scheme:dark } }
   * { box-sizing:border-box }
   html, body { margin:0; background:var(--bg); color:var(--fg); font:16px/1.45 system-ui, -apple-system, sans-serif }
-  header { position:sticky; top:0; z-index:5; display:flex; align-items:center; gap:8px;
-    padding:calc(env(safe-area-inset-top) + 10px) 16px 10px; background:var(--bg); border-bottom:1px solid var(--line) }
+  header { position:sticky; top:0; z-index:5; padding:calc(env(safe-area-inset-top) + 10px) 16px 0; background:var(--bg);
+    border-bottom:1px solid var(--line) }
+  .top { display:flex; align-items:center; gap:10px; max-width:640px; margin:0 auto }
   header h1 { margin:0; font-size:22px; flex:1 }
-  .chip { font-size:14px; color:var(--muted) }
-  main { max-width:640px; margin:0 auto; padding:8px 16px calc(var(--appbar, 0px) + 150px) }
-  h2 { font-size:14px; font-weight:650; color:var(--muted); text-transform:uppercase; letter-spacing:.04em; margin:22px 0 4px }
+  #q { width:46%; max-width:220px; min-height:38px; padding:0 12px; border-radius:10px; border:1px solid var(--line);
+    background:var(--card); color:inherit; font:inherit; font-size:15px }
+  .chips { display:flex; gap:6px; overflow-x:auto; padding:10px 0; scrollbar-width:none; max-width:640px; margin:0 auto }
+  .chips::-webkit-scrollbar { display:none }
+  .chips button { border:0; background:var(--card); color:inherit; border-radius:99px; padding:7px 13px; font:inherit;
+    font-size:15px; white-space:nowrap; cursor:pointer }
+  .chips button.on { background:var(--fg); color:var(--bg) }
+  .chips button.red { color:var(--bad); font-weight:650 } .chips button.red.on { background:var(--bad); color:#fff }
+  .chips .c { opacity:.65; margin-left:4px; font-variant-numeric:tabular-nums }
+  main { max-width:640px; margin:0 auto; padding:0 16px calc(var(--appbar, 0px) + 150px) }
+  h2 { font-size:13px; font-weight:650; color:var(--muted); text-transform:uppercase; letter-spacing:.05em; margin:22px 0 2px }
+  h2.alert { color:var(--bad) }
   .row { border-bottom:1px solid var(--line) }
-  .row > summary { list-style:none; display:grid; grid-template-columns:1fr auto; gap:2px 12px; padding:12px 0; cursor:pointer }
+  .row > summary { list-style:none; display:grid; grid-template-columns:24px 1fr auto; gap:1px 10px; padding:11px 0;
+    cursor:pointer; align-items:baseline }
   .row > summary::-webkit-details-marker { display:none }
-  .t { font-weight:600; overflow-wrap:anywhere }
-  .n { text-align:right; white-space:nowrap; font-variant-numeric:tabular-nums }
-  .w, .l { font-size:14px; color:var(--muted) }
-  .l { text-align:right; white-space:nowrap }
-  .k { font-size:12px; font-weight:700; text-transform:uppercase; letter-spacing:.04em; margin-right:6px; color:var(--muted) }
-  .k.alarm { color:var(--alarm) } .k.reminder { color:var(--accent) }
-  .ok { color:var(--ok) } .bad { color:var(--bad) } .ring { color:var(--alarm); font-weight:600 }
-  .more { padding:0 0 14px; font-size:15px }
-  .more p { margin:0 0 10px; color:var(--muted); overflow-wrap:anywhere }
+  .i { grid-row:span 2; font-size:17px; line-height:1.3; text-align:center }
+  .t { font-weight:600; overflow-wrap:anywhere; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden }
+  .row[open] .t { -webkit-line-clamp:unset }
+  .n { text-align:right; white-space:nowrap; font-variant-numeric:tabular-nums; font-weight:600 }
+  .w { grid-column:2 / span 2; font-size:14px; color:var(--muted) }
+  .paused .t, .paused .n { opacity:.55 }
+  .ok { color:var(--ok) } .bad { color:var(--bad); font-weight:600 } .ring { color:var(--alarm); font-weight:650 }
+  .more { padding:0 0 14px 34px; font-size:15px }
+  .more p { margin:0 0 8px; color:var(--muted); overflow-wrap:anywhere }
   .more a { color:var(--accent) }
-  .acts { display:flex; gap:8px; margin-top:8px }
-  .acts button { min-height:44px; padding:0 18px; border-radius:12px; border:1px solid var(--line); background:var(--card);
+  .acts { display:flex; flex-wrap:wrap; gap:8px; margin-top:10px }
+  .acts button, .ed button { min-height:44px; padding:0 16px; border-radius:12px; border:1px solid var(--line); background:var(--card);
     color:inherit; font:inherit; font-weight:600; cursor:pointer }
   .acts button.del { color:var(--bad) } .acts button.sure { background:var(--bad); color:#fff; border-color:var(--bad) }
-  .acts button:disabled { opacity:.5 }
-  details.fold > summary { padding:14px 0; color:var(--muted); cursor:pointer; font-weight:600 }
+  .acts button:disabled, .ed button:disabled { opacity:.5 }
+  .ed { margin:10px 0 0; padding:12px; border-radius:14px; background:var(--card); display:grid; gap:10px }
+  .ed label { display:grid; gap:4px; font-size:13px; color:var(--muted); font-weight:600 }
+  .ed input, .ed select, .ed textarea { min-height:42px; padding:6px 10px; border-radius:10px; border:1px solid var(--line);
+    background:var(--bg); color:var(--fg); font:inherit; font-size:16px; min-width:0; width:100%; box-sizing:border-box }
+  .ed .line { display:flex; gap:8px; flex-wrap:wrap } .ed .line > * { flex:1; min-width:120px }
+  .days { display:flex; gap:4px } .days button { flex:1; min-width:0; padding:0; min-height:40px; border-radius:10px; font-size:14px }
+  .days button.on, .seg button.on { background:var(--accent); color:#fff; border-color:var(--accent) }
+  .seg { display:flex; gap:6px } .seg button { flex:1 }
+  .ed .save { background:var(--accent); color:#fff; border-color:var(--accent) }
+  details.fold { margin-top:8px } details.fold > summary { padding:14px 0; color:var(--muted); cursor:pointer; font-weight:600 }
   .note { color:var(--muted); font-size:14px; margin:12px 0 }
   .err { color:var(--bad) }
-  .empty { color:var(--muted); padding:12px 0 }
+  .empty { color:var(--muted); padding:18px 0 }
+  [hidden] { display:none !important }
 </style>
 <script src="/claude/appbar.js" defer></script>
 <script src="/claude/claude.js" defer></script>
 </head>
 <body>
-<header><h1>Scheduled</h1><span class="chip" id="count"></span></header>
+<header>
+  <div class="top"><h1>Scheduled</h1><input id="q" type="search" placeholder="Search" aria-label="Search"></div>
+  <nav class="chips" id="chips"></nav>
+</header>
 <main id="main"><p class="note">Loading…</p></main>
 <script>
 const API = "/claude/api/scheduled", $ = id => document.getElementById(id);
-const KIND = {alarm: "Alarm", reminder: "Reminder", workflow: "Workflow", later: "Later"};
+const ICON = {alarm: "⏰", reminder: "🔔", workflow: "⚙️", later: "🤖"};
+const NAME = {alarm: "Alarm", reminder: "Reminder", workflow: "Workflow", later: "Claude checks in"};
+const DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;"}[c]));
 const open = new Set();  // rows left open survive a refresh
+let data = null, view = localStorage.getItem("scheduled.view") || "soon", editing = false;
 
-function when(iso) {
+// --- what each chip shows -------------------------------------------------------------------
+const failed = x => x.kind === "workflow" && x.last && !x.ok && !x.paused;
+const mine = x => !x.housekeeping;
+const VIEWS = {
+  soon: {name: "Coming up", has: x => mine(x) && !x.paused},
+  pings: {name: "Reminders", has: x => x.kind !== "workflow" && !x.paused},
+  flows: {name: "Workflows", has: x => x.kind === "workflow" && mine(x)},
+  failing: {name: "Failing", has: x => failed(x), red: true},
+  paused: {name: "Paused", has: x => x.paused},
+  upkeep: {name: "Machine", has: x => x.housekeeping},
+};
+
+function when(iso, timeOnly) {
   if (!iso) return "";
   const d = new Date(iso), now = new Date(), day = 864e5;
   const t = d.toLocaleTimeString("en-GB", {hour: "2-digit", minute: "2-digit"});
+  if (timeOnly) return t;
   const days = Math.round((new Date(d).setHours(0, 0, 0, 0) - new Date(now).setHours(0, 0, 0, 0)) / day);
   if (days === 0) return `Today ${t}`;
   if (days === 1) return `Tomorrow ${t}`;
@@ -68,67 +110,237 @@ function when(iso) {
   return `${d.toLocaleDateString("en-GB", opts)} ${t}`;
 }
 
-function last(x) {
-  if (x.running) return `<span class="ring">Running</span>`;
-  if (x.ringing) return `<span class="ring">Ringing</span>`;
-  if (x.kind === "workflow") {
-    if (!x.last) return "Never run";
-    return x.ok ? `<span class="ok">✓</span> ${when(x.last)}` : `<span class="bad">✗ failed</span> ${when(x.last)}`;
-  }
-  return x.last ? `Rang ${when(x.last)}` : "";
+function dayLabel(iso) {
+  const d = new Date(iso), days = Math.round((new Date(d).setHours(0, 0, 0, 0) - new Date().setHours(0, 0, 0, 0)) / 864e5);
+  if (days <= 0) return "Today";
+  if (days === 1) return "Tomorrow";
+  return d.toLocaleDateString("en-GB", {weekday: "long", day: "numeric", month: "short"});
 }
 
-function row(x) {
+// --- a row ------------------------------------------------------------------------------------
+// Under a day heading with the time on the right, "Daily 15:00" only needs to say "Every day".
+function cadence(x, timeOnly) {
+  if (x.src === "later") return "Once";
+  if (x.src === "schedule" && x.rule?.repeat === "once") return "Once";
+  const m = /^(.*?),? ?(\d\d:\d\d)$/.exec(x.when || "");
+  if (!timeOnly || !m || !x.next || when(x.next, true) !== m[2]) return esc(x.when);
+  return m[1] === "Daily" ? "Every day" : /^(Weekdays|Weekends)$/.test(m[1]) ? m[1] : `Every ${esc(m[1])}`;
+}
+
+function sub(x, timeOnly) {
+  const bits = [cadence(x, timeOnly)];
+  if (x.paused) bits.push("paused");
+  if (failed(x)) bits.push(`<span class="bad">last run failed</span>`);
+  if (x.running) bits.push(`<span class="ring">running now</span>`);
+  if (x.kind === "later") bits.unshift("Claude checks in");
+  return bits.join(" · ");
+}
+
+function right(x, timeOnly) {
+  if (x.ringing) return `<span class="ring">Ringing</span>`;
+  if (x.paused) return "Off";
+  return when(x.next, timeOnly);
+}
+
+function facts(x) {
+  const out = [];
+  if (x.next && !x.paused) out.push(`Next: ${when(x.next)}`);
+  if (x.kind === "workflow") out.push(!x.last ? "Never run" : `Last ran ${when(x.last)} ${x.ok ? `<span class="ok">✓</span>` : `<span class="bad">✗ code ${esc(x.result)}</span>`}`);
+  else if (x.last) out.push(`Last rang ${when(x.last)}`);
+  return out.length ? `<p>${out.join(" · ")}</p>` : "";
+}
+
+function row(x, timeOnly, inGroup) {
+  const title = inGroup && x.text.startsWith(inGroup + " · ") ? x.text.slice(inGroup.length + 3) : x.text;
   const key = `${x.src}:${x.id}`;
-  const acts = (x.can || []).map(a => `<button data-a="${a}" class="${a === "delete" ? "del" : ""}">${x.src === "card" && a === "delete" ? "Stop" : a[0].toUpperCase() + a.slice(1)}</button>`).join("");
-  const thread = x.thread ? `<p>In <a href="/claude/app${x.decision ? `?d=${x.decision}` : ""}#t=${x.thread}">${esc(x.thread_title)}</a></p>` : "";
+  const label = a => a === "edit" ? "Change time" : x.src === "card" && a === "delete" ? "Stop" : a[0].toUpperCase() + a.slice(1);
+  const acts = (x.can || []).map(a => `<button data-a="${a}" class="${a === "delete" ? "del" : ""}">${label(a)}</button>`).join("");
+  const thread = x.thread ? `<p>From <a href="/claude/app${x.decision ? `?d=${x.decision}` : ""}#t=${x.thread}">${esc(x.thread_title)}</a></p>` : "";
   const link = x.link ? `<p><a href="${esc(x.link)}">Change it in Practice</a></p>` : "";
-  const fail = x.kind === "workflow" && x.last && !x.ok ? `<p class="err">Last run ended with code ${esc(x.result)}.</p>` : "";
-  const why = x.src === "wst" ? `<p>Pause or resume is saved in its Task Scheduler definition. To delete it, ask Claude.</p>` : "";
-  return `<details class="row" data-key="${esc(key)}" data-src="${esc(x.src)}" data-id="${esc(x.id)}"${open.has(key) ? " open" : ""}>
-    <summary><span class="t"><span class="k ${esc(x.kind)}">${KIND[x.kind] || esc(x.kind)}</span>${esc(x.text)}</span>
-      <span class="n">${x.paused ? "Paused" : when(x.next)}</span>
-      <span class="w">${esc(x.when)}</span><span class="l">${last(x)}</span></summary>
-    <div class="more">${x.about ? `<p>${esc(x.about)}</p>` : ""}${thread}${link}${fail}${why}<div class="acts">${acts}</div></div>
+  const fixed = x.src === "wst" && !(x.can || []).includes("edit")
+    ? `<p>${x.trigger?.logon ? "Starts when the PC signs in." : "Not in the workflow definitions, so its time can't be changed here."}</p>` : "";
+  return `<details class="row${x.paused ? " paused" : ""}" data-key="${esc(key)}" data-src="${esc(x.src)}" data-id="${esc(x.id)}"${open.has(key) ? " open" : ""}>
+    <summary><span class="i" title="${NAME[x.kind] || ""}">${ICON[x.kind] || "•"}</span><span class="t">${esc(title)}</span>
+      <span class="n">${right(x, timeOnly)}</span><span class="w">${sub(x, timeOnly)}</span></summary>
+    <div class="more">${x.about ? `<p>${esc(x.about)}</p>` : ""}${facts(x)}${thread}${link}${fixed}<div class="acts">${acts}</div></div>
   </details>`;
 }
 
-function section(title, items) {
-  return items.length ? `<h2>${title}</h2>${items.map(row).join("")}` : "";
+const section = (title, items, timeOnly, cls = "", inGroup) => items.length
+  ? `<h2 class="${cls}">${esc(title)}</h2>${items.map(x => row(x, timeOnly, inGroup)).join("")}` : "";
+const fold = (key, title, items) => items.length
+  ? `<details class="fold" data-key="${key}"${open.has(key) ? " open" : ""}><summary>${title} (${items.length})</summary>${items.map(x => row(x)).join("")}</details>` : "";
+
+function byDay(items) {
+  const groups = new Map(), loose = [];
+  for (const x of items) {
+    if (!x.next) { loose.push(x); continue; }
+    const k = dayLabel(x.next);
+    groups.has(k) || groups.set(k, []);
+    groups.get(k).push(x);
+  }
+  return [...groups].map(([k, xs]) => section(k, xs, true)).join("") + section("No set time", loose);
 }
 
-function render(d) {
-  const mine = d.items.filter(x => !x.housekeeping), upkeep = d.items.filter(x => x.housekeeping);
-  const live = mine.filter(x => !x.paused), paused = mine.filter(x => x.paused);
-  const ringing = live.filter(x => x.ringing);
-  $("count").textContent = `${live.length} active`;
-  $("main").innerHTML =
-    section("Ringing now", ringing) +
-    section("Coming up", live.filter(x => !x.ringing)) +
-    section("Paused", paused) +
-    (d.wst_loading ? `<p class="note">Fetching workflows from Task Scheduler…</p>` : "") +
-    (d.wst_error ? `<p class="note err">Couldn't read Task Scheduler: ${esc(d.wst_error)}</p>` : "") +
-    (upkeep.length ? `<details class="fold"${open.has("fold") ? " open" : ""} data-key="fold"><summary>Machine upkeep (${upkeep.length})</summary>${upkeep.map(row).join("")}</details>` : "") +
-    (mine.length ? "" : `<p class="empty">Nothing scheduled.</p>`);
-  if (d.wst_loading) setTimeout(load, 2500);
+function byProject(items) {
+  const groups = new Map();
+  for (const x of items) {
+    const k = x.text.split(" · ")[0];
+    groups.has(k) || groups.set(k, []);
+    groups.get(k).push(x);
+  }
+  return [...groups].sort((a, b) => a[0].localeCompare(b[0])).map(([k, xs]) => section(k, xs, false, "", k)).join("");
+}
+
+// --- the page ---------------------------------------------------------------------------------
+function render() {
+  if (!data) return;
+  const q = $("q").value.trim().toLowerCase();
+  const hit = x => !q || `${x.text} ${x.about || ""} ${x.when} ${x.group || ""} ${x.thread_title || ""}`.toLowerCase().includes(q);
+  const all = data.items.filter(hit);
+  $("chips").innerHTML = Object.entries(VIEWS).map(([k, v]) => {
+    const n = all.filter(v.has).length;
+    if (v.red && !n && view !== k) return "";
+    return `<button data-v="${k}" class="${view === k ? "on" : ""} ${v.red ? "red" : ""}">${v.name}<span class="c">${n}</span></button>`;
+  }).join("");
+  const items = all.filter(VIEWS[view].has);
+  let html = "";
+  if (view === "soon") {
+    const ringing = items.filter(x => x.ringing), bad = items.filter(x => failed(x) && !x.ringing);
+    const rest = items.filter(x => !x.ringing && !failed(x));
+    html = section("Ringing now", ringing, false, "alert") + section("Last run failed", bad, false, "alert") +
+      byDay(rest.filter(x => !x.frequent)) +
+      fold("frequent", "Runs all day, every hour or more often", rest.filter(x => x.frequent));
+  } else if (view === "flows") {
+    html = byProject(items);
+  } else {
+    html = byDay(items);
+  }
+  if (data.wst_loading) html += `<p class="note">Fetching workflows from Task Scheduler…</p>`;
+  if (data.wst_error) html += `<p class="note err">Couldn't read Task Scheduler: ${esc(data.wst_error)}</p>`;
+  $("main").innerHTML = html || `<p class="empty">${q ? "Nothing matches." : "Nothing here."}</p>`;
 }
 
 async function load() {
+  if (editing) return;  // a refresh would wipe a half-made change
   try {
     const r = await fetch(API);
-    render(await r.json());
+    data = await r.json();
+    render();
+    if (data.wst_loading) setTimeout(load, 2500);
   } catch (e) { $("main").innerHTML = `<p class="note err">Couldn't load: ${esc(e.message)}</p>`; }
 }
+
+$("chips").addEventListener("click", e => {
+  const b = e.target.closest("button[data-v]");
+  if (!b) return;
+  view = b.dataset.v; localStorage.setItem("scheduled.view", view);
+  render(); scrollTo(0, 0);
+});
+$("q").addEventListener("input", render);
 
 document.addEventListener("toggle", e => {
   const k = e.target.dataset?.key;
   if (k) e.target.open ? open.add(k) : open.delete(k);
 }, true);
 
+// --- changing when it runs ---------------------------------------------------------------------
+const find = r => data.items.find(x => `${x.src}:${x.id}` === r.dataset.key);
+const dayButtons = on => `<div class="days">${DAYS.map(d => `<button type="button" data-day="${d}" class="${on.includes(d) ? "on" : ""}">${d.slice(0, 2)}</button>`).join("")}</div>`;
+const localIso = iso => { const d = new Date(iso); d.setMinutes(d.getMinutes() - d.getTimezoneOffset()); return d.toISOString().slice(0, 16); };
+
+function editor(x) {
+  const btns = `<div class="line"><button type="button" class="save" data-e="save">Save</button><button type="button" data-e="cancel">Cancel</button></div>`;
+  if (x.src === "later")
+    return `<div class="ed"><label>When Claude picks it up<input type="datetime-local" name="when" value="${localIso(x.next)}"></label>${btns}</div>`;
+  if (x.src === "schedule") {
+    const r = x.rule, rep = ["once", "daily", "weekdays", "weekends"].includes(r.repeat) ? r.repeat : "days";
+    const on = rep === "days" ? r.repeat.split(",").map(d => d[0].toUpperCase() + d.slice(1, 3)) : [];
+    return `<div class="ed" data-mode="${rep}">
+      <div class="seg">${["reminder", "alarm"].map(k => `<button type="button" data-kind="${k}" class="${r.kind === k ? "on" : ""}">${NAME[k]}</button>`).join("")}</div>
+      <label>What it says<textarea name="text" rows="2">${esc(x.text)}</textarea></label>
+      <label>Repeat<select name="repeat">${[["once", "Once"], ["daily", "Every day"], ["weekdays", "Weekdays"], ["weekends", "Weekends"], ["days", "Some days"]]
+        .map(([v, n]) => `<option value="${v}"${rep === v ? " selected" : ""}>${n}</option>`).join("")}</select></label>
+      <div data-when="days">${dayButtons(on)}</div>
+      <div class="line"><label data-when="once">Day<input type="date" name="date" value="${esc(r.date || "")}"></label>
+        <label>Time<input type="time" name="at" value="${esc(r.at)}"></label></div>
+      <p class="note">An alarm rings through quiet hours and the Sabbath; a reminder waits for 08:00.</p>${btns}</div>`;
+  }
+  const t = x.trigger || {}, mode = t.weekly ? "days" : t.every ? "every" : "daily";
+  const mins = (() => { const m = /PT(?:(\d+)H)?(?:(\d+)M)?/.exec(t.every || ""); return m ? (+m[1] || 0) * 60 + (+m[2] || 0) : 60; })();
+  const unit = mins % 60 === 0 ? "h" : "m";
+  return `<div class="ed" data-mode="${mode}">
+    <label>How often<select name="repeat">${[["daily", "Every day"], ["days", "Some days"], ["every", "Every few minutes or hours"]]
+      .map(([v, n]) => `<option value="${v}"${mode === v ? " selected" : ""}>${n}</option>`).join("")}</select></label>
+    <div data-when="days">${dayButtons(t.weekly?.days || [])}</div>
+    <label data-when="daily days">Time<input type="time" name="at" value="${esc(t.daily || t.weekly?.time || "09:00")}"></label>
+    <div class="line" data-when="every"><label>Every<input type="number" name="n" min="1" value="${unit === "h" ? mins / 60 : mins}"></label>
+      <label>&nbsp;<select name="unit"><option value="m"${unit === "m" ? " selected" : ""}>minutes</option><option value="h"${unit === "h" ? " selected" : ""}>hours</option></select></label></div>
+    <p class="note">Saved in its workflow definition and applied to Task Scheduler.</p>${btns}</div>`;
+}
+
+function showMode(ed) {
+  const m = ed.querySelector("select[name=repeat]")?.value || "";
+  ed.dataset.mode = m;
+  ed.querySelectorAll("[data-when]").forEach(el => el.hidden = !el.dataset.when.split(" ").includes(m));
+}
+
+function fields(x, ed) {
+  const v = n => ed.querySelector(`[name=${n}]`)?.value || "";
+  const days = [...ed.querySelectorAll(".days button.on")].map(b => b.dataset.day);
+  const m = ed.dataset.mode;
+  if (x.src === "later") return {when: v("when")};
+  if (m === "days" && !days.length) throw new Error("Pick at least one day");
+  if (x.src === "schedule")
+    return {kind: ed.querySelector("[data-kind].on").dataset.kind, text: v("text"),
+      repeat: m === "days" ? days.map(d => d.toLowerCase()).join(",") : m, at: m === "once" ? `${v("date")} ${v("at")}` : v("at")};
+  if (m === "every") {
+    const n = parseInt(v("n"), 10);
+    if (!(n > 0)) throw new Error("How often is a number");
+    return {trigger: {every: v("unit") === "h" ? `PT${n}H` : `PT${n}M`}};
+  }
+  return {trigger: m === "days" ? {weekly: {days, time: v("at")}} : {daily: v("at")}};
+}
+
+async function post(r, action, extra) {
+  const res = await fetch(API, {method: "POST", headers: {"Content-Type": "application/json"},
+    body: JSON.stringify({src: r.dataset.src, id: r.dataset.id, action, ...extra})});
+  const d = await res.json();
+  if (!d.ok) throw new Error(d.error || res.status);
+  editing = false; data = d; render();
+}
+
+const oops = (r, err) => { r.querySelector(".more .err")?.remove(); r.querySelector(".more").insertAdjacentHTML("beforeend", `<p class="err">${esc(err.message)}</p>`); };
+
+$("main").addEventListener("change", e => { const ed = e.target.closest(".ed"); if (ed && e.target.name === "repeat") showMode(ed); });
+
 $("main").addEventListener("click", async e => {
+  const r = e.target.closest(".row");
+  const toggle = e.target.closest(".days button, .seg button");
+  if (toggle) {
+    if (toggle.dataset.kind) toggle.parentNode.querySelectorAll("button").forEach(b => b.classList.toggle("on", b === toggle));
+    else toggle.classList.toggle("on");
+    return;
+  }
+  const eb = e.target.closest("button[data-e]");
+  if (eb) {
+    const ed = eb.closest(".ed");
+    if (eb.dataset.e === "cancel") { ed.remove(); r.querySelector(".acts").hidden = false; editing = false; return; }
+    eb.disabled = true;
+    try { await post(r, "edit", {fields: fields(find(r), ed)}); }
+    catch (err) { eb.disabled = false; oops(r, err); }
+    return;
+  }
   const b = e.target.closest("button[data-a]");
   if (!b) return;
-  const r = b.closest(".row");
+  if (b.dataset.a === "edit") {
+    editing = true;
+    const acts = r.querySelector(".acts");
+    acts.insertAdjacentHTML("beforebegin", editor(find(r)));
+    acts.hidden = true;
+    showMode(r.querySelector(".ed"));
+    return;
+  }
   if (b.dataset.a === "delete" && !b.classList.contains("sure")) {  // a second tap, not a browser dialog
     const was = b.textContent;
     b.classList.add("sure"); b.textContent = `${was} it`;
@@ -136,16 +348,8 @@ $("main").addEventListener("click", async e => {
     return;
   }
   b.disabled = true;
-  try {
-    const res = await fetch(API, {method: "POST", headers: {"Content-Type": "application/json"},
-      body: JSON.stringify({src: r.dataset.src, id: r.dataset.id, action: b.dataset.a})});
-    const d = await res.json();
-    if (!d.ok) throw new Error(d.error || res.status);
-    render(d);
-  } catch (err) {
-    b.disabled = false;
-    r.querySelector(".more").insertAdjacentHTML("beforeend", `<p class="err">${esc(err.message)}</p>`);
-  }
+  try { await post(r, b.dataset.a); }
+  catch (err) { b.disabled = false; oops(r, err); }
 });
 
 // Keys, and the same in the Ctrl+K panel (keys.js): j/k move through the rows, Enter opens one (the browser's own),

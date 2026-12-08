@@ -6,6 +6,9 @@ runs every Sunday at 09:00 and releases whatever is under Unreleased.
 
 ## Unreleased
 
+- **Scheduled is readable again.** It opens on Coming up: your reminders and the workflows that matter, by day, with plain names and "Every day" instead of a raw task name. Anything that runs every hour or more often folds away at the bottom, and machine upkeep, paused and failing items each have their own chip (Failing only shows when something failed). Search finds anything. Workflows are grouped by project.
+- **Change when things happen from Scheduled.** Open an item and tap Change time: a reminder or alarm can change its words, day, time and repeat (once, every day, weekdays, weekends or some days); a workflow can run every day, on some days, or every few minutes or hours; a Claude check-in can move to another time. A workflow's change is saved in its definition and applied to Task Scheduler.
+
 - **Reply to a specific message.** Swipe any message in a thread to the right (or double-click it on a computer) and your next message replies to it: "Replying to" sits above the box, and Claude is told which message you mean. Replying to an ordinary message doesn't take a decision off your list.
 - **Pin a thread to the top.** Swipe a thread left and tap Pin, or use Pin to the top in a thread's menu. Pinned threads show a 📌 and stay above the rest whatever the order, until you unpin them.
 - **Previews are easier to read.** Each one shows the summary and only the newest message, cut at the end of a sentence instead of mid-word, with its line breaks and bullets kept. Who wrote a message sits on its own small line above it, your own words are dimmer, and a bare link shows as its site (docs.google.com ↗) instead of a line of URL. Full previews (Settings) still show the last six messages.
