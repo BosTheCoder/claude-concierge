@@ -654,3 +654,14 @@ def test_search_says_where_a_thread_matched(db, clock):
     assert hit["hits"] == 3
     assert hit["text"].startswith("…") and hit["text"].endswith("…") and "Ziaskia said yes" in hit["text"]
     assert rows["Ziaskia's room"] is None
+
+
+def test_a_reply_to_any_message_names_that_message_and_parks_nothing(db, clock):
+    th = threads.find_or_create(db, job="A1", title="Damp", pane="concierge:A1")
+    note = threads.post(db, th, "Three quotes in: £400, £520, £610.", sender=lambda *_: None)
+    ask = threads.post(db, th, "Book the £400 one?", options=["Yes", "Wait"], sender=lambda *_: None)
+    typed = []
+    threads.say(db, th["id"], "Is the £520 one insured?", about=note, submitter=lambda pane, text: typed.append(text) or None)
+    assert f"message {note}" in typed[0] and "£400, £520" in typed[0]
+    assert [r["id"] for r in threads.open_decisions(db, th["id"])] == [ask]  # a reply to a post leaves the decision be
+    assert f"{ask} (" in typed[0]  # and the job is still reminded what's waiting

@@ -420,27 +420,30 @@ def on_card(card, edited: bool) -> str:
 def say(db, thread_id: int, text: str, *, author: str = "me", about: int | None = None, files=(),
         card=None, edited: bool = False, submitter=None) -> int:
     """Their message: stored as sent, then picked up or failed, never silently lost.
-    `about`: the decision they are asking about, so the job knows which one. `files`: what they attached, saved.
+    `about`: the message they are replying to (a decision they are asking about, or any other message),
+    so the job knows which one. `files`: what they attached, saved.
     `card`: that card's fields as they are on screen (on_card)."""
     thread = db.execute("SELECT * FROM threads WHERE id=?", (thread_id,)).fetchone()
-    ref = ""
+    ref, decision = "", False
     if about is not None:
-        d = db.execute("SELECT text, answer, answered_by FROM messages WHERE id=? AND thread=? AND options IS NOT NULL",
+        d = db.execute("SELECT text, options, answer, answered_by FROM messages WHERE id=? AND thread=?",
                        (about, thread_id)).fetchone()
         if not d:
-            raise KeyError(f"no decision {about} in this thread")
+            raise KeyError(f"no message {about} in this thread")
+        decision = d["options"] is not None
         who = {"me": "they", "claude": "you"}.get(d["answered_by"])
-        ref = (f' Their note on decision {about} ("{d["text"][:200]}", where {who} chose "{d["answer"]}"). '
+        ref = (f' Replying to message {about} ("{d["text"][:200]}"):' if not decision else
+               f' Their note on decision {about} ("{d["text"][:200]}", where {who} chose "{d["answer"]}"). '
                "Take it into account from now on:" if who else f' About decision {about} ("{d["text"][:200]}"):')
     shown = f"Re: “{d['text'][:60]}…”\n{text}" if about is not None else text
     mid = post(db, thread, shown + clip(files), author=author)
     db.execute("UPDATE messages SET state='sent' WHERE id=?", (mid,))
     # Asking about a decision takes it off their list while the job answers, so it doesn't sit there stale.
     tail = ""
-    if about is not None and park(db, about, "Asked about it"):
+    if decision and park(db, about, "Asked about it"):
         tail = (f" (Decision {about} is off their list while you answer. If it still needs their call afterwards, "
                 f"bring it back with `concierge revise {about}`, with anything that changed.)")
-    elif about is None and (pending := [r for r in open_decisions(db, thread_id)
+    elif not decision and (pending := [r for r in open_decisions(db, thread_id)
                                         if not (r["ref"] and chats.is_chat(thread["pane"]))]):  # those close with the chat's own question
         # A reply often settles or cancels what's waiting on them; the job clears those, not them.
         listed = "; ".join(f'{r["id"]} ("{r["text"][:80]}")' for r in pending)
@@ -448,10 +451,10 @@ def say(db, thread_id: int, text: str, *, author: str = "me", about: int | None 
                 "deal with that first: `concierge withdraw <id> \"<why>\"` for ones it settles, "
                 "`concierge revise <id>` for ones it changes. Email and chat cards too.)")
     sent = f"\n{attached(files)}" if files else ""
-    if card and about is not None:
+    if card and decision:
         sent += on_card(card, edited)
     problem = _tell(db, thread, mid, f"{config.SETTINGS.app.owner} says:{ref} {text}{tail}{skills.hint(text)}{sent}", submitter=submitter)
-    if problem and tail:
+    if problem and tail and decision:
         _unpark(db, about)  # the job never heard, so nobody would bring it back
     return mid
 

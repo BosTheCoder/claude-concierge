@@ -71,6 +71,8 @@ and tells the job to carry on without it. Either way the row is `answered_by='pa
 not answerable until it's back; Bring back in the app reopens it and tells the job.
 Asking about an email or chat card doesn't park it (the job replaces it), but Not now does, and the job is told not to send it. "Close it?" never parks. With two or more open, Not now on all clears them in one tap.
 
+Swipe any other message right (double-click with a mouse) to reply to that one: the job is told "Replying to message N" with its text, and nothing is parked.
+
 When you type a reply in a thread that has open decisions, the job's copy lists them and tells it to withdraw or revise any your message settles, so a reply that changes course clears its own cards. If the question never reached the
 job, the decision stays on your list.
 

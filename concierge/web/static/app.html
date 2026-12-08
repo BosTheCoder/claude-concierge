@@ -126,8 +126,8 @@
   .em .emt.clamp { max-height:13em; overflow:hidden; -webkit-mask-image:linear-gradient(#000 70%, transparent); mask-image:linear-gradient(#000 70%, transparent); }
   .em .more { background:none; border:0; color:var(--accent); padding:4px 0 0; font-size:13px; cursor:pointer; } .askrow a.btn { flex:1; text-align:center; text-decoration:none; }
   .about { font-size:13px; color:var(--dim); padding:0 4px 6px; display:flex; gap:8px; align-items:center; }
-  .about span { flex:1; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-  .composer { flex-wrap:wrap; } .composer .about { flex-basis:100%; }
+  .about span { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .composer { flex-wrap:wrap; } .composer .about { flex-basis:100%; min-width:0; }
   .answered.withdrawn { color:var(--dim); }
   details.why { margin-top:6px; border-top:1px solid var(--line); padding-top:4px; }
   details.why summary { color:var(--accent); font-size:14px; cursor:pointer; padding:4px 0; }
@@ -137,6 +137,8 @@
   .summary.pin:not(.open) .txt { display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; }
   .summary.pin.open { max-height:60vh; overflow-y:auto; }
   .chat { padding-bottom:6px; }
+  .chat .msg { touch-action:pan-y; }  /* a sideways swipe is a reply (replyGesture), not a scroll */
+  .chat .msg.pull { transition:none; } .chat .msg:not(.pull) { transition:translate .2s; }
   .msg.old { opacity:var(--fade, 1); transition:opacity .25s; }
   .reading .msg.old, .msg.old.lit { opacity:1; }
   .newchip { position:fixed; left:50%; transform:translateX(-50%); z-index:6; display:flex; overflow:hidden; border-radius:99px;
@@ -871,6 +873,7 @@ async function thread(id, quiet) {
   document.documentElement.style.setProperty("--headh", $("header").offsetHeight + "px");
   if ($("#pin")) $("#pin").onclick = e => { if (e.target.closest("a, img")) return; pinOpen = !pinOpen; lastSig = ""; thread(current.id, true); };
   $("#main").querySelectorAll(".msg.old").forEach(m => m.onclick = () => m.classList.add("lit"));
+  $("#main").querySelectorAll(".chat [data-mid]").forEach(replyGesture);
   $("#main").querySelectorAll("details.why, details.prog").forEach(d => d.ontoggle = () => d.open ? folds.add(d.dataset.k) : folds.delete(d.dataset.k));
   if (!$(".composer")) { document.body.insertAdjacentHTML("beforeend",
     `<div class="composer"><div class="thumbs" id="saythumbs"></div>${attachBtns("clip", false)}<textarea id="say" rows="1" placeholder="Message"></textarea><button class="send" id="send" aria-label="Send">${icon("up")}</button></div>`);
@@ -921,14 +924,30 @@ async function act(action, body) {
   try { await api(`threads/${current.id}/${action}`, body); lastSig = ""; thread(current.id); }
   catch (e) { toast(e.message); }
 }
-// "Ask about this": their next message is tied to that decision, shown above the box until sent or dropped.
+// Swipe a message right, or double-click it: the next message replies to it (aboutId), like a chat app's reply.
+function replyGesture(el) {
+  const reply = () => { aboutId = +el.dataset.mid; aboutBar(); $("#say").focus(); };
+  el.ondblclick = e => { if (!e.target.closest("a, button, img")) { getSelection()?.removeAllRanges(); reply(); } };
+  el.onpointerdown = e => {
+    if (e.pointerType === "mouse" || e.target.closest("a, button, img, input, textarea, .deck")) return;  // a mouse selects text: it double-clicks
+    const x0 = e.clientX, y0 = e.clientY; let dx = 0;
+    const move = ev => { const x = ev.clientX - x0, y = ev.clientY - y0;
+      if (!dx && Math.abs(x) + Math.abs(y) < 8) return;
+      if (!dx && Math.abs(y) > Math.abs(x)) return end();  // scrolling up or down, not a reply
+      dx = Math.max(1, Math.min(x, 80)); el.classList.add("pull"); el.style.translate = `${dx}px 0`; };
+    const end = () => { removeEventListener("pointermove", move); removeEventListener("pointerup", end); removeEventListener("pointercancel", end);
+      el.classList.remove("pull"); el.style.translate = ""; if (dx > 56) reply(); };
+    addEventListener("pointermove", move); addEventListener("pointerup", end); addEventListener("pointercancel", end);
+  };
+}
+// "Ask about this" or a reply: their next message is tied to that message, shown above the box until sent or dropped.
 function aboutBar() {
   $(".composer .about")?.remove();
   if ($("#say")) $("#say").placeholder = "Message";
   const d = current && aboutId && current.messages.find(m => m.id === aboutId);
   if (!d) return;
-  const note = d.answer != null && ["me", "claude"].includes(d.answered_by);
-  $(".composer").insertAdjacentHTML("afterbegin", `<div class="about"><span>${note ? `Note on “${esc(d.answer)}”: ` : "About: "}${esc(d.text)}</span><button class="icon" id="aboutx" aria-label="Drop">${icon("close")}</button></div>`);
+  const note = d.options && d.answer != null && ["me", "claude"].includes(d.answered_by);
+  $(".composer").insertAdjacentHTML("afterbegin", `<div class="about"><span>${note ? `Note on “${esc(d.answer)}”: ` : d.options ? "About: " : "Replying to: "}${esc(d.text)}</span><button class="icon" id="aboutx" aria-label="Drop">${icon("close")}</button></div>`);
   if (note) $("#say").placeholder = "Why? Claude takes it into account";
   $("#aboutx").onclick = () => { aboutId = null; aboutBar(); };
 }
