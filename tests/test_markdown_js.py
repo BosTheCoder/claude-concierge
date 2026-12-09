@@ -43,3 +43,11 @@ def test_other_peoples_messages_stay_as_written():
 
 def test_previews_drop_the_marks():
     assert render("- **Hours:** see [site](https://x.co/)", "unmark") == "• Hours: see site"
+
+
+def test_a_phone_number_is_a_call_link():
+    out = render("Call 020 3808 9016 or **+44 20 4571 9413**, mobile 07700 900123.")
+    assert 'href="tel:02038089016"' in out and 'href="tel:+442045719413"' in out and 'href="tel:07700900123"' in out
+    for text in ("Order ASCGB37387165", "ref 59989870", "2026-12-09 10:00", "£1,600", "JJD0002234221551335", "1203A537-200"):
+        assert "tel:" not in render(text), text
+    assert "tel:" not in render("https://x.co/?q=02038089016")

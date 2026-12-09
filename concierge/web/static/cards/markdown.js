@@ -8,10 +8,12 @@ const anchor = (u, t) => globalThis.location && u.startsWith(location.origin + "
 const literal = s => shown(s).replace(/https?:\/\/[^\s<]+/g, u => IMGURL.test(u) ? "" : anchor(u, u));
 
 // Takes text that's already escaped. Tried in this order at each spot, so a * inside a URL or code stays put.
-const INLINE = /`([^`\n]+)`|\[([^\]\n]+)\]\((https?:\/\/(?:[^\s()<]|\([^\s()<]*\))+)\)|\*\*(?=\S)(.+?)\*\*|(?<![\w*])\*(?=[^\s*])([^*\n]*[^\s*])\*(?![\w*.])|https?:\/\/[^\s<]+/g;
-const inline = s => s.replace(INLINE, (all, code, label, url, bold, ital) =>
+// The last one is a UK phone number (020 3808 9016, 07700 900123, +44 20 3808 9016), which becomes a tap-to-call link.
+const INLINE = /`([^`\n]+)`|\[([^\]\n]+)\]\((https?:\/\/(?:[^\s()<]|\([^\s()<]*\))+)\)|\*\*(?=\S)(.+?)\*\*|(?<![\w*])\*(?=[^\s*])([^*\n]*[^\s*])\*(?![\w*.])|https?:\/\/[^\s<]+|(?<![\w+\/.:=-])((?:\+44 ?(?:\(0\) ?)?|0)\d{2,4}(?:[ -]?\d{3,4}){1,2})(?![\w-])/g;
+const tel = s => { const n = s.replace(/\D/g, "").replace(/^440/, "44"); return /^(0\d{9,10}|44\d{9,10})$/.test(n) ? `<a href="tel:${n[0] === "0" ? n : "+" + n}" style="white-space:nowrap">${s}</a>` : s; };
+const inline = s => s.replace(INLINE, (all, code, label, url, bold, ital, phone) =>
   code ? `<code>${code}</code>` : url ? anchor(url, label.replace(/\*\*/g, "")) : bold ? `<b>${inline(bold)}</b>`
-  : ital ? `<i>${inline(ital)}</i>` : IMGURL.test(all) ? "" : anchor(all, all));
+  : ital ? `<i>${inline(ital)}</i>` : phone ? tel(phone) : IMGURL.test(all) ? "" : anchor(all, all));
 
 // Every container is white-space:pre-wrap, so a plain line keeps its newline and a block (a bullet,
 // a heading) goes without one. Blocks are spans because some containers are a <p>.
