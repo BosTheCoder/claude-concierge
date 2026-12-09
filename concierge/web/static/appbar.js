@@ -174,6 +174,7 @@
   let link = document.querySelector('link[rel="manifest"]');
   if (!link) { link = document.createElement("link"); link.rel = "manifest"; document.head.append(link); }
   link.href = "/claude/app/manifest.webmanifest";
+  link.crossOrigin = "use-credentials";  // behind Cloudflare Access (work link) the manifest needs its cookie
   // The app's icon in the tab too, on panes that bring none of their own.
   if (!document.querySelector('link[rel~="icon"]'))
     document.head.append(Object.assign(document.createElement("link"), {rel: "icon", href: "/claude/icon-512.png"}));
