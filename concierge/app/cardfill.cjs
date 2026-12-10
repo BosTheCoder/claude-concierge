@@ -73,7 +73,9 @@ async function main() {
   if (!page) fail(`No browser tab on ${job.tab}. Claude needs to open the checkout again.`);
   // The amount he approved must be on the checkout he's paying on.
   const text = (await Promise.all(page.frames().map(f => f.locator("body").innerText({timeout: 5000}).catch(() => "")))).join("\n");
-  if (!text.replace(/,/g, "").includes(job.amount)) fail(`The checkout doesn't show ${job.amount}. Claude needs to send a new Pay card.`);
+  // Whole-number currencies (KES) show "6060", not "6060.00".
+  const amt = job.amount.replace(/\.00$/, "").replace(".", "\\.");
+  if (!new RegExp(`(^|[^\\d.])${amt}(\\.00)?(?![\\d])`).test(text.replace(/,/g, ""))) fail(`The checkout doesn't show ${job.amount}. Claude needs to send a new Pay card.`);
 
   const number = await find(page, "number"), cvc = await find(page, "cvc");
   if (!number) fail("Couldn't find where the card number goes on this checkout. Pay in the browser instead.");
