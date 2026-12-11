@@ -1,7 +1,7 @@
 // Types a card into a checkout in the shared browser and presses its pay button: the "Type a card"
 // on a Pay card (paycard.py). Run by the Concierge server, never by a job.
 //
-//   stdin   {"cdp", "core", "tab", "submit", "amount", "card": {"number", "month", "year", "cvc", "name"}}
+//   stdin   {"cdp", "core", "tab", "submit", "amount", "hidden_total", "card": {"number", "month", "year", "cvc", "name"}}
 //           or {..., "check": true} and no card: only finds the fields and the pay button, types nothing
 //   stdout  one line when it has pressed pay (or failed): {"ok": true} / {"ok": false, "error"}
 //           then, if it pressed, one line when the tab has moved on or 3 minutes have gone:
@@ -75,7 +75,12 @@ async function main() {
   const text = (await Promise.all(page.frames().map(f => f.locator("body").innerText({timeout: 5000}).catch(() => "")))).join("\n");
   // Whole-number currencies (KES) show "6060", not "6060.00".
   const amt = job.amount.replace(/\.00$/, "").replace(".", "\\.");
-  if (!new RegExp(`(^|[^\\d.])${amt}(\\.00)?(?![\\d])`).test(text.replace(/,/g, ""))) fail(`The checkout doesn't show ${job.amount}. Claude needs to send a new Pay card.`);
+  const flat = text.replace(/,/g, "");
+  // Some card pages show no total at all (HotelsByDay's hold page: the total was on the page before). Allowed only
+  // when his Pay card said so, and only while the page shows no money at all, so a different total still stops it.
+  const noMoney = !/[£$€]\s?\d|\d\.\d\d(?!\d)|\b(GBP|USD|EUR|KES)\b/.test(flat);
+  if (!new RegExp(`(^|[^\\d.])${amt}(\\.00)?(?![\\d])`).test(flat) && !(job.hidden_total && noMoney))
+    fail(`The checkout doesn't show ${job.amount}. Claude needs to send a new Pay card.`);
 
   const number = await find(page, "number"), cvc = await find(page, "cvc");
   if (!number) fail("Couldn't find where the card number goes on this checkout. Pay in the browser instead.");

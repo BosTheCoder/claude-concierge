@@ -13,7 +13,7 @@ CARD = {"number": "4242 4242 4242 4242", "exp": "08/39", "cvc": "737", "name": "
 
 def _card(db, th, monkeypatch, *extra):
     monkeypatch.setattr(paycard, "enabled", lambda: True)
-    monkeypatch.setattr(paycard, "check", lambda tab, submit, amount: None)
+    monkeypatch.setattr(paycard, "check", lambda tab, submit, amount, hidden_total=False: None)
     res = CliRunner().invoke(cli.app, ["pay", "--amount", "24.38", "--to", "ASDA", "--question", "ASDA groceries",
                                        "--method", "Monzo ending 6101 (saved at ASDA)", "--browser", "asda.com/checkout",
                                        "--submit", "Place order", "--thread", str(th["id"]), *extra])
@@ -111,7 +111,7 @@ def test_type_a_card_is_offered_only_when_the_card_form_is_showing(monkeypatch):
     th = threads.find_or_create(db, job="A1", title="Bowl", pane="concierge:A1")
     monkeypatch.setattr(threads, "_alert", lambda *a, **k: None)
     monkeypatch.setattr(paycard, "enabled", lambda: True)
-    monkeypatch.setattr(paycard, "check", lambda tab, submit, amount: "Couldn't find where the card number goes on this checkout.")
+    monkeypatch.setattr(paycard, "check", lambda tab, submit, amount, hidden_total=False: "Couldn't find where the card number goes on this checkout.")
     res = CliRunner().invoke(cli.app, ["pay", "--amount", "24.38", "--to", "ASDA", "--question", "ASDA groceries",
                                        "--browser", "asda.com/checkout", "--submit", "Place order", "--thread", str(th["id"])])
     assert res.exit_code == 0, res.output

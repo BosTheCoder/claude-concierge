@@ -427,6 +427,9 @@ def pay_cmd(
     submit: str = typer.Option(None, help='The checkout\'s final button, as it reads ("Place order", "Pay now"): '
                                "Concierge presses it after typing their card in"),
     context: str = typer.Option(None, help="Anything else they need: what's in it, delivery, why this amount"),
+    total_not_shown: bool = typer.Option(False, "--total-not-shown", help="The card page shows no total at all (it was "
+                                         "on the page before, e.g. HotelsByDay): Type a card is still offered, the card "
+                                         "tells them so, and a page showing any other amount still stops it"),
     currency: str = typer.Option("£"),
     thread: str = typer.Option(None),
     urgency: str = typer.Option("needs"),
@@ -440,13 +443,17 @@ def pay_cmd(
     from concierge.app import paycard, threads
 
     # Type a card only once the card form is really there: some checkouts want a "Card" option pressed first.
-    no_typed = paycard.check(browser, submit, amount) if browser and submit and paycard.enabled() else "off"
+    no_typed = (paycard.check(browser, submit, amount, total_not_shown)
+                if browser and submit and paycard.enabled() else "off")
+    if total_not_shown:
+        context = f"The card page doesn't show the total; Claude saw {currency}{amount:.2f} on the page before it. " + (context or "")
     options = [*(method or []), *([] if no_typed else [threads.TYPED]), *([threads.IN_BROWSER] if browser else [])]
     if not options:
         raise typer.BadParameter("give at least one --method, or --browser")
     if recommend and recommend not in options:
         raise typer.BadParameter("--recommend must be one of the methods")
-    body = {"amount": round(amount, 2), "currency": currency, "to": to, "tab": browser or "", "submit": submit or ""}
+    body = {"amount": round(amount, 2), "currency": currency, "to": to, "tab": browser or "", "submit": submit or "",
+            **({"hidden_total": True} if total_not_shown else {})}
     with threads.connect() as db:
         th = _open_thread(db, thread)
         mid = threads.post(db, th, question, urgency=urgency, kind="pay", options=options,
@@ -458,7 +465,8 @@ def pay_cmd(
                "Their choice arrives as a message; pay only then, only that way. A typed card is paid for you.")
     if no_typed and no_typed != "off":
         typer.echo(f"Type a card left off: {no_typed} Open the card form on the tab (press its card option if it has "
-                   "one) and run pay again to offer it.")
+                   "one) and run pay again to offer it. If the card page shows no total at all but the page before did, "
+                   "run it again with --total-not-shown.")
     _nudge_summary(th)
 
 

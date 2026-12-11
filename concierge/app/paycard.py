@@ -62,14 +62,15 @@ def clean(card) -> dict:
     return {"number": number, "month": month, "year": year, "cvc": cvc, "name": name}
 
 
-def check(tab: str, submit: str, amount: float) -> str | None:
+def check(tab: str, submit: str, amount: float, hidden_total: bool = False) -> str | None:
     """Why Type a card wouldn't work on that tab right now (the card form or pay button isn't showing, the amount
     isn't on it), or None when it would. Finds the fields only; nothing is typed."""
     a = config.SETTINGS.app
     try:
         out = subprocess.run(["node", str(FILLER)], capture_output=True, text=True, timeout=60,
                              input=json.dumps({"cdp": a.browser_cdp, "core": a.playwright_core, "tab": tab,
-                                               "submit": submit, "amount": f"{amount:.2f}", "check": True}))
+                                               "submit": submit, "amount": f"{amount:.2f}", "hidden_total": hidden_total,
+                                               "check": True}))
         res = json.loads(out.stdout.splitlines()[0])
     except (subprocess.TimeoutExpired, ValueError, IndexError):
         return "The card filler didn't answer."
@@ -83,7 +84,8 @@ def press(pay: dict, card: dict) -> tuple[str | None, subprocess.Popen | None]:
     proc = subprocess.Popen(["node", str(FILLER)], stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                             stderr=subprocess.DEVNULL, text=True)
     proc.stdin.write(json.dumps({"cdp": a.browser_cdp, "core": a.playwright_core, "tab": pay["tab"],
-                                 "submit": pay["submit"], "amount": f'{pay["amount"]:.2f}', "card": card}))
+                                 "submit": pay["submit"], "amount": f'{pay["amount"]:.2f}',
+                                 "hidden_total": bool(pay.get("hidden_total")), "card": card}))
     proc.stdin.close()
     timer = threading.Timer(PRESS_TIMEOUT, proc.kill)
     timer.start()
