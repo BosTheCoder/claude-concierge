@@ -6,6 +6,8 @@ runs every Sunday at 09:00 and releases whatever is under Unreleased.
 
 ## Unreleased
 
+- **A box for login codes.** When a job needs a code to sign in to something that isn't a page in the shared browser, you get a card with a box. Type the code or paste the whole text message: the code is picked out and goes straight to the job. There's a No code came button, and the code isn't kept in the thread.
+- **Jobs look for the code themselves first.** For a sign-in you asked for, a job checks your messages and email for that site's code before asking you. Never for a password reset, a bank or a payment approval.
 - **Phone numbers are call links.** A UK number in any message, card or reminder (020 3808 9016, 07700 900123, +44 20 3808 9016) is underlined; tap it to ring.
 - **Scheduled is readable again.** It opens on Coming up: your reminders and the workflows that matter, by day, with plain names and "Every day" instead of a raw task name. Anything that runs every hour or more often folds away at the bottom, and machine upkeep, paused and failing items each have their own chip (Failing only shows when something failed). Search finds anything. Workflows are grouped by project.
 - **Change when things happen from Scheduled.** Open an item and tap Change time: a reminder or alarm can change its words, day, time and repeat (once, every day, weekdays, weekends or some days); a workflow can run every day, on some days, or every few minutes or hours; a Claude check-in can move to another time. A workflow's change is saved in its definition and applied to Task Scheduler.

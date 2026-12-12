@@ -124,7 +124,7 @@ function remark() {
 }
 
 // ---- What never gets a key or a place in the panel: the press that pays, sends or signs in.
-const NEVER = "[data-pgo],[data-mailsend],[data-mailretry],[data-bpay],[data-sibrowser],form[data-signin] *,#send,#go,#appbar *,#appbar-more *,#k-panel *,#keycfg *";
+const NEVER = "[data-pgo],[data-mailsend],[data-mailretry],[data-bpay],[data-sibrowser],form[data-signin] *,form[data-code] *,#send,#go,#appbar *,#appbar-more *,#k-panel *,#keycfg *";
 const FINAL = /^(send|pay|checkout|buy|order now|sign in|log in|place order)\b/i;
 const messages = () => { try { return current?.messages || []; } catch { return []; } };  // app.html's thread on screen
 const plain = el => { const m = messages().find(m => String(m.id) === el.dataset.mid); return !!m && ["msg", "close?"].includes(m.kind || "msg"); };

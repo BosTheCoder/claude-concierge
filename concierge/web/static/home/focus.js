@@ -12,7 +12,7 @@ const HOME = {
     return d < 0 ? "Overdue" : d === 0 ? "Due today" : d === 1 ? "Due tomorrow"
       : `Due ${new Date(iso).toLocaleDateString("en-GB", d < 7 ? {weekday: "short"} : {weekday: "short", day: "numeric", month: "short"})}`; },
   // Cards that aren't a plain choice (pay, sign in, an email) need their own page: the thread.
-  go: {pay: "Pay", signin: "Sign in", draft: "Review and send", chat: "Review and send", review: "Read", basket: "Open the basket", form: "Check the form"},
+  go: {pay: "Pay", signin: "Sign in", code: "Type the code", draft: "Review and send", chat: "Review and send", review: "Read", basket: "Open the basket", form: "Check the form"},
   card: ([t, m], i, all) => {
     const x = m || t, text = unmark(m ? m.text : t.last || "").trim(), opts = m?.kind === "msg" ? m.options || [] : [];
     const tag = [HOME.rank(x) >= 2 ? `<b class="fc-hot">${URG[x.urgency]}</b>` : "", x.due ? `<span class="fc-due${x.due < new Date().toISOString().slice(0, 10) ? " late" : ""}">${HOME.when(x.due)}</span>` : ""].join("");

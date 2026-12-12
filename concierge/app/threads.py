@@ -31,7 +31,7 @@ from concierge.jobs import skills
 DB_FILE = config.REPO / "state" / "threads.db"
 LEVELS = ("fyi", "needs", "urgent", "critical")
 QUIET_DAYS = 3
-CARDS = ("draft", "chat", "basket", "form", "pay", "signin")  # an email / a chat message they edit and send themselves / a basket they choose / a form page they check / a payment / a site to sign in to
+CARDS = ("draft", "chat", "basket", "form", "pay", "signin", "code")  # an email / a chat message they edit and send themselves / a basket they choose / a form page they check / a payment / a site to sign in to / a code they type for the job
 REMIND_STOP = "Stop reminding me"
 UNDO_SECONDS = 10  # their answer waits this long before it goes to the job, so Undo can take it back quietly
 # The facts card has the same rows on every thread, in this order. A job that wants
@@ -738,6 +738,41 @@ def signin_browser(db, msg_id: int, *, submitter=None) -> str | None:
                        submitter=submitter)
 
 
+NO_CODE = "No code came"
+
+
+def code_in(text: str) -> str:
+    """The code in what they typed, which may be the whole text message: "<#> Your Tinder code is 530975 dwEzWOx6XSV"."""
+    t = " ".join(text.split())
+    bare = lambda s: re.sub(r"[ -]", "", s) if re.fullmatch(r"[\d -]+", s) else s  # 123-456 and 123 456 are 123456
+    if re.fullmatch(r"[A-Za-z0-9-]{3,12}|\d[\d -]{2,14}\d", t):
+        return bare(t)
+    digits = r"(?<![\w£$€.,/+-])(?:[A-Z]{1,2}-)?(\d{3}[ -]\d{3}|\d{4,8})(?![\w/-]|[.,]\d)"  # G-123456 is 123456
+    word = r"(?i:\b(?:code|pin|otp|passcode)\b)"
+    mixed = r"(?:(?i: is):?|:) ?((?=[A-Za-z-]*\d)[A-Za-z0-9-]{4,12}|[A-Z0-9-]{4,12})\b"
+    for pattern in (word + mixed, word + r"[^.\d]{0,40}?" + digits, digits):
+        if m := re.search(pattern, t):
+            return bare(m[1])
+    raise ValueError("I can't see a code in that. Type just the code")
+
+
+def code_answer(db, msg_id: int, text: str | None, *, submitter=None) -> str | None:
+    """Their code from a Code card, or None for No code came. The code goes to the job and isn't kept in the thread:
+    it's used once, and a spent one is only clutter. The job gets the whole message too, in case code_in picked wrong."""
+    msg, thread = _decision(db, msg_id)
+    site, owner = json.loads(msg["body"])["site"], config.SETTINGS.app.owner
+    code = code_in(text) if text is not None else None
+    if not db.execute("UPDATE messages SET answer=?, answered_by='me', answered_at=?, state='picked' WHERE id=? AND answer IS NULL",
+                      ("Code sent" if code else NO_CODE, _iso(now()), msg_id)).rowcount:
+        raise ValueError("already answered")
+    whole = " ".join((text or "").split())
+    told = (f"Code card for {site}: the code is {code}. " + (f'(Picked out of the message {owner} pasted: "{whole}") ' if len(whole) > len(code) + 3 else "")
+            + "Use it now, only to sign in there: codes run out in minutes. Don't repeat it in the thread or your notes." if code else
+            f"Code card for {site}: {owner} says no code came. Check your own sources once more, then have the site send it again "
+            "or another way if it offers one, and send a new card.")
+    return _tell(db, thread, msg_id, told, submitter=submitter)
+
+
 def log_payment(db, thread: sqlite3.Row, amount: float, currency: str, payee: str, what: str) -> int:
     """Money that has actually left, so a bank line can be traced back to what it bought. An answered Pay
     card doesn't say that: the card can be declined, or the total can change at the till."""
@@ -766,7 +801,7 @@ def set_aside(db, msg_id: int, *, submitter=None) -> str | None:
         raise ValueError("this can't be set aside")
     if msg["kind"] == "signin":
         signin.drop(msg_id)
-    card = (" Don't try to sign in another way unless they ask." if msg["kind"] == "signin" else
+    card = (" Don't try to sign in another way unless they ask." if msg["kind"] in ("signin", "code") else
             " It is a draft they haven't sent: don't send it or redraft it unless they ask."
             if msg["kind"] in CARDS else "")
     body = (f'{config.SETTINGS.app.owner} set aside decision {msg_id} ("{msg["text"]}") without choosing: it is off their list. '

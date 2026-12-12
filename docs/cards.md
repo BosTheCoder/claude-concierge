@@ -1,6 +1,6 @@
 # Cards
 
-A card is anything a job puts in front of you in a thread. There are nine kinds.
+A card is anything a job puts in front of you in a thread. There are ten kinds.
 Each one is made by a `concierge` command the job runs, and each is drawn by its
 own file in [`concierge/web/static/cards/`](../concierge/web/static/cards/). To add
 a kind, add a file there, list it in `index.js`, and load it in `app.html`.
@@ -152,6 +152,21 @@ concierge signin --browser my.asos.com --question "Sign in to ASOS to check your
 Needs `browser_cdp`, `playwright_core` and `browser_state` in `concierge.toml`.
 
 <img src="screenshots/cards/signin-card.png" width="320" alt="Sign-in card">
+
+## Code
+
+A job needs a login code for something that isn't a page in the shared browser:
+an app, an emulator, a terminal. Type the code or paste the whole text message,
+and the code is picked out of it and sent to the job. *No code came* tells the
+job to try again. The box in the home screen preview works too. The code isn't kept in the thread, which only says "Code sent".
+Jobs are told to look in your messages and email first, so you only see this
+when they couldn't find it.
+
+```bash
+concierge code Tinder "Tinder texted a code to the number ending 322"
+```
+
+<img src="screenshots/cards/code.png" width="320" alt="Code card">
 
 ## Form page
 

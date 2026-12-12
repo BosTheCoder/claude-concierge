@@ -500,6 +500,32 @@ def signin_cmd(
     _nudge_summary(th)
 
 
+@app.command("code")
+def code_cmd(
+    site: str = typer.Argument(..., help="Who sends the code: Tinder"),
+    question: str = typer.Option("", help='One line, if it isn\'t clear where it goes: "Tinder texted a code to the number ending 322"'),
+    context: str = typer.Option(None, help="Anything else they need"),
+    urgency: str = typer.Option("needs"),
+    replaces: list[int] = typer.Option(None, "--replaces", help="Decision id(s) this card overtakes: withdrawn"),
+    thread: str = typer.Option(None),
+):
+    """A login code you need yourself, for a sign-in they asked for that isn't a page in the shared browser (an app, an
+    emulator, a terminal): a card with a box to type it in, or paste the whole message. Look for the code in their
+    messages and email first. Never for a password reset or a bank or payment approval. You get the code as a
+    message. Running it again replaces the open card."""
+    from concierge.app import threads
+
+    with threads.connect() as db:
+        th = _open_thread(db, thread)
+        mid = threads.post(db, th, question or f"Type the code {site} sent you", urgency=urgency, kind="code",
+                           options=["Send", threads.NO_CODE], context=context, body=json.dumps({"site": site}))
+        stale = [r["id"] for r in threads.open_decisions(db, th["id"]) if r["kind"] == "code" and r["id"] != mid]
+        _overtake(db, [*stale, *(replaces or [])], f"replaced by decision {mid}")
+    typer.echo(f"code card in thread {th['id']} (decision {mid}) for {site}. The code arrives as a message. If you find it "
+               f'yourself meanwhile, use it and run: withdraw {mid} "found it"')
+    _nudge_summary(th)
+
+
 @app.command("paid")
 def paid_cmd(
     amount: float = typer.Option(..., min=0.01, help="What was actually charged: 24.38"),

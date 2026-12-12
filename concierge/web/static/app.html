@@ -545,6 +545,8 @@ function pkText(s, n) {
     if (end > n / 3) s = s.slice(0, end + 1).trim(); }
   return linkify(s).replace(/>(https?:\/\/[^<]+)<\/a>/g, (all, u) => { try { return `>${new URL(u.replace(/&amp;/g, "&")).hostname.replace(/^www\./, "")} ↗</a>`; } catch { return all; } });
 }
+// A code card open in this preview: what they type there is the code, so it goes to the card, not the thread.
+const peekCode = (t, mid) => { const m = t.messages.filter(m => m.options && m.answer == null && (mid === undefined || m.id === mid)).pop(); return m?.kind === "code" ? m : null; };
 function peekHTML(t, mid) {
   const full = peekMode() === "full", ms = t.messages, onCard = mid !== undefined;
   const open = ms.filter(m => m.options && m.answer == null).reverse();
@@ -558,11 +560,12 @@ function peekHTML(t, mid) {
       ${(full || onCard) && m.why && m.recommend ? `<p class="pk-why"><b>Why “${esc(m.recommend)}”:</b> ${linkify(m.why)}</p>` : ""}
       ${!onCard && m.kind === "msg" && m.options?.length ? `<div class="pk-opts">${m.options.map((o, k) => `<button data-pk="${m.id}:${k}" class="${o === m.recommend ? "rec" : ""}">${esc(o)}</button>`).join("")}</div>` : ""}`).join("")}
     ${said.length ? `<div class="pk-msgs">${said.map(m => `<div class="pk-m ${m.author}"><b>${who(m)} · ${age(m.created)}</b><p>${pkText(m.text, full ? 600 : 220)}</p></div>`).join("")}</div>` : ""}
-    <div class="pk-say"><textarea rows="1" placeholder="Reply" aria-label="Reply"></textarea><button class="send" aria-label="Send">${icon("up")}</button></div>
+    <div class="pk-say"><textarea rows="1" ${peekCode(t, mid) ? `placeholder="Code, or the whole message" aria-label="Code" autocomplete="one-time-code"` : `placeholder="Reply" aria-label="Reply"`}></textarea><button class="send" aria-label="Send">${icon("up")}</button></div>
     <div class="pk-foot"><a class="pk-open" href="#t=${t.id}">Open thread${icon("next")}</a>${t.status !== "closed" ? `<button class="pk-close" data-pkclose>Close</button>` : ""}</div></div>`;
 }
 function peekFill(box, t) {
-  box.firstElementChild.innerHTML = peekHTML(t, box.dataset.mid === undefined ? undefined : +box.dataset.mid || null);
+  const mid = box.dataset.mid === undefined ? undefined : +box.dataset.mid || null, code = peekCode(t, mid);
+  box.firstElementChild.innerHTML = peekHTML(t, mid);
   box.querySelectorAll("[data-pk]").forEach(b => b.onclick = () => {
     const [id, k] = b.dataset.pk.split(":").map(Number), m = t.messages.find(m => m.id === id);
     peekAt = null; swipedAt = 0; answer(t, m, m.options[k]);
@@ -573,9 +576,9 @@ function peekFill(box, t) {
   go.onclick = async () => {
     const text = ta.value.trim(); if (!text) return;
     go.disabled = true;
-    try { const r = await api(`threads/${t.id}/say`, {text}, `Message in “${t.title}”: ${text.slice(0, 80)}`);
+    try { const r = code ? await api(`threads/${t.id}/code`, {msg: code.id, text}) : await api(`threads/${t.id}/say`, {text}, `Message in “${t.title}”: ${text.slice(0, 80)}`);
       delete peekDrafts[t.id]; ta.value = ""; ta.style.height = "auto"; ta.blur();
-      toast(r.queued ? "Not sent yet: it sends when the connection is back" : "Sent");
+      toast(r.queued ? "Not sent yet: it sends when the connection is back" : code ? "Code sent" : "Sent");
       setTimeout(() => { const b = $(`.peek[data-id="${t.id}"]`); if (b) peekLoad(b, t.id); }, 400); }
     catch (e) { toast(e.message); }
     go.disabled = false;

@@ -118,7 +118,7 @@ every theme draws them. What to aim at:
 | Thread | `.top`, `.summary.pin`, `.facts`, `.stepper` (progress), `.newchip`, `.msg.job`, `.msg.me`, `.composer` |
 | Decision | `.ask`, `.q` (question), `.why` (context and reasons), `.opts button`, `.opts .rec` (Claude's pick), `.askrow`; once answered `.opts.past .chosen`, `.answered` |
 | | Both carry `data-ask="<id>"` and the urgency as a class (`.ask.urgent`); once answered it is `.msg.done` |
-| Other cards | `.ask.pay`, `.ask.basket`, `.ask.form`, `.ask.mail`, `.ask.signin` |
+| Other cards | `.ask.pay`, `.ask.basket`, `.ask.form`, `.ask.mail`, `.ask.signin` (Sign in and Code) |
 | Sheets | `dialog.up`, `.choice`, `.seg` |
 
 Home is drawn again every 10 seconds. The keyboard stays where it was; keep any sideways scroll yourself

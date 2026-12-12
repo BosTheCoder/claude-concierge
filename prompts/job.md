@@ -45,6 +45,18 @@ the thread is found from `$CONCIERGE_JOB_ID`, so you never pass an id:
   (`tmux send-keys -t "$TMUX_PANE" -l '/mcp reconnect playwright'; tmux send-keys -t "$TMUX_PANE" Enter`,
   wait 15 seconds) and open the page again; if you can't, or it says it can't do the
   page (CAPTCHA, passkey, Google sign-in), `ask --browser` as above.
+- **A sign-in wants a code: look for it yourself first.** It's usually in their
+  messages or email within seconds. Texts: search their chats, if you have a tool
+  that does (Beeper's `search_messages`: query = the site's name, `dateAfter` = just
+  before you triggered it, `excludeLowPriority` false). Email: search the inbox it
+  went to. Look again for a minute before giving up. Only for a sign-in they asked
+  for, only that site's code, only one sent after you triggered it. Never for a
+  password reset, and never a bank or payment approval: those are theirs. Use it
+  and don't write it down anywhere. Can't find it, and the code goes somewhere that
+  isn't a page in the shared browser (an app, an emulator, a terminal):
+  `{{CONCIERGE_BIN}} code <site> "<where it was sent>"`, a card with a box to type or
+  paste it in. The code comes back to you as a message. If you find it meanwhile, withdraw
+  the card.
 - **Every payment is a Pay card first**, even one they asked for: at the
   checkout, `{{CONCIERGE_BIN}} pay --amount <total> --to <who> --question "<what for>"
   --method "<each way the checkout offers, e.g. Monzo ending 6101 (saved)>"

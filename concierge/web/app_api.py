@@ -476,6 +476,16 @@ def post(path: str, body: dict, *, lock=None, finish=None) -> tuple[int, dict]:
                 if told := res.pop("tell", None):
                     _bg(threads.signin_told, msg["id"], told)
                 return 200, {"ok": True, **res}
+        elif action == "code":
+            msg, _ = threads._decision(db, int(body["msg"]))
+            if msg["kind"] != "code" or msg["thread"] != tid:
+                return 400, {"ok": False, "error": "not a code card in this thread"}
+            text = None if body.get("none") is True else _text(body, "text")
+            if text is not None:
+                if len(text) > 1000:
+                    return 400, {"ok": False, "error": "that's too long: type just the code"}
+                threads.code_in(text)  # refuse now (400) rather than on the worker
+            _bg(threads.code_answer, msg["id"], text)
         elif action == "undo":
             _bg(threads.undo, int(body["msg"]))
         elif action == "setaside":

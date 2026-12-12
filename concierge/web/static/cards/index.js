@@ -11,6 +11,7 @@
 //   basket.js    a basket to pay for: photos, - / +, the total         concierge basket <file.json>
 //   form.js      a page of a form: each field and answer, editable    concierge form <file.json>
 //   signin.js    a site to sign in to: username and password, or a code   concierge signin --browser <tab>
+//                and a box for a code the job uses itself            concierge code <site>
 //   browser.js   Open the browser, for a sign-in or a payment        ask --browser <tab>
 //                and Read and comment, for a document to review     concierge review <inbox thread>
 //   facts.js     the same rows on every thread                       concierge facts
@@ -22,12 +23,12 @@
 // lastSig, thread, choose, age, toast) and only call them at render time.
 
 function card(m) {
-  return m.kind === "draft" ? mailCard(m) : m.kind === "chat" ? chatCard(m) : m.kind === "basket" ? basketCard(m) : m.kind === "form" ? formCard(m) : m.kind === "pay" ? payCard(m) : m.kind === "signin" ? signinCard(m) : decisionCard(m);
+  return m.kind === "draft" ? mailCard(m) : m.kind === "chat" ? chatCard(m) : m.kind === "basket" ? basketCard(m) : m.kind === "form" ? formCard(m) : m.kind === "pay" ? payCard(m) : m.kind === "signin" ? signinCard(m) : m.kind === "code" ? codeCard(m) : decisionCard(m);
 }
 
 // "Ask Claude" on a card: the card as it is on screen, their unsent edits included, so the job works
 // from that and not its own first draft. {card: [[label, value], ...], edited} or {} for a plain decision.
-// Never the typed card number on a Pay card: only who, how much, and the way picked. Nothing from a Sign-in card.
+// Never the typed card number on a Pay card: only who, how much, and the way picked. Nothing from a Sign-in or Code card.
 const htmlText = h => new DOMParser().parseFromString(h.replace(/<br\s*\/?>/gi, "\n").replace(/<\/(p|div|li|h\d)>/gi, "$&\n"), "text/html")
   .body.textContent.replace(/\n{3,}/g, "\n\n").trim();
 function cardNow(id) {
