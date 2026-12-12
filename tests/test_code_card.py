@@ -39,7 +39,7 @@ def rig(monkeypatch):
     monkeypatch.setattr(app_api, "_bg", lambda fn, *a, **k: fn(db, *a, submitter=lambda p, t: told.append(t), **k))
 
     def card():
-        res = CliRunner().invoke(cli.app, ["code", "Tinder", "--thread", str(th["id"])])
+        res = CliRunner().invoke(cli.app, ["code", "Tinder", "Tinder texted a code", "--thread", str(th["id"])])
         assert res.exit_code == 0, res.output
         return db.execute("SELECT * FROM messages WHERE kind='code' ORDER BY id DESC").fetchone()["id"]
 

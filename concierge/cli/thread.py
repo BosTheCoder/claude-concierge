@@ -503,7 +503,7 @@ def signin_cmd(
 @app.command("code")
 def code_cmd(
     site: str = typer.Argument(..., help="Who sends the code: Tinder"),
-    question: str = typer.Option("", help='One line, if it isn\'t clear where it goes: "Tinder texted a code to the number ending 322"'),
+    question: str = typer.Argument("", help='One line, if it isn\'t clear where it goes: "Tinder texted a code to the number ending 322"'),
     context: str = typer.Option(None, help="Anything else they need"),
     urgency: str = typer.Option("needs"),
     replaces: list[int] = typer.Option(None, "--replaces", help="Decision id(s) this card overtakes: withdrawn"),
