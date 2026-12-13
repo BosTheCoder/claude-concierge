@@ -230,6 +230,7 @@
   .pcard label { display:block; font-size:13px; color:var(--dim); margin:10px 0 3px; } .pcard small { display:block; color:var(--dim); margin:8px 0; }
   .pcard input { width:100%; box-sizing:border-box; background:var(--bg); color:inherit; border:1px solid var(--line); border-radius:var(--r-s); padding:10px; font:inherit; font-size:16px; }
   .ask.signin { white-space:normal; } .sisite { font-size:15px; margin:4px 0 6px; } .sisite b { font-size:20px; overflow-wrap:anywhere; } .sisite small { display:block; color:var(--dim); overflow-wrap:anywhere; }
+  .lgopen { width:100%; box-sizing:border-box; text-decoration:none; margin:4px 0; } .lgline { display:flex; align-items:center; gap:8px; } .lgline > span { flex:1; min-width:0; }
   .siwrong { color:var(--warn); margin:8px 0; }
   .prow { display:grid; grid-template-columns:1fr 1fr; gap:8px; }
   .ask.basket { white-space:normal; } .blist { margin:8px 0; }
@@ -675,8 +676,12 @@ function filterSheet() {
 // Behind the ring: Claude usage, connections that are down, Settings.
 function statusSheet() {
   const d = lastHome || {};
-  openSheet(`<h2>Status</h2>${locLine()}${usageCard(d.usage)}${mcpStrip(d.mcp)}<button class="choice" id="tosettings">Settings${icon("next")}</button>`, el => {
+  openSheet(`<h2>Status</h2>${locLine()}${usageCard(d.usage)}${loginLine(d.login)}${mcpStrip(d.mcp)}<button class="choice" id="tosettings">Settings${icon("next")}</button>`, el => {
     el.querySelector("#tosettings").onclick = () => { el.close(); location.hash = "settings"; };
+    el.querySelectorAll("[data-renew]").forEach(b => b.onclick = async () => {
+      b.disabled = true;
+      try { const r = await api("threads/login", {}); el.close(); location.hash = `t=${r.id}`; } catch (e) { toast(e.message); b.disabled = false; }
+    });
     el.querySelectorAll("[data-mcp]").forEach(b => b.onclick = async () => {
       const s = d.mcp.down[+b.dataset.mcp]; b.disabled = true; b.textContent = "Starting…";
       try { const r = await api("threads", {text: `Fix the ${s.name} MCP server. \`claude mcp list\` says: ${s.status}. If it needs me to sign in, send me the link with an ask, and if the sign-in lands on a localhost page my phone can't open, ask me to paste that page's address back. When it's working, run \`concierge mcp\` so the home strip clears.`});
@@ -685,10 +690,10 @@ function statusSheet() {
   });
 }
 function paintStatus(d) {
-  const bars = d.usage?.bars || [], top = bars.reduce((a, b) => b.pct > (a?.pct ?? -1) ? b : a, null), pct = top?.pct || 0;
+  const due = d.login?.stage, bars = d.usage?.bars || [], top = bars.reduce((a, b) => b.pct > (a?.pct ?? -1) ? b : a, null), pct = top?.pct || 0;
   const down = d.mcp?.down.length;
-  $("#status").innerHTML = `<i class="ring" style="--pct:${pct}${pct >= 90 ? ";--ring:var(--urgent)" : pct >= 75 ? ";--ring:var(--warn)" : ""}"></i>${down ? `<i class="badge"></i>` : ""}`;
-  $("#status").title = [top && `Claude usage ${pct}%`, down && `${down} connection${down > 1 ? "s" : ""} down`].filter(Boolean).join(", ") || "Status";
+  $("#status").innerHTML = `<i class="ring" style="--pct:${pct}${pct >= 90 ? ";--ring:var(--urgent)" : pct >= 75 ? ";--ring:var(--warn)" : ""}"></i>${down || due ? `<i class="badge"></i>` : ""}`;
+  $("#status").title = [top && `Claude usage ${pct}%`, down && `${down} connection${down > 1 ? "s" : ""} down`, due && (due === "ended" ? "Claude is signed out" : "Claude login running out")].filter(Boolean).join(", ") || "Status";
 }
 // Parts every home layout draws its rows with.
 const needLine = t => `${t.working ? `<span class="working shimmer">${esc(stepNow(t) || "Working")}</span>` : t.status === "closed" ? "Closed" + (t.needs !== "nothing" ? ", " + needText(t) : "") : needText(t)}`;

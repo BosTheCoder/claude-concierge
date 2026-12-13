@@ -6,6 +6,8 @@ runs every Sunday at 09:00 and releases whatever is under Unreleased.
 
 ## Unreleased
 
+- **Told before Claude's login runs out.** The login on your computer ends about every four weeks, and when it did, every chat silently went unanswered. You now get a card a week before, another two days before, then a loud one every day until it's renewed. Status shows the date all the time.
+- **Renew Claude's login from your phone.** Tap Get the sign-in link, approve it on Claude's page, paste the code. No terminal, and it works even when Claude is already signed out. Chats that stopped in the meantime carry on by themselves.
 - **A box for login codes.** When a job needs a code to sign in to something that isn't a page in the shared browser, you get a card with a box. Type the code or paste the whole text message: the code is picked out and goes straight to the job. There's a No code came button, and the code isn't kept in the thread.
 - **Jobs look for the code themselves first.** For a sign-in you asked for, a job checks your messages and email for that site's code before asking you. Never for a password reset, a bank or a payment approval.
 - **Phone numbers are call links.** A UK number in any message, card or reminder (020 3808 9016, 07700 900123, +44 20 3808 9016) is underlined; tap it to ring.

@@ -81,3 +81,42 @@ document.addEventListener("click", async e => {
   try { await api(`threads/${current.id}/signin`, {msg: +b.dataset.sibrowser, browser: true}); toast("Claude will carry on"); setTimeout(() => { lastSig = ""; thread(current.id); }, 400); }
   catch (err) { toast(err.message); b.disabled = false; }
 });
+// Claude's own login (app/login.py), which works while Claude is signed out: get a link, approve it on Claude's page,
+// paste the code it gives. The link is on the card itself, so it survives the trip to that page and back.
+function loginCard(m) {
+  const c = JSON.parse(m.body), s = signOf(m);
+  const step = !c.url ? `<div class="askrow"><button class="btn" ${s.busy ? "disabled" : ""}>${s.busy ? "Getting the link…" : c.problem ? "Get a new link" : "Get the sign-in link"}</button></div>`
+    : `<div class="pcard"><a class="btn lgopen" href="${esc(c.url)}" target="_blank" rel="noopener">1. Open Claude and approve ↗</a>
+      <label for="silogin${m.id}">2. Paste the code it gives you</label><input id="silogin${m.id}" data-si="code" data-sid="${m.id}" value="${esc(s.code)}" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="send" ${s.busy ? "disabled" : ""}></div>
+      <div class="askrow"><button class="btn" ${s.busy ? "disabled" : ""}>${s.busy ? "Signing in…" : "Sign in"}</button><button type="button" class="btn ghost" data-newlink="${m.id}" ${s.busy ? "disabled" : ""}>New link</button></div>`;
+  return `<form class="ask signin ${m.urgency}" data-ask="${m.id}" data-login="${m.id}" ${c.url ? "data-linked" : ""}><div class="who"><span class="dot ${m.urgency}"></span> Claude login · ${age(m.created)}</div>
+    ${linkify(m.text)}${c.problem ? `<div class="siwrong">${esc(c.problem)}</div>` : ""}${step}
+    <div class="askrow"><button type="button" class="btn ghost" data-aside="${m.id}" ${s.busy ? "disabled" : ""}>Not now</button></div></form>`;
+}
+async function claudeLogin(id, body) {
+  const s = signs[id], tid = current.id;
+  if (s.busy) return;
+  document.activeElement?.blur();
+  s.busy = true; lastSig = ""; thread(tid, true);
+  try {
+    const r = await api(`threads/${tid}/login`, {msg: id, ...body});
+    s.code = "";
+    if (body.code) toast(r.done ? "Signed in" : "Not signed in");
+  } catch (err) { toast(err.message === "Failed to fetch" ? "Lost the connection. Try again" : err.message); }
+  s.busy = false;
+  if (current?.id === tid) setTimeout(() => { lastSig = ""; thread(tid); }, 400);
+}
+document.addEventListener("submit", e => {
+  const form = e.target.closest("[data-login]");
+  if (!form) return;
+  e.preventDefault();
+  const id = +form.dataset.login;
+  if (form.dataset.linked === undefined) return claudeLogin(id, {});
+  const code = signs[id].code = form.querySelector("[data-si]").value;
+  if (!code.trim()) return toast("Paste the code from Claude's page");
+  claudeLogin(id, {code});
+});
+document.addEventListener("click", e => {
+  const b = e.target.closest("[data-newlink]");
+  if (b) claudeLogin(+b.dataset.newlink, {});
+});

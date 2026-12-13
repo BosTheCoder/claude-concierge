@@ -31,7 +31,7 @@ from concierge.jobs import skills
 DB_FILE = config.REPO / "state" / "threads.db"
 LEVELS = ("fyi", "needs", "urgent", "critical")
 QUIET_DAYS = 3
-CARDS = ("draft", "chat", "basket", "form", "pay", "signin", "code")  # an email / a chat message they edit and send themselves / a basket they choose / a form page they check / a payment / a site to sign in to / a code they type for the job
+CARDS = ("draft", "chat", "basket", "form", "pay", "signin", "code", "login")  # an email / a chat message they edit and send themselves / a basket they choose / a form page they check / a payment / a site to sign in to / a code they type for the job / Claude's own login (login.py: no job behind it)
 REMIND_STOP = "Stop reminding me"
 UNDO_SECONDS = 10  # their answer waits this long before it goes to the job, so Undo can take it back quietly
 # The facts card has the same rows on every thread, in this order. A job that wants
@@ -799,6 +799,8 @@ def set_aside(db, msg_id: int, *, submitter=None) -> str | None:
     msg, thread = _decision(db, msg_id)
     if not park(db, msg_id, "Set aside", cards=True):
         raise ValueError("this can't be set aside")
+    if msg["kind"] == "login":  # no job behind it to tell
+        return None
     if msg["kind"] == "signin":
         signin.drop(msg_id)
     card = (" Don't try to sign in another way unless they ask." if msg["kind"] in ("signin", "code") else
@@ -824,6 +826,8 @@ def bring_back(db, msg_id: int, *, submitter=None) -> str | None:
     if not msg or msg["answered_by"] != "parked":
         raise ValueError("only a set-aside decision can be brought back")
     _unpark(db, msg_id)
+    if msg["kind"] == "login":
+        return None
     thread = db.execute("SELECT * FROM threads WHERE id=?", (msg["thread"],)).fetchone()
     body = f'{config.SETTINGS.app.owner} put decision {msg_id} ("{msg["text"]}") back on their list. It is open again: don\'t re-ask it.'
     return _deliver(thread["pane"], _to_job(thread, body), submitter=submitter)

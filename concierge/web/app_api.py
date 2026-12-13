@@ -16,7 +16,7 @@ import urllib.parse
 from datetime import datetime
 from pathlib import Path
 
-from concierge.app import alerts, chatdraft, chats, emaildraft, mcp, paycard, signin, threads, usage
+from concierge.app import alerts, chatdraft, chats, emaildraft, login, mcp, paycard, signin, threads, usage
 from concierge.core import config, registry
 from concierge.extras import inbox_waiting
 from concierge.jobs import skills, spawn
@@ -30,7 +30,7 @@ MAX_UPLOAD_BODY = 40 * 1024**2  # the dashboard's cap on a POST that carries fil
 IMAGE_MAGIC = {b"\xff\xd8\xff": ".jpg", b"\x89PNG": ".png", b"RIFF": ".webp", b"GIF8": ".gif"}
 IMAGE_TYPES = {".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".png": "image/png", ".webp": "image/webp", ".gif": "image/gif"}
 BLOB = re.compile(r"^https://github\.com/([\w.-]+/[\w.-]+)/blob/[^/]+/(.+)$")
-LIMITS = {"text": 8000, "spec": 4000, "rules": 8000, "note": 2000, "to": 2000, "cc": 2000, "subject": 1000}
+LIMITS = {"text": 8000, "spec": 4000, "rules": 8000, "note": 2000, "to": 2000, "cc": 2000, "subject": 1000, "code": 1000}
 
 
 def manifest(prefix: str = "") -> str:
@@ -182,7 +182,7 @@ def get(path: str, query: dict) -> tuple[int, dict]:
             chats.reconcile(db)
             return 200, {"threads": threads.mark_working(threads.home(db, q=q, closed=closed, sort=sort)),
                          "chats": [] if q or closed else chats.idle(db),
-                         "brief": brief(), "usage": usage.get(), "mcp": mcp.get(),
+                         "brief": brief(), "usage": usage.get(), "mcp": mcp.get(), "login": login.get(),
                          "mode": (m := alerts.active_mode(db, threads.now())) and m["name"]}
         if path == "/api/mail":  # emails to attach to a message (the composer's Task / email sheet)
             try:
@@ -311,6 +311,8 @@ def post(path: str, body: dict, *, lock=None, finish=None) -> tuple[int, dict]:
             return 200, {"ok": True, **started}
         if path == "/api/threads/close-quiet":  # the home list's "Close quiet threads"
             return 200, {"ok": True, "closed": threads.close_quiet(db, float(body.get("days") or 0))}
+        if path == "/api/threads/login":  # Renew in Status: Claude's own login
+            return 200, {"ok": True, "id": login.renew(db)}
         if path == "/api/settings/rules":
             threads._set_kv(db, "rules", _text(body, "rules", required=False))
             return 200, {"ok": True}
@@ -486,6 +488,17 @@ def post(path: str, body: dict, *, lock=None, finish=None) -> tuple[int, dict]:
                     return 400, {"ok": False, "error": "that's too long: type just the code"}
                 threads.code_in(text)  # refuse now (400) rather than on the worker
             _bg(threads.code_answer, msg["id"], text)
+        elif action == "login":
+            msg, _ = threads._decision(db, int(body["msg"]))
+            if msg["kind"] != "login" or msg["thread"] != tid:
+                return 400, {"ok": False, "error": "not a Claude login card in this thread"}
+            try:
+                res = login.use(db, msg, _text(body, "code") if "code" in body else None)
+            except (RuntimeError, OSError) as exc:
+                return 502, {"ok": False, "error": str(exc)}
+            if res["done"]:
+                _bg(login.tick, signed_in=True)
+            return 200, {"ok": True, **res}
         elif action == "undo":
             _bg(threads.undo, int(body["msg"]))
         elif action == "setaside":

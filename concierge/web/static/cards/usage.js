@@ -16,3 +16,11 @@ function mcpStrip(m) {
   if (!m || !m.down.length) return "";
   return `<div class="mcp"><b>MCP down</b>${m.down.map((s, i) => `<div><span><b>${esc(s.name)}</b> <span class="muted">${esc(s.status)}</span></span><button class="btn" data-mcp="${i}">Fix</button></div>`).join("")}</div>`;
 }
+
+// Claude's own login (app/login.py): the day to renew it by, and Renew, which opens the card for it.
+function loginLine(l) {
+  if (!l || (!l.by && !l.stage)) return "";
+  const day = l.by && new Date(l.by).toLocaleDateString("en-GB", {weekday: "short", day: "numeric", month: "short"});
+  const text = l.stage === "ended" ? "<b>Claude is signed out</b>" : l.stage === "now" ? "<b>Claude login could stop any day</b>" : l.stage ? `<b>Claude login runs out ${day}</b>` : `<span class="muted">Claude login good until ${day}</span>`;
+  return `<div class="${l.stage ? "mcp" : "usage"}"><div class="lgline"><span>${text}</span><button class="btn${l.stage ? "" : " ghost"}" data-renew>Renew</button></div></div>`;
+}

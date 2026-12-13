@@ -63,6 +63,18 @@ def no_real_mcp_state(monkeypatch, tmp_path):
 
 
 @pytest.fixture(autouse=True)
+def no_real_claude_login(monkeypatch, tmp_path):
+    """The login every chat here runs on."""
+    from concierge.app import login
+
+    def refuse():
+        raise AssertionError("test tried to sign in to Claude; stub login._start")
+
+    monkeypatch.setattr(login, "CREDS", tmp_path / "credentials.json")
+    monkeypatch.setattr(login, "_start", refuse)
+
+
+@pytest.fixture(autouse=True)
 def no_real_network(monkeypatch):
     """No test may reach Telegram or ntfy. On 2026-11-13 a threads test with no
     sender injected sent two junk messages to the owner's real Concierge chat."""

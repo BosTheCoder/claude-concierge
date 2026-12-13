@@ -14,7 +14,7 @@ from datetime import timedelta
 from pathlib import Path
 
 from concierge.web import app_api
-from concierge.app import chatdraft, chats, emaildraft, mcp, signin, threads, usage
+from concierge.app import chatdraft, chats, emaildraft, login, mcp, signin, threads, usage
 from concierge.core import config, registry, tmuxctl
 from concierge.extras import ticktick
 from concierge.jobs import spawn
@@ -105,6 +105,9 @@ SAMPLES = [
      {"Next": "Type the code", "Waiting on": "You"},
      [("job", "Tinder texted a code to the number ending 322",
        {"kind": "code", "options": ["Send", "No code came"], "urgency": "needs", "body": json.dumps({"site": "Tinder"})})]),
+    ("Claude login", 4, "", {},
+     [("job", "Claude's login runs out from Thu 7 Jan. Sign in again before then.",
+       {"kind": "login", "options": ["Sign in"], "urgency": "needs", "body": "{}"})]),
     ("Visa form", 12,
      "Pages 1 to 4 are saved.",
      {"Next": "Check page 5", "Waiting on": "You"},
@@ -223,6 +226,11 @@ def run(port: int = 8765) -> None:
                                   {"name": "Week", "pct": 58, "resets": _soon(72), "elapsed": 55}]}
     emaildraft.load, emaildraft.send = (lambda *_a, **_k: EMAIL), (lambda *_a, **_k: None)
     chatdraft.load, chatdraft.send = (lambda *_a, **_k: CHAT), (lambda *_a, **_k: None)
+    # Claude's own login: the link goes nowhere, and any code but "wrong-code" is in.
+    login.get = lambda: {"by": _soon(24 * 6), "stage": "early"}
+    login.link = lambda: "https://claude.ai/"
+    login.finish = lambda code: "That code wasn't accepted. Get a new link." if code == "wrong-code" else None
+    login.tick = lambda db, **_k: db.execute("UPDATE messages SET answer='Signed in. Good until Thu 4 Feb', answered_by='me' WHERE kind='login'")
     # A sign-in goes nowhere: the password "wrong" is refused, "code" asks for a code, anything else is in.
     class NoLock:
         def release(self): return True

@@ -106,6 +106,7 @@ def ensure_up_cmd():
     # up with the patch rather than one tick later.
     typer.echo(run_plugin_patch())
     typer.echo(supervisor.ensure_up())
+    typer.echo(run_login())  # before rc: a renewed login clears what rc gave up on
     typer.echo(run_rc())
     typer.echo(run_reap())
     typer.echo(run_heartbeat())
@@ -312,6 +313,20 @@ def run_practice() -> str:
         return practice.remind()
     except Exception as exc:  # noqa: BLE001 - deliberately total
         return f"practice-error: {exc}"
+
+
+def run_login() -> str:
+    """Claude's login: the warning before it ends, the tidy-up once renewed (see app/login.py). Same total guard."""
+    try:
+        from concierge.app import login, threads
+
+        db = threads.connect()
+        try:
+            return login.tick(db)
+        finally:
+            db.close()
+    except Exception as exc:  # noqa: BLE001 - deliberately total
+        return f"login-error: {exc}"
 
 
 def run_usage() -> str:

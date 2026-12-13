@@ -168,6 +168,20 @@ concierge code Tinder "Tinder texted a code to the number ending 322"
 
 <img src="screenshots/cards/code.png" width="320" alt="Code card">
 
+## Claude login
+
+Claude's own login on this machine lasts about four weeks, and using it doesn't
+extend it. Once it ends nothing here can answer, so the Claude login thread asks
+you to renew it a week before it can stop, again two days before, and then every
+day, loudly, until it's done. Get the sign-in link, approve it on Claude's page,
+paste the code that page gives you. It works while Claude is signed out, the
+code isn't kept, and the chats the dead login stopped are set off again.
+
+Status always shows the day to renew by, with a Renew button, so you can do it
+early (before a trip, say).
+
+<img src="screenshots/cards/claude-login.png" width="320" alt="Claude login card">
+
 ## Form page
 
 One page of a form the job is filling for you (a visa, an application): each

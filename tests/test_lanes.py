@@ -131,6 +131,7 @@ def test_ensure_up_runs_the_lanes(monkeypatch):
 
     monkeypatch.setattr(operate, "run_plugin_patch", lambda: "plugin-patch: ok")
     monkeypatch.setattr(supervisor, "ensure_up", lambda: "healthy")
+    monkeypatch.setattr(operate, "run_login", lambda: "login: good")
     monkeypatch.setattr(operate, "run_rc", lambda: "rc: all connected")
     monkeypatch.setattr(operate, "run_reap", lambda: "nothing-to-reap")
     monkeypatch.setattr(operate, "run_heartbeat", lambda: "not-due")
@@ -148,6 +149,7 @@ def test_ensure_up_runs_the_lanes(monkeypatch):
     assert printed == [
         "plugin-patch: ok",
         "healthy",
+        "login: good",
         "rc: all connected",
         "nothing-to-reap",
         "not-due",
