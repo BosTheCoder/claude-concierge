@@ -126,12 +126,12 @@ def stage_of(task: dict) -> str | None:
     return next((t for t in task.get("tags") or [] if t in STAGES), None)
 
 
-def ask_model(prompt: str) -> dict:
+def ask_model(prompt: str, schema: dict = SCHEMA) -> dict:
     """One structured Haiku answer. Lean flags: plain `claude -p` takes ~15 s, this ~3 s."""
     out = subprocess.run(
         ["claude", "-p", "--model", "haiku", "--effort", "low", "--strict-mcp-config", "--setting-sources", "",
          "--disable-slash-commands", "--no-session-persistence", "--tools", "", "--output-format", "json",
-         "--json-schema", json.dumps(SCHEMA), "--", prompt],
+         "--json-schema", json.dumps(schema), "--", prompt],
         capture_output=True, text=True, timeout=90, cwd=tempfile.gettempdir())
     got = json.loads(out.stdout or "{}")
     if out.returncode or got.get("is_error") or not isinstance(got.get("structured_output"), dict):

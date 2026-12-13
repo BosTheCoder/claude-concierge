@@ -6,6 +6,8 @@ runs every Sunday at 09:00 and releases whatever is under Unreleased.
 
 ## Unreleased
 
+- **Projects.** A new page for the things that run for weeks: each shows where it stands in one line and the next day it needs you, with the ones that need you now on top. Open one for its next step and dates (straight from TickTick), the decisions waiting on you (answer them there), who you're waiting on, and its threads, task and documents. New chat there starts one that already knows the project.
+- **Threads find their project.** A new thread joins the right project by itself. Move it, or take it out, from the thread's menu. Say "make this a project" in any thread to start one, and when three or more threads are about the same thing the page offers to make it one. It never sends an alert.
 - **Jobs keep your TickTick task up to date.** When a job's work has a TickTick task, even one only linked in its case file, it links the thread and adds a short line to the task's notes whenever something real changes. It never completes your task or moves its due date on its own.
 - **The To read filter says To read.** The filter for threads with something you haven't opened was called *New* while the threads themselves said *To read*. It's *To read* in every theme now.
 - **A Closed button next to All.** In the Classic look, closed threads are one tap away instead of behind the sliders. While you're looking at them, the other buttons still count what's open.

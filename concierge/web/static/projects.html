@@ -1,0 +1,205 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#14161a">
+<title>Projects</title>
+<!-- Ongoing projects (extras/projects.py). The list: a name, where it stands, the next day it needs them, the ones that
+     need them now on top. #p=<id> is one project: what's next, dates, decisions, who we're waiting on, and everything
+     that belongs to it. Dates come from TickTick on every load; nothing here alerts. -->
+<style>
+  :root { --bg:#fff; --fg:#1d2024; --muted:#5d636b; --card:#f3f4f6; --line:#e3e5e8; --accent:#2f6fde;
+    --bad:#c0392b; --warn:#9a5b00; color-scheme:light }
+  @media (prefers-color-scheme: dark) { :root { --bg:#14161a; --fg:#e7e9ec; --muted:#9aa1aa; --card:#1d2026; --line:#2a2e35;
+    --accent:#6c9cf0; --bad:#ff7b6e; --warn:#f0b45a; color-scheme:dark } }
+  * { box-sizing:border-box }
+  html, body { margin:0; background:var(--bg); color:var(--fg); font:16px/1.45 system-ui, -apple-system, sans-serif }
+  header { position:sticky; top:0; z-index:5; padding:calc(env(safe-area-inset-top) + 10px) 16px 10px; background:var(--bg);
+    border-bottom:1px solid var(--line) }
+  .top { display:flex; align-items:center; gap:6px; max-width:640px; margin:0 auto; min-height:44px }
+  h1 { margin:0; font-size:22px; flex:1; min-width:0; overflow-wrap:anywhere }
+  #back { min-width:44px; min-height:44px; margin-left:-12px; border:0; background:none; color:inherit; font-size:28px; line-height:1; cursor:pointer }
+  main { max-width:640px; margin:0 auto; padding:0 16px calc(var(--appbar, 0px) + 150px) }
+  h2 { font-size:15px; font-weight:650; color:var(--muted); margin:26px 0 4px }
+  a { color:var(--accent) }
+  .p { display:block; padding:14px 0; border-bottom:1px solid var(--line); color:inherit; text-decoration:none }
+  .p b { font-size:18px; display:block } .p span { display:block }
+  .p .when { color:var(--muted); font-size:15px; margin-top:2px } .p .when.now { color:var(--accent); font-weight:650 }
+  .old { color:var(--warn); font-size:14px }
+  .stands { font-size:18px; margin:16px 0 4px }
+  .row { display:flex; gap:12px; align-items:baseline; min-height:44px; padding:10px 0; border-bottom:1px solid var(--line);
+    color:inherit; text-decoration:none; overflow-wrap:anywhere }
+  .row > :first-child { flex:1; min-width:0 } .row small { color:var(--muted); font-size:14px; white-space:nowrap }
+  .row small.now { color:var(--accent); font-weight:650 }
+  .ask, .sug { margin:10px 0; padding:14px; border-radius:14px; background:var(--card) }
+  .ask p, .sug p { margin:0 0 4px; overflow-wrap:anywhere } .ask small, .sug small { color:var(--muted) }
+  .btns { display:flex; flex-wrap:wrap; gap:8px; margin-top:10px }
+  .btn { min-height:44px; padding:10px 16px; border-radius:12px; border:1px solid var(--line); background:var(--bg); color:inherit;
+    font:inherit; font-weight:600; cursor:pointer; text-decoration:none; text-align:left }
+  .btn.main { background:var(--accent); border-color:var(--accent); color:#fff }
+  @media (prefers-color-scheme: dark) { .btn.main { color:#10151f } }
+  .btn:disabled { opacity:.5 }
+  details.fold { margin-top:20px } details.fold > summary { padding:12px 0; color:var(--muted); cursor:pointer; font-weight:600 }
+  .note { color:var(--muted); font-size:14px; margin:8px 0 } .err { color:var(--bad) }
+  .toast { position:fixed; left:50%; transform:translateX(-50%); bottom:calc(var(--appbar, 0px) + 24px); z-index:9; display:flex; gap:12px;
+    align-items:center; max-width:calc(100% - 32px); padding:12px 16px; border-radius:12px; background:var(--fg); color:var(--bg) }
+  .toast button { min-height:32px; border:0; background:none; color:inherit; font:inherit; font-weight:700; text-decoration:underline; cursor:pointer }
+  [hidden] { display:none !important }
+</style>
+<script src="/claude/appbar.js" defer></script>
+<script src="/claude/claude.js" defer></script>
+</head>
+<body>
+<header><div class="top"><button id="back" aria-label="All projects" hidden>‹</button><h1 id="title">Projects</h1>
+  <a class="btn" id="new" hidden>New chat</a></div></header>
+<main id="main"><p class="note">Loading…</p></main>
+<script>
+const API = "/claude/api/projects", $ = id => document.getElementById(id);
+const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;"}[c]));
+// These are answered on their own card in the thread, where the email, the basket or the checkout is.
+const OWN_CARD = ["draft", "chat", "basket", "form", "pay", "signin", "code", "login", "review", "coach"];
+const pid = () => +(/^#p=(\d+)/.exec(location.hash)?.[1] || 0);
+let drawn = "", busy = false;
+
+function day(iso) {  // "2027-01-11" → "Mon 11 Jan"
+  const d = new Date(iso + "T00:00"), n = Math.round((d - new Date().setHours(0, 0, 0, 0)) / 864e5);
+  return n === 0 ? "Today" : n === 1 ? "Tomorrow" : n === -1 ? "Yesterday"
+    : d.toLocaleDateString("en-GB", {weekday: "short", day: "numeric", month: "short"});
+}
+function ago(iso) {
+  const s = (Date.now() - new Date(iso)) / 1000;
+  return s < 3600 ? `${Math.max(1, Math.floor(s / 60))} min ago` : s < 86400 ? `${Math.floor(s / 3600)} h ago`
+    : new Date(iso).toLocaleDateString("en-GB", {day: "numeric", month: "short"});
+}
+const late = iso => new Date(iso + "T00:00") <= new Date();
+const decisions = n => `${n} decision${n === 1 ? "" : "s"} waiting on you`;
+const updated = p => p.stale ? `<span class="old">Out of date: things have changed since ${ago(p.said)}</span>`
+  : p.said ? `Updated ${ago(p.said)}` : "Not written up yet";
+
+// The one line that says when it next needs them.
+function when(p) {
+  const n = p.decisions.length ?? p.decisions, due = p.next && late(p.next.day);
+  if (n || due) return {now: true, text: [n ? decisions(n) : "", due ? p.next.title : ""].filter(Boolean).join(" · ")};
+  return {text: p.next ? `Nothing until ${day(p.next.day)}` : "Nothing dated"};
+}
+
+function tick(t) {
+  if (t.error && !t.at) return `<p class="note err">Couldn't read TickTick, so no dates: ${esc(t.error)}</p>`;
+  return t.old || t.error ? `<p class="note old">Dates are from TickTick ${ago(t.at * 1000)}; it can't be reached now.</p>` : "";
+}
+
+function list(d) {
+  const sug = d.suggested.map(s => `<div class="sug"><p><b>Make “${esc(s.name)}” a project?</b></p>
+    <small>${s.threads.map(esc).join(" · ")}</small>
+    <div class="btns"><button class="btn main" data-a="accept" data-id="${s.id}">Yes</button><button class="btn" data-a="decline" data-id="${s.id}">No</button></div></div>`).join("");
+  const rows = d.projects.map(p => { const w = when(p);
+    return `<a class="p" href="#p=${p.id}"><b>${esc(p.name)}</b>${p.stands ? `<span>${esc(p.stands)}</span>` : ""}
+      <span class="when${w.now ? " now" : ""}">${esc(w.text)}</span>${p.stale ? `<span>${updated(p)}</span>` : `<span class="note" style="margin:0">${updated(p)}</span>`}</a>`; }).join("");
+  const done = d.done.length ? `<details class="fold"><summary>Done (${d.done.length})</summary>${d.done.map(p =>
+    `<a class="row" href="#p=${p.id}"><span>${esc(p.name)}</span><small>${ago(p.done)}</small></a>`).join("")}</details>` : "";
+  return sug + tick(d.ticktick) + (rows || `<p class="note">No projects yet. Say “make this a project” in any thread.</p>`) + done;
+}
+
+function ask(x) {
+  const url = `/claude/app?d=${x.id}#t=${x.thread}`;
+  const own = OWN_CARD.includes(x.kind) || !(x.options || []).length;
+  return `<div class="ask"><p>${esc(x.text)}</p><small><a href="${url}">${esc(x.title)}</a></small>
+    <div class="btns">${own ? `<a class="btn main" href="${url}">Open</a>`
+      : x.options.map(o => `<button class="btn${o === x.recommend ? " main" : ""}" data-choice="${esc(o)}" data-msg="${x.id}" data-thread="${x.thread}">${esc(o)}</button>`).join("")}</div></div>`;
+}
+
+const section = (title, html) => html ? `<h2>${title}</h2>${html}` : "";
+const taskLink = t => `/claude/tasks#task=${t.id}`;
+
+function detail(p) {
+  const [next, ...later] = p.dates;
+  const row = (t) => `<a class="row" href="${taskLink(t)}"><span>${esc(t.title)}</span><small class="${late(t.day) ? "now" : ""}">${day(t.day)}</small></a>`;
+  const n = p.open.length;
+  return `${tick(p.ticktick)}<p class="stands">${esc(p.stands || "Claude hasn't written this one up yet.")}</p>
+    <p class="note" style="margin:0">${updated(p)}</p>
+    ${section("Waiting on you", p.decisions.map(ask).join(""))}
+    ${section("Next", next ? row(next) : `<p class="note">Nothing dated in TickTick.</p>`)}
+    ${section("Coming up", later.map(row).join(""))}
+    ${section("Waiting on others", p.waiting.map(w => `<div class="row"><span>${esc(w)}</span></div>`).join(""))}
+    ${section("Threads", p.open.map(t => `<a class="row" href="/claude/app#t=${t.id}"><span>${esc(t.title)}</span><small>${t.due ? `due ${day(t.due).replace(/^(To|Ye)/, m => m.toLowerCase())}` : ago(t.updated)}</small></a>`).join(""))}
+    ${section("TickTick and documents", p.tasks.map(t => `<a class="row" href="${taskLink(t)}"><span>${esc(t.title)}</span><small>TickTick</small></a>`).join("")
+      + p.docs.map(d => `<a class="row" href="${esc(d.url)}" target="_blank" rel="noopener"><span>${esc(d.name)}</span><small>Document</small></a>`).join(""))}
+    ${p.closed.length ? `<details class="fold" id="closed"><summary>Closed threads (${p.closed.length})</summary>${p.closed.map(t =>
+      `<a class="row" href="/claude/app#t=${t.id}"><span>${esc(t.title)}</span><small>${t.closed ? ago(t.closed) : ""}</small></a>`).join("")}</details>` : ""}
+    <details class="fold" id="manage"><summary>${p.status === "done" ? "This project is done" : "Finished with it?"}</summary>
+      ${p.status === "done" ? `<div class="btns"><button class="btn" data-a="back" data-id="${p.id}">Bring it back</button></div>`
+        : `<p class="note">It leaves the list and stays under Done. Your TickTick tasks aren't touched.</p>
+      <div class="btns"><button class="btn" data-a="done" data-id="${p.id}">Mark done</button>${n ? `<button class="btn" data-a="done" data-close="1" data-id="${p.id}">Mark done and close its ${n} thread${n === 1 ? "" : "s"}</button>` : ""}</div>`}</details>`;
+}
+
+async function load(force) {
+  if (busy) return;
+  const id = pid();
+  try {
+    const r = await fetch(id ? `${API}?id=${id}` : API), d = await r.json();
+    if (id !== pid()) return;
+    if (!r.ok) throw new Error(d.error || r.status);
+    const html = id ? detail(d) : list(d);
+    if (html === drawn && !force) return;  // nothing changed: leave the scroll and the folds alone
+    const open = [...document.querySelectorAll("details[id][open]")].map(x => x.id);
+    drawn = html; $("main").innerHTML = html;
+    open.forEach(x => $(x) && ($(x).open = true));
+    $("title").textContent = document.title = id ? d.name : "Projects";
+    $("back").hidden = !id;
+    $("new").hidden = !id || d.status !== "active"; $("new").href = `/claude/app?project=${id}#new`;
+  } catch (e) { drawn = ""; $("main").innerHTML = `<p class="note err">Couldn't load: ${esc(e.message)}</p>`; }
+}
+
+async function post(url, body) {
+  const r = await fetch(url, {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(body)});
+  const d = await r.json().catch(() => ({}));
+  if (!r.ok || d.ok === false) throw new Error(d.error || r.status);
+  return d;
+}
+function toast(text, undo) {
+  document.querySelector(".toast")?.remove();
+  const t = Object.assign(document.createElement("div"), {className: "toast", textContent: text, role: "status"});
+  if (undo) t.append(Object.assign(document.createElement("button"), {textContent: "Undo", onclick: () => { t.remove(); undo(); }}));
+  document.body.append(t); setTimeout(() => t.remove(), undo ? 9000 : 3000);
+}
+
+$("main").addEventListener("click", async e => {
+  const b = e.target.closest("button"); if (!b) return;
+  const {choice, msg, thread, a, id, close} = b.dataset;
+  const all = b.closest(".btns").querySelectorAll("button");
+  all.forEach(x => x.disabled = true); busy = true;
+  try {
+    if (choice) {
+      const q = `/claude/api/threads/${thread}`;
+      const r = await post(`${q}/answer`, {msg: +msg, choice});
+      toast(r.queued ? `No signal: “${choice}” sends when you're back online` : `“${choice}” goes in 10s`, r.queued ? null : async () => {
+        try { await post(`${q}/undo`, {msg: +msg}); toast("Taken back"); } catch (err) { toast(err.message); }
+        setTimeout(() => load(true), 700); });  // the server undoes it in the background
+    } else {
+      await post(API, {action: a, id: +id, ...(close && {close_threads: true})});
+      if (a === "done") { toast("Done", close ? null : async () => { await post(API, {action: "back", id: +id}); load(true); }); location.hash = ""; }
+    }
+  } catch (err) { toast(err.message); }
+  busy = false; load(true);
+});
+$("back").onclick = () => location.hash = "";
+addEventListener("hashchange", () => { drawn = ""; load().then(() => scrollTo(0, 0)); });
+
+const rows = () => [...document.querySelectorAll("a.p, a.row")].filter(x => x.getClientRects().length);
+const step = d => { const all = rows(), i = all.indexOf(document.activeElement);
+  all[i < 0 ? 0 : Math.max(0, Math.min(all.length - 1, i + d))]?.focus(); };
+(window.conciergeActions ||= []).push(
+  {id: "projects.next", name: "Next item", key: "j", run: () => step(1)},
+  {id: "projects.prev", name: "Previous item", key: "k", run: () => step(-1)},
+  {id: "projects.back", name: "All projects", key: "u", can: () => !!pid(), run: () => location.hash = ""},
+  {id: "projects.new", name: "New chat about this project", key: "n", can: () => !$("new").hidden, run: () => $("new").click()},
+  {id: "projects.refresh", name: "Refresh", key: "r", run: () => load(true)},
+);
+
+load();
+setInterval(() => { if (!document.hidden) load(); }, 60000);
+document.addEventListener("visibilitychange", () => { if (!document.hidden) load(); });
+</script>
+</body>
+</html>

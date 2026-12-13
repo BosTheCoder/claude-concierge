@@ -33,7 +33,7 @@ from pathlib import Path
 
 from concierge.claude import sessions
 from concierge.core import config, settings as settings_mod, tmuxctl
-from concierge.extras import practice, taskchats
+from concierge.extras import practice, projects, taskchats
 from concierge.app import scheduled
 from concierge.web import app_api, endpoints, proxies, tailnet, themes
 from concierge.web.sampler import Sampler
@@ -51,6 +51,7 @@ FILES = {
     "/review": "review.html", "/review/": "review.html",
     "/practice": "practice.html", "/practice/": "practice.html",
     "/scheduled": "scheduled.html", "/scheduled/": "scheduled.html",
+    "/projects": "projects.html", "/projects/": "projects.html",
     "/overlay": "overlay.html",
     "/claude.js": "claude.js", "/appbar.js": "appbar.js", "/search.js": "search.js", "/keys.js": "keys.js", "/sw.js": "sw.js",
     "/icon-512.png": "icon-512.png",
@@ -153,6 +154,8 @@ def handler_for(sampler: Sampler):
                 self._json(*practice.get(route))
             elif route == "/api/scheduled":
                 self._json(*scheduled.api_get())
+            elif route == "/api/projects":
+                self._json(*projects.api_get(self._query()))
             elif route in ("/api/tt/all", "/api/tt/task"):
                 self._json(*endpoints.ticktick_get(route, self._query()))
             elif route.startswith("/api/coach/"):
@@ -211,6 +214,9 @@ def handler_for(sampler: Sampler):
             elif route == "/api/scheduled":
                 body = endpoints.read_post(self.headers, raw)
                 self._json(*(body if isinstance(body, tuple) else scheduled.api_post(body)))
+            elif route == "/api/projects":
+                body = endpoints.read_post(self.headers, raw)
+                self._json(*(body if isinstance(body, tuple) else projects.api_post(body)))
             elif route == "/api/jobs/remove":
                 self._json(*endpoints.tray_remove(raw))
             elif self.path == "/api/reap":

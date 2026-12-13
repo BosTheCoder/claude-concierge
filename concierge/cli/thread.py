@@ -652,6 +652,50 @@ def task_cmd(task: str = typer.Argument(..., help="The TickTick task: its id or 
     typer.echo(f"thread {th['id']} linked to task {m[1]}")
 
 
+@app.command("project")
+def project_cmd(
+    name: str = typer.Argument(None, help='The project this thread belongs to, e.g. "Kitchen". Made if there isn\'t one. Without a name: list them'),
+    task: list[str] = typer.Option(None, "--task", help="Also link a TickTick task its steps live under: its id or link"),
+    doc: list[str] = typer.Option(None, "--doc", help='Also link a main document, "Name=https://..."'),
+    rename: str = typer.Option(None, "--rename", help="Its new name: only a name, no dates or next steps"),
+    none: bool = typer.Option(False, "--none", help="This thread belongs to no project"),
+    done: bool = typer.Option(False, "--done", help="They said it's finished. Closes no threads and completes no tasks"),
+    thread: str = typer.Option(None),
+):
+    """Put this thread in a project on their Projects page, making the project if it's new."""
+    from concierge.app import threads
+    from concierge.extras import projects
+
+    with threads.connect() as db:
+        if none:
+            threads.set_project(db, _open_thread(db, thread)["id"], projects.SAID_NONE)
+            typer.echo("this thread is in no project")
+            return
+        if not name:
+            typer.echo("\n".join(f"{p['id']}  {p['name']}" for p in projects.names(db)) or "no projects yet")
+            return
+        found = projects.named(db, name)
+        try:
+            pid = found["id"] if found else projects.create(db, name)
+            for t in task or []:
+                m = re.search(r"(?:^|tasks/)([0-9a-f]{24})\b", t)
+                if not m:
+                    raise ValueError("give the task's id or its ticktick.com link")
+                projects.add(db, pid, task=m[1])
+            for d in doc or []:
+                label, _, url = d.partition("=")
+                projects.add(db, pid, doc={"name": label.strip(), "url": url.strip()})
+            if rename:
+                projects.rename(db, pid, rename)
+        except ValueError as exc:
+            raise typer.BadParameter(str(exc)) from exc
+        if done:
+            projects.finish(db, pid)
+        elif not rename and (thread or os.environ.get("CONCIERGE_JOB_ID")):
+            threads.set_project(db, _open_thread(db, thread)["id"], pid)
+        typer.echo(f"{'project' if found else 'new project'} {pid}: {projects.get(db, pid)['name']}{' (done)' if done else ''}")
+
+
 @app.command("steps")
 def steps_cmd(
     steps: list[str] = typer.Argument(None, help='Your steps in order, e.g. "Find plumbers" "Get quotes" "Book one". Starts on the first.'),

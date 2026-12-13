@@ -67,6 +67,11 @@ CREATE TABLE IF NOT EXISTS schedules (
   id INTEGER PRIMARY KEY, thread INTEGER NOT NULL REFERENCES threads(id), kind TEXT NOT NULL, text TEXT NOT NULL,
   at TEXT NOT NULL, repeat TEXT NOT NULL, every INTEGER NOT NULL DEFAULT 5, next TEXT,
   paused INTEGER NOT NULL DEFAULT 0, last TEXT, last_msg INTEGER, created TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS projects (
+  id INTEGER PRIMARY KEY, name TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'active',
+  stands TEXT, waiting TEXT NOT NULL DEFAULT '[]', said TEXT, key TEXT,
+  tasks TEXT NOT NULL DEFAULT '[]', docs TEXT NOT NULL DEFAULT '[]', members TEXT NOT NULL DEFAULT '[]',
+  created TEXT NOT NULL, done TEXT);
 CREATE INDEX IF NOT EXISTS messages_thread ON messages(thread, id);
 """
 
@@ -87,7 +92,7 @@ def connect(path: Path | None = None) -> sqlite3.Connection:
     db.row_factory = sqlite3.Row
     db.execute("PRAGMA journal_mode=WAL")
     db.executescript(SCHEMA)
-    for table, col in (("threads", "summary"), ("threads", "steps"), ("threads", "task"), ("threads", "snoozed"), ("threads", "pinned"), ("messages", "context"), ("messages", "why"), ("messages", "revised"),
+    for table, col in (("threads", "summary"), ("threads", "steps"), ("threads", "task"), ("threads", "snoozed"), ("threads", "pinned"), ("threads", "project"), ("messages", "context"), ("messages", "why"), ("messages", "revised"),
                        ("messages", "ref"), ("messages", "body"), ("messages", "cards"), ("messages", "retry"),
                        ("messages", "every"), ("messages", "rang"), ("alarms", "msg")):
         if col not in {c["name"] for c in db.execute(f"PRAGMA table_info({table})")}:
@@ -167,6 +172,12 @@ def find_or_create(db, *, job: str | None, title: str | None, pane: str | None =
 def link_task(db, thread_id: int, task_id: str) -> None:
     """The thread is about this TickTick task: each shows and opens the other. Neither closes or completes the other."""
     db.execute("UPDATE threads SET task=? WHERE id=?", (task_id, thread_id))
+
+
+def set_project(db, thread_id: int, project: int | str | None) -> None:
+    """The project it belongs to (extras/projects.py), or why it has none: None is undecided, "0" is that
+    Claude looked and found none, "none" is that they said so, which nothing but them changes."""
+    db.execute("UPDATE threads SET project=? WHERE id=?", (None if project is None else str(project), thread_id))
 
 
 def task_threads(db) -> dict[str, int]:
@@ -1042,7 +1053,7 @@ def summary(db, row: sqlite3.Row) -> dict:
             "asked": min((m["revised"] or m["created"] for m in waiting), default=None),
             "id": row["id"], "title": row["title"], "status": row["status"], "closed": row["closed"], "needs": needs,
             "urgency": urgency, "floor": row["floor"], "pinned": bool(row["pinned"]), "updated": row["updated"], "job": row["job"],
-            "steps": json.loads(row["steps"] or "null"), "pane": row["pane"], "task": row["task"], "last": (last["text"][:160] if last else ""), "last_author": last["author"] if last else None}
+            "steps": json.loads(row["steps"] or "null"), "pane": row["pane"], "task": row["task"], "project": row["project"], "last": (last["text"][:160] if last else ""), "last_author": last["author"] if last else None}
 
 
 ORDER = {"decision": 0, "unread": 1, "nothing": 2}

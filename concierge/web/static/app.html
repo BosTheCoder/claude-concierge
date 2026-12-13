@@ -842,7 +842,7 @@ async function thread(id, quiet) {
   for (const m of t.messages) if (offline[m.id] && m.answer == null)
     Object.assign(m, {answer: offline[m.id].choice, answered_by: "me", answered_at: offline[m.id].at, state: "offline"});
   if (quiet && lastSig && document.activeElement?.closest(".pcard")) return;  // typing on a card: a redraw would close the keyboard
-  const sig = JSON.stringify([t.messages, t.facts, t.summary, t.status, t.floor, t.delegation, t.working, t.alive, t.usage, t.steps]);
+  const sig = JSON.stringify([t.messages, t.facts, t.summary, t.status, t.floor, t.delegation, t.working, t.alive, t.usage, t.steps, t.project]);
   if (quiet && sig === lastSig) { lineDue = false; if ($("#doing")) $("#doing").textContent = doingText(t); return; }
   if (!current || current.id !== t.id) { pinOpen = false; aboutId = null; seenIds = new Set(); seenUpto = 0; lineAt = null; lineDue = true; }
   if (!quiet) holdUntil = Date.now() + 600;
@@ -871,7 +871,7 @@ async function thread(id, quiet) {
   const atBottom = innerHeight + scrollY >= document.documentElement.scrollHeight - 80;
   const y = scrollY;
   $("#main").innerHTML = `
-    <div class="top"><h1>${esc(t.title)}</h1><p class="st">${st}${t.task ? ` · <a href="tasks#task=${esc(t.task)}">Its task ›</a>` : ""}</p></div>
+    <div class="top"><h1>${esc(t.title)}</h1><p class="st">${st}${t.task ? ` · <a href="tasks#task=${esc(t.task)}">Its task ›</a>` : ""}${+t.project ? ` · <a href="projects#p=${+t.project}">Its project ›</a>` : ""}</p></div>
     ${pin}
     <div class="known">${factsCard(t.facts)}${factsCard(t.other_facts)}</div>
     <div class="chat">${flow.map((m, i) => (i === line ? `<div class="newline">New</div>` : "") + msg(m).replace('<div class="msg ', `<div data-mid="${m.id}"${fade(i)} class="msg ${i < fresh ? "old " : ""}`)).join("")}</div>
@@ -891,10 +891,10 @@ async function thread(id, quiet) {
   $("#say").value = draft;
   $("#send").onclick = () => send(); $("#say").oninput = e => { e.target.style.height = "auto"; e.target.style.height = e.target.scrollHeight + "px"; };
   $("#threadmenu").onclick = () => openSheet(`<h2>${esc(t.title)}</h2>${t.chat_url ? `<a class="choice" href="${esc(t.chat_url)}" target="_blank" rel="noopener">Open the Claude chat${icon("next")}</a>` : ""}
-    ${t.status !== "closed" ? `<button class="choice" data-do="pin">${t.pinned ? "Unpin" : "Pin to the top"}</button><button class="choice" data-do="snooze">${t.snoozed ? `Snoozed until ${until(t.snoozed)}` : "Snooze"}</button>` : ""}<button class="choice" data-do="floor">${t.floor ? "Turn back up" : "Turn down to FYI"}</button><button class="choice" data-do="deleg">${t.delegation ? "Decisions handed to Claude" : "Hand decisions to Claude"}</button>
+    ${t.status !== "closed" ? `<button class="choice" data-do="pin">${t.pinned ? "Unpin" : "Pin to the top"}</button><button class="choice" data-do="snooze">${t.snoozed ? `Snoozed until ${until(t.snoozed)}` : "Snooze"}</button>` : ""}<button class="choice" data-do="floor">${t.floor ? "Turn back up" : "Turn down to FYI"}</button><button class="choice" data-do="project">${+t.project ? "Change its project" : "Put in a project"}</button><button class="choice" data-do="deleg">${t.delegation ? "Decisions handed to Claude" : "Hand decisions to Claude"}</button>
     <button class="choice" data-do="end">${t.status === "closed" ? "Reopen" : "Close thread"}</button>${usageCard(t.usage)}${t.job && !t.chat_url ? `<p class="muted">Claude chat: ${esc(t.job)}</p>` : ""}`, d =>
     d.querySelectorAll("[data-do]").forEach(b => b.onclick = () => { d.close(); const k = b.dataset.do;
-      if (k === "pin") act("pin", {on: !t.pinned}); else if (k === "snooze") snoozeSheet(t); else if (k === "floor") act("floor", {floor: t.floor ? null : "fyi"}); else if (k === "deleg") delegForm(t); else act(t.status === "closed" ? "reopen" : "close", {}); }));
+      if (k === "pin") act("pin", {on: !t.pinned}); else if (k === "snooze") snoozeSheet(t); else if (k === "floor") act("floor", {floor: t.floor ? null : "fyi"}); else if (k === "deleg") delegForm(t); else if (k === "project") projectSheet(t); else act(t.status === "closed" ? "reopen" : "close", {}); }));
   $("#main").querySelectorAll("[data-choice]").forEach(b => b.onclick = () => choose(+b.dataset.msg, b.dataset.choice));
   $("#main").querySelectorAll("[data-undo]").forEach(b => b.onclick = () => undo(+b.dataset.undo));
   $("#main").querySelectorAll("[data-aside]").forEach(b => b.onclick = () => decisionAct("setaside", +b.dataset.aside, "Set aside: Claude carries on without it"));
@@ -929,6 +929,11 @@ function msg(m) {
   const who = {me:"You", job:"Claude", claude:"Claude (decided for you)", app:"Concierge"}[m.author] || m.author;
   const states = {sent:"✓ sent", queued: m.error ? "⚠ not delivered yet: " + m.error : "✓ on its way to the chat", picked:"✓✓ picked up", acted:"✓✓ acted on", failed:"⚠ not delivered: " + (m.error || "")};
   return `<div class="msg ${m.author} ${m.urgency}${m.options && m.answer !== null && m.answer !== undefined ? " done" : ""}" data-ask="${m.id}">${m.author !== "me" ? `<div class="who"><span class="dot ${m.urgency}"></span>${who} · ${age(m.created)}</div>` : ""}${linkify(m.text)}${gal(m.text, m.context)}${deck(m)}${settled(m)}${basketDone(m)}${formDone(m)}${m.kind === "chat" && m.body && m.answer ? `<div class="em mine" style="margin-top:6px">${literal(m.body)}</div>` : ""}${opts(m)}${m.author === "me" && m.state ? `<div class="state ${m.state}">${esc(states[m.state] || m.state)}</div>` : ""}</div>`;
+}
+async function projectSheet(t) {
+  let names; try { names = (await api("projects?names=1")).names; } catch (e) { return toast(e.message); }
+  if (!names.length) return toast("No projects yet. Say “make this a project” in the chat");
+  choiceSheet("Project", {...Object.fromEntries(names.map(p => [p.id, p.name])), "": "No project"}, +t.project ? t.project : "", v => act("project", {project: +v || null}));
 }
 async function act(action, body) {
   try { await api(`threads/${current.id}/${action}`, body); lastSig = ""; thread(current.id); }
@@ -1065,6 +1070,8 @@ function capture() {
     <div class="thumbs" id="thumbs"></div>
     <div class="startbar">${attachBtns("clip", false)}<button class="btn" id="go">Start</button></div></div>`;
   history.replaceState(null, "", location.pathname + location.hash);
+  const project = +p.get("project") || null;  // from a project's page: the chat starts knowing it
+  if (project) api("projects?names=1").then(d => { const n = d.names.find(x => x.id === project)?.name; if (n && $("#cap")) head(`New thread: ${n}`, true); }, () => {});
   $("#cap").focus(); slashMenu($("#cap"));
   api("usage").then(u => $("#usage") && ($("#usage").innerHTML = usageCard(u)), () => {});
   const att = attacher($("#cap"), $("#main"), $("#thumbs"), $("#main"));
@@ -1074,7 +1081,7 @@ function capture() {
     $("#go").disabled = true; $("#go").textContent = to ? "Sending…" : "Starting…";
     try {
       if (to) { await api(`threads/${to}/say`, {text, ...(files.length && {files})}); toast("Sent"); location.hash = `t=${to}`; }
-      else { const r = await api("threads", {text, files}); toast("Started"); location.hash = `t=${r.id}`; }
+      else { const r = await api("threads", {text, files, ...(project && {project})}); toast("Started"); location.hash = `t=${r.id}`; }
     } catch (e) { toast(e.message); $("#go").disabled = false; $("#go").textContent = to ? "Send" : "Start"; }
   };
 }

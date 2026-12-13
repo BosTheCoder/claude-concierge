@@ -16,7 +16,7 @@ from pathlib import Path
 from concierge.web import app_api
 from concierge.app import chatdraft, chats, emaildraft, login, mcp, signin, threads, usage
 from concierge.core import config, registry, tmuxctl
-from concierge.extras import ticktick
+from concierge.extras import projects, ticktick
 from concierge.jobs import spawn
 
 PHOTOS = Path(__file__).resolve().parent.parent / "docs" / "demo"
@@ -171,6 +171,11 @@ def seed(db, media: Path, app: str = "http://127.0.0.1:8765") -> None:
         db.execute("UPDATE messages SET created=? WHERE thread=?", (at, th["id"]))
     blinds = db.execute("SELECT id, thread FROM messages WHERE text LIKE 'Ask for new blinds%'").fetchone()
     db.execute("UPDATE messages SET answer='Yes', answered_by='me', answered_at=?, state='sent' WHERE id=?", (threads._iso(now), blinds["id"]))
+    pid = projects.create(db, "Kitchen")
+    projects.add(db, pid, doc={"name": "Floor plan", "url": "https://example.com/plan"})
+    db.execute("UPDATE projects SET stands='Blinds are ordered and two plumbers have quoted', waiting=?, said=? WHERE id=?",
+               ('["Plumber: a start date"]', threads._iso(now), pid))
+    threads.set_project(db, blinds["thread"], pid)
     done = threads.find_or_create(db, job="D9", title="Cancel the unused gym membership", pane="demo-none:D9")
     threads.post(db, done, "Cancelled. Last payment is 1 Dec; you get a confirmation email within a day.", urgency="needs")
     threads.close(db, done["id"])

@@ -33,6 +33,8 @@
     {id: "practice", href: "/claude/practice", icon: svg('<circle cx="12" cy="12" r="7.5"/><circle cx="12" cy="12" r="2.8"/>'), name: "Practice"},
     // Every alarm, reminder, later job and workflow Claude was asked for (scheduled.html).
     {id: "scheduled", href: "/claude/scheduled", icon: svg('<circle cx="12" cy="12" r="7.5"/><path d="M12 8v4.2l2.8 1.8"/>'), name: "Scheduled"},
+    // Ongoing projects: where each stands, its next date and everything that belongs to it (projects.html).
+    {id: "projects", href: "/claude/projects", icon: svg('<path d="M3.5 8a2.5 2.5 0 0 1 2.5-2.5h3.2l2 2.3H18a2.5 2.5 0 0 1 2.5 2.5V16a2.5 2.5 0 0 1-2.5 2.5H6A2.5 2.5 0 0 1 3.5 16z"/>'), name: "Projects"},
     // The vault browser's viewer, proxied by the concierge so it opens inside the app.
     // Its controls (restart, tabs) are on the Apps page and the icon's long-press menu.
     {id: "browser", href: "/claude/vault/", icon: svg('<rect x="3.5" y="5" width="17" height="14" rx="4"/><path d="M3.5 9.5h17"/>'), name: "Browser"},

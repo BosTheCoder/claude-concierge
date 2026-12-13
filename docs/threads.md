@@ -96,6 +96,21 @@ Swipe a thread left (or right-click it on a computer, or hold your finger on it)
 
 The home list's "Nothing needed" row closes every open thread that needs nothing from you, at any age or only those quiet 1, 3, 7 or 14 days (tap the count to change it; the device remembers); a second tap confirms. It sits at the bottom of the list, under the threads, whenever any open thread needs nothing. A thread whose Claude is mid-turn stays open, and a job that posts later reopens its thread. So does anything you send the job from the app (a message, a decision, a card); Not now doesn't.
 
+## Projects
+
+`/claude/projects` gathers what belongs to one ongoing thing: its threads, the TickTick task its steps
+live under, and its documents (`extras/projects.py`). `ensure-up` runs `projects.tick` every 5 minutes:
+
+- a new thread joins a project when its title names it, or when Haiku says it's clearly part of one. Each
+  thread is asked about once, and again only when there's a new project. A thread you moved, or took out
+  (menu, Project), is never moved again;
+- the one-line "where it stands" is rewritten when the threads or tasks it was written from have changed,
+  at most every half hour. If it changed and no rewrite came for an hour, the page says it's out of date;
+- once a day, three or more threads about one thing become a suggestion at the top of the page.
+
+Dates are read from TickTick each time the page loads and never stored. Nothing here sends an alert, and
+Mark done closes threads only with the button that says so.
+
 ## Alerts
 
 `raise_alarm` stores the alarm and posts its URL (`/api/alarms/<id>`) to ntfy.sh on

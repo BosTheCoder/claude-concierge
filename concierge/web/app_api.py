@@ -18,7 +18,7 @@ from pathlib import Path
 
 from concierge.app import alerts, chatdraft, chats, emaildraft, login, mcp, paycard, signin, threads, usage
 from concierge.core import config, registry
-from concierge.extras import inbox_waiting
+from concierge.extras import inbox_waiting, projects
 from concierge.jobs import skills, spawn
 from concierge.web import themes
 
@@ -281,11 +281,11 @@ def save_files(files, root: Path | None = None) -> list[Path]:
     return [folder / name for name, _ in blobs]
 
 
-def start_thread(db, text: str, *, files: list[Path] = (), spawner=None, lock=None) -> dict:
-    """Quick capture: a job and its thread, back as soon as the window exists."""
+def start_thread(db, text: str, *, files: list[Path] = (), project: int | None = None, spawner=None, lock=None) -> dict:
+    """Quick capture: a job and its thread, back as soon as the window exists. From a project's page, the job is told about it."""
     title = " ".join(text.split())[:60] or "New thread"
     attached = threads.attached(files) + "\n" if files else ""
-    brief_text = (f"Started from {config.SETTINGS.app.owner}'s Concierge app. Their message:\n<<<\n{text}\n>>>{skills.hint(text)}\n\n{attached}"
+    brief_text = (f"Started from {config.SETTINGS.app.owner}'s Concierge app. Their message:\n<<<\n{text}\n>>>{skills.hint(text)}\n\n{attached}{projects.brief(db, project) if project else ''}"
                   "Talk to them only through your thread: `concierge post`, `concierge ask` for decisions, "
                   "`concierge summary` for what they read first, `concierge facts` for the key facts, `concierge close` when it's done.")
     chat = registry.last_chat() or ""
@@ -293,6 +293,8 @@ def start_thread(db, text: str, *, files: list[Path] = (), spawner=None, lock=No
         job = (spawner or spawn.spawn_job)(title=title, brief=brief_text, cwd=str(config.SETTINGS.default_repo.path),
                                           chat_id=chat, poller=lambda _w: None)
     th = threads.find_or_create(db, job=job["id"], title=title, pane=f"{config.TMUX_SESSION}:{job['id']}")
+    if project:
+        threads.set_project(db, th["id"], project)
     threads.post(db, th, text + threads.clip(files), author="me")
     db.execute("UPDATE messages SET state='picked' WHERE thread=? AND author='me'", (th["id"],))
     return {"id": th["id"], "job": job["id"]}
@@ -304,7 +306,7 @@ def post(path: str, body: dict, *, lock=None, finish=None) -> tuple[int, dict]:
         if path == "/api/threads":
             files = save_files(body.get("files") or body.get("images"))  # images: a page from before files
             started = start_thread(db, _text(body, "text", required=not files) or "(see the attached files)",
-                                   files=files, lock=lock)
+                                   files=files, project=int(body["project"]) if body.get("project") else None, lock=lock)
             if finish:
                 threading.Thread(target=finish, args=(started["job"], str(config.SETTINGS.default_repo.path)),
                                  daemon=True).start()
@@ -522,6 +524,8 @@ def post(path: str, body: dict, *, lock=None, finish=None) -> tuple[int, dict]:
             threads.snooze(db, tid, body.get("until") or None)
         elif action == "pin":
             threads.pin(db, tid, body.get("on") is True)
+        elif action == "project":  # moved by hand: nothing but them changes it again
+            threads.set_project(db, tid, projects.get(db, body["project"])["id"] if body.get("project") else projects.SAID_NONE)
         elif action == "floor":
             threads.set_floor(db, tid, body.get("floor") if body.get("floor") in threads.LEVELS else None)
         elif action == "delegate":

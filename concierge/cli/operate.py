@@ -118,6 +118,7 @@ def ensure_up_cmd():
     dash = run_dashboard()
     typer.echo(dash)
     typer.echo(run_threads(dash))
+    typer.echo(run_projects())
 
 
 @app.command("heartbeat")
@@ -364,6 +365,21 @@ def mcp_cmd():
 
     d = mcp.check()
     typer.echo(d["error"] or "\n".join(f"{'ok  ' if s['ok'] else 'DOWN'} {s['name']}: {s['status']}" for s in d["servers"]))
+
+
+def run_projects() -> str:
+    """Last, because it can wait on a model: sort new threads into projects and keep their lines current. Same total guard."""
+    try:
+        from concierge.app import threads
+        from concierge.extras import projects
+
+        db = threads.connect()
+        try:
+            return projects.tick(db)
+        finally:
+            db.close()
+    except Exception as exc:  # noqa: BLE001 - deliberately total
+        return f"projects-error: {exc}"
 
 
 def run_threads(dash: str) -> str:

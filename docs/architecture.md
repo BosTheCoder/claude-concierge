@@ -33,7 +33,7 @@ only `web` and `cli` use it.
 | `app/` | The Concierge app's data: `threads` (threads, messages, decisions), `alerts` (rings and notification modes), `emaildraft`, `chatdraft`, `usage`, `recording` |
 | `web/` | HTTP: `dashboard` serves everything, `app_api` and `endpoints` are the routes, `proxies` passes optional local services through, `sampler` and `tailnet` keep the sessions page fed and reachable. `static/` holds the pages, and `static/cards/` one file per [card](cards.md) |
 | `cli/` | Every command, split by who calls it: `thread` (what a job says in its thread), `messaging` (notify, send, links), `operate` (running the machine). Jobs and the concierge call this, never the API |
-| `extras/` | Panes for one person's own tools (TickTick, interview practice, the Plannotator Inbox). Each is optional and off unless its tool is there |
+| `extras/` | Panes for one person's own tools (TickTick, interview practice, the Plannotator Inbox). Each is optional and off unless its tool is there. `projects` is the Projects page; without TickTick it just has no dates |
 
 `prompts/concierge.md` and `prompts/job.md` are the two system prompts. They're
 templates: `{{REPO_ROUTING}}`, `{{NOTIFICATIONS}}`, `{{CONCIERGE_BIN}}`,
