@@ -10,6 +10,7 @@ runs every Sunday at 09:00 and releases whatever is under Unreleased.
 - **The To read filter says To read.** The filter for threads with something you haven't opened was called *New* while the threads themselves said *To read*. It's *To read* in every theme now.
 - **A Closed button next to All.** In the Classic look, closed threads are one tap away instead of behind the sliders. While you're looking at them, the other buttons still count what's open.
 - **A finished thread you haven't read looks like the others.** It says *To read, closed* instead of a grey *Closed, To read*, and in Classic it shows the last message too.
+- **Messages reach long chats that had closed.** Reopening one could stop on Claude Code's "Resume from summary" menu, and everything you sent came back as *not delivered: its input box already holds unsent text*. Concierge now picks the summary and sends your message.
 
 ## 0.8.0 (2026-12-13): Week of 2026-12-13
 

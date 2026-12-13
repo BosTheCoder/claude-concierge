@@ -25,6 +25,9 @@ SUBMIT_SETTLE_SECONDS = 2.0
 SUBMIT_BUFFER = "concierge-submit"
 # Seconds a freshly spawned job gets to draw its input box.
 SUBMIT_STARTUP_CHECKS = 30
+# A long chat resumed after hours away opens on a menu instead of its input box, and the
+# marker sits on this option (Claude Code 2.1.346; no documented setting skips it).
+RESUME_MENU = "1. Resume from summary"
 
 
 def _run(argv: list[str]) -> subprocess.CompletedProcess:
@@ -208,7 +211,10 @@ def submit(pane: str, text: str, *, runner=None, sleeper=None) -> str | None:
     # proves nothing, so wait for it rather than guess.
     for _ in range(SUBMIT_STARTUP_CHECKS):
         screen = capture_pane_escaped(pane, runner=runner) or ""
-        if PROMPT in screen:
+        if (input_box_content(screen) or "").startswith(RESUME_MENU):
+            # Read as unsent text, this held back every message to R5 (2026-12-13).
+            runner(["tmux", "send-keys", "-t", pane, "Enter"])
+        elif PROMPT in screen:
             break
         sleeper(1)
     else:

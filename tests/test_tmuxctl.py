@@ -159,3 +159,32 @@ def test_pipe_pane_reports_failure_without_raising():
     """A lost log copy must not fail a server start — the server matters, the
     diagnostic does not."""
     assert tmuxctl.pipe_pane("rc", "0", "cat", runner=fake_runner(returncode=1)) is False
+
+
+def test_submit_gets_past_the_resume_menu_and_delivers():
+    """R5, 2026-12-13: a long chat reopened on Claude Code's resume menu, whose marked
+    option read as unsent text, so nothing they sent arrived."""
+    pane = {"menu": True, "box": "", "sent": []}
+
+    def runner(argv):
+        out = ""
+        if argv[1] == "capture-pane":
+            # An earlier message in the transcript carries the same marker.
+            out = "❯ /remote-control\n" + (
+                "  \x1b[38;5;153m❯\x1b[39m \x1b[38;5;246m1. \x1b[38;5;153mResume from summary (instant, recommended)\x1b[39m\n"
+                "    2. Resume full session as-is\n" if pane["menu"] else f"❯\xa0{pane['box']}\n")
+        elif argv[1] == "set-buffer":
+            pane["buffer"] = argv[-1]
+        elif argv[1] == "paste-buffer":
+            assert not pane["menu"], "typed into the menu"
+            pane["box"] = pane["buffer"]
+        elif argv[-1] == "Enter":
+            if pane["menu"]:
+                pane["menu"] = False
+            elif pane["box"]:
+                pane["sent"].append(pane["box"])
+                pane["box"] = ""
+        return subprocess.CompletedProcess(argv, 0, stdout=out, stderr="")
+
+    assert tmuxctl.submit("concierge:R5", "reconcile first", runner=runner, sleeper=lambda _: None) is None
+    assert pane["sent"] == ["reconcile first"]
