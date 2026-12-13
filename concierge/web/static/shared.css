@@ -56,6 +56,6 @@ details.why[open] summary::after { transform:rotate(225deg); margin-top:4px; }
 .mcp { background:none; padding:0; } .mcp .btn { border-radius:min(22px, var(--r)); padding:11px 20px; font-weight:450; } .usage .bar s { top:0; bottom:0; } .mcp > b { font-weight:400; color:var(--dim); }
 
 /* Sheets. */
-dialog.up .seg { border-radius:min(18px, var(--r)); }
+dialog.up .seg { flex-wrap:wrap; border-radius:min(18px, var(--r)); }
 dialog.up .seg button { min-height:43px; border-radius:min(14px, var(--r)); }
 dialog.up .go { border-radius:min(18px, var(--r)); } dialog.up .grab { background:var(--sel); }

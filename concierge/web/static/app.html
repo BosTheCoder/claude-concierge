@@ -648,12 +648,13 @@ function peekAgain() {
 //   FILTER = {html(d), wire(d)?, title?(d)}                how it's narrowed down: filter/<name>.js
 // Everything below is the same in every theme.
 const URG = {all:"Any", critical:"Critical", urgent:"Urgent", needs:"Needs me", fyi:"FYI"};
-const SHOW = {all:"All", decision:"To decide", unread:NEED.unread, nothing:"Nothing needed"};
+const SHOW = {all:"All", decision:"To decide", unread:NEED.unread, working:"Working", nothing:"Nothing needed"};
 let lastOpen = null;  // the last answer that was open threads, so the counts still say what's waiting while Closed is showing
 let lastHome = null;  // the last answer from the server, for a filter that only needs counting again
 const awake = t => !!homeQ || !t.snoozed;  // a snoozed thread is off home until it wakes, but search finds it
-const matching = d => d.threads.filter(t => awake(t) && (filter.need === "all" || t.needs === filter.need) && (filter.urg === "all" || t.urgency === filter.urg));
-const count = (d, need) => (showClosed && !homeQ && lastOpen || d).threads.filter(t => awake(t) && (need === "all" || t.needs === need) && (filter.urg === "all" || t.urgency === filter.urg)).length;
+const fits = (t, need) => awake(t) && (need === "all" || (need === "working" ? t.working : t.needs === need)) && (filter.urg === "all" || t.urgency === filter.urg);
+const matching = d => d.threads.filter(t => fits(t, filter.need));
+const count = (d, need) => (showClosed && !homeQ && lastOpen || d).threads.filter(t => fits(t, need)).length;
 const filtered = () => filter.need !== "all" || filter.urg !== "all" || showClosed;
 // key: need (SHOW), urg (URG), sort (SORT) or closed ("1" or "")
 function setFilter(key, v) {
