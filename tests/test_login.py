@@ -107,8 +107,8 @@ def test_the_card_signs_in(rig, monkeypatch):
     def tap(**body):
         return app_api.post(f"/api/threads/{tid}/login", {"msg": waiting(db)[0]["id"], **body})
     assert tap(code="good-code#state")[1]["done"] is False  # no sign-in under way (the dashboard restarted)
-    assert tap()[0] == 200 and json.loads(waiting(db)[0]["body"]) == {"url": ASK}
-    assert tap(code="two words of it")[0] == 400 and json.loads(waiting(db)[0]["body"]) == {"url": ASK}
+    assert tap()[0] == 200 and json.loads(waiting(db)[0]["body"])["url"] == ASK
+    assert tap(code="two words of it")[0] == 400 and json.loads(waiting(db)[0]["body"])["url"] == ASK
     assert tap(code="wrong-code#state")[1]["done"] is False
     assert "wasn't accepted" in json.loads(waiting(db)[0]["body"])["problem"]
     tap()

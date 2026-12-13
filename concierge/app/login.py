@@ -167,7 +167,7 @@ def use(db, msg, code: str | None) -> dict:
     """A tap on the card: get a link, or sign in with the code its page gave. The link stays on the card, so it's
     still there when they come back from Claude's page; the code is never kept."""
     if code is None:
-        body, done = {"url": link()}, False
+        body, done = {"url": link(), "until": int(time.time() + LINK_LIVES) * 1000}, False
     else:
         problem = finish(code)
         body, done = {"problem": problem} if problem else {}, not problem

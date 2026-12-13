@@ -85,6 +85,7 @@ document.addEventListener("click", async e => {
 // paste the code it gives. The link is on the card itself, so it survives the trip to that page and back.
 function loginCard(m) {
   const c = JSON.parse(m.body), s = signOf(m);
+  if (c.until < Date.now()) c.url = "";  // dead by now: offer a new one, not an approval that goes nowhere
   const step = !c.url ? `<div class="askrow"><button class="btn" ${s.busy ? "disabled" : ""}>${s.busy ? "Getting the link…" : c.problem ? "Get a new link" : "Get the sign-in link"}</button></div>`
     : `<div class="pcard"><a class="btn lgopen" href="${esc(c.url)}" target="_blank" rel="noopener">1. Open Claude and approve ↗</a>
       <label for="silogin${m.id}">2. Paste the code it gives you</label><input id="silogin${m.id}" data-si="code" data-sid="${m.id}" value="${esc(s.code)}" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="send" ${s.busy ? "disabled" : ""}></div>
