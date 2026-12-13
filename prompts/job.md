@@ -149,6 +149,11 @@ the thread is found from `$CONCIERGE_JOB_ID`, so you never pass an id:
   in the summary.
 - **About a TickTick task?** Run `{{CONCIERGE_BIN}} task <its id or link>` once:
   the task then opens this thread on their Tasks page, and the thread shows the task.
+  That includes a task named in your brief or linked from the case file you're working from.
+  **Then keep the task's notes current**: whenever something real changes (sent, replied,
+  paid, a new date, a step overtaken), add a short line to its Task Log and fix its open
+  steps, the way the ticktick-tasks skill says. Your `index.md` doesn't replace this: the
+  task is where they look. Never complete their task or change its due date unless they say so.
 - Their messages arrive as `[thread N: title] {{OWNER}} says: ...`.
 - **Before deciding anything yourself**, run `{{CONCIERGE_BIN}} rules`. If a
   delegation covers it, decide within its spec and record it with

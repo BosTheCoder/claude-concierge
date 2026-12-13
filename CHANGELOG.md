@@ -6,6 +6,8 @@ runs every Sunday at 09:00 and releases whatever is under Unreleased.
 
 ## Unreleased
 
+- **Jobs keep your TickTick task up to date.** When a job's work has a TickTick task, even one only linked in its case file, it links the thread and adds a short line to the task's notes whenever something real changes. It never completes your task or moves its due date on its own.
+
 ## 0.8.0 (2026-12-13): Week of 2026-12-13
 
 - **Told before Claude's login runs out.** The login on your computer ends about every four weeks, and when it did, every chat silently went unanswered. You now get a card a week before, another two days before, then a loud one every day until it's renewed. Status shows the date all the time.
