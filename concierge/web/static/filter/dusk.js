@@ -3,7 +3,7 @@ const FILTER = {
   words: d => {
     const rows = matching(d), n = rows.length, many = rows.reduce((a, t) => a + t.decisions, 0), closed = showClosed ? "closed " : "";
     const need = {all: `${n} ${closed}thread${n === 1 ? "" : "s"}`, decision: `${many} ${closed}decision${many === 1 ? "" : "s"}`,
-      unread: `${n} new${showClosed ? ", closed" : ""}`, nothing: `${n} ${closed}needing nothing`}[filter.need];
+      unread: `${n} ${closed}to read`, nothing: `${n} ${closed}needing nothing`}[filter.need];
     const word = (key, text) => `<button data-du="${key}">${text}</button>`;
     return `Show me ${word("need", need)}, ${filter.urg === "all" ? word("urg", "any urgency") : `only ${word("urg", {critical: "critical", urgent: "urgent", needs: "needs me", fyi: "FYI"}[filter.urg])}`}, ${word("sort", {latest: "newest first", decisions: "decisions first", oldest: "oldest first", closed: "recently closed first"}[sortBy])}`;
   },

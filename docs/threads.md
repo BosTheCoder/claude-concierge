@@ -82,7 +82,7 @@ A thread shows *To read* while Claude has said something (above FYI) that you ha
 opened: fetching a thread in the app marks it read up to what it showed, and Mark read on
 the row does it without opening. A preview on home is read when you move on from it (shut it,
 open another, or go anywhere), never on a timer. A thread the job closed stays on the home list, marked
-Closed, until then, so its last word can't vanish into Closed threads unseen.
+*To read, closed*, until then, so its last word can't vanish into Closed threads unseen.
 
 ## Quick actions on the home list
 

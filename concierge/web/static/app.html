@@ -648,11 +648,12 @@ function peekAgain() {
 //   FILTER = {html(d), wire(d)?, title?(d)}                how it's narrowed down: filter/<name>.js
 // Everything below is the same in every theme.
 const URG = {all:"Any", critical:"Critical", urgent:"Urgent", needs:"Needs me", fyi:"FYI"};
-const SHOW = {all:"All", decision:"To decide", unread:"New", nothing:"Nothing needed"};
+const SHOW = {all:"All", decision:"To decide", unread:NEED.unread, nothing:"Nothing needed"};
+let lastOpen = null;  // the last answer that was open threads, so the counts still say what's waiting while Closed is showing
 let lastHome = null;  // the last answer from the server, for a filter that only needs counting again
 const awake = t => !!homeQ || !t.snoozed;  // a snoozed thread is off home until it wakes, but search finds it
 const matching = d => d.threads.filter(t => awake(t) && (filter.need === "all" || t.needs === filter.need) && (filter.urg === "all" || t.urgency === filter.urg));
-const count = (d, need) => d.threads.filter(t => awake(t) && (need === "all" || t.needs === need) && (filter.urg === "all" || t.urgency === filter.urg)).length;
+const count = (d, need) => (showClosed && !homeQ && lastOpen || d).threads.filter(t => awake(t) && (need === "all" || t.needs === need) && (filter.urg === "all" || t.urgency === filter.urg)).length;
 const filtered = () => filter.need !== "all" || filter.urg !== "all" || showClosed;
 // key: need (SHOW), urg (URG), sort (SORT) or closed ("1" or "")
 function setFilter(key, v) {
@@ -696,7 +697,7 @@ function paintStatus(d) {
   $("#status").title = [top && `Claude usage ${pct}%`, down && `${down} connection${down > 1 ? "s" : ""} down`, due && (due === "ended" ? "Claude is signed out" : "Claude login running out")].filter(Boolean).join(", ") || "Status";
 }
 // Parts every home layout draws its rows with.
-const needLine = t => `${t.working ? `<span class="working shimmer">${esc(stepNow(t) || "Working")}</span>` : t.status === "closed" ? "Closed" + (t.needs !== "nothing" ? ", " + needText(t) : "") : needText(t)}`;
+const needLine = t => `${t.working ? `<span class="working shimmer">${esc(stepNow(t) || "Working")}</span>` : t.status !== "closed" ? needText(t) : t.needs === "nothing" ? "Closed" : `${needText(t)}, closed`}`;
 const lastLine = t => t.last ? `${t.last_author === "me" ? "You: " : ""}${esc(unmark(t.last))}` : needText(t);
 // A row (inner must be one element, normally <a class="row" href="#t=ID" draggable="false">) with its swipe-left actions.
 // A search hit (t.match) goes in as the row's last line, in place of .last, with the words they searched marked.
@@ -739,7 +740,7 @@ async function home(quiet) {
   if (n < homeShown) return;
   homeShown = n;
   $("#mode").hidden = !d.mode; $("#mode").textContent = d.mode ? `${d.mode} on` : "";
-  lastHome = d; paintStatus(d);
+  lastHome = d; if (!showClosed && !homeQ) lastOpen = d; paintStatus(d);
   const title = FILTER.title?.(d) || (HOME.title?.(d) ?? "Concierge");
   if (title !== $("#title").innerHTML) $("#title").innerHTML = title;
   if (quiet && (typing() || Date.now() - swipedAt < 1500)) return;  // don't redraw under their typing or their finger

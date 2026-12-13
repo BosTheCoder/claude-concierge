@@ -7,6 +7,9 @@ runs every Sunday at 09:00 and releases whatever is under Unreleased.
 ## Unreleased
 
 - **Jobs keep your TickTick task up to date.** When a job's work has a TickTick task, even one only linked in its case file, it links the thread and adds a short line to the task's notes whenever something real changes. It never completes your task or moves its due date on its own.
+- **The To read filter says To read.** The filter for threads with something you haven't opened was called *New* while the threads themselves said *To read*. It's *To read* in every theme now.
+- **A Closed button next to All.** In the Classic look, closed threads are one tap away instead of behind the sliders. While you're looking at them, the other buttons still count what's open.
+- **A finished thread you haven't read looks like the others.** It says *To read, closed* instead of a grey *Closed, To read*, and in Classic it shows the last message too.
 
 ## 0.8.0 (2026-12-13): Week of 2026-12-13
 
