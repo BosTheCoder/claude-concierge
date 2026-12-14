@@ -51,6 +51,14 @@ A decision is a row in `state/threads.db`, answered only by your tap (`answer`) 
 `decided` under a live delegation. Jobs run with `--disallowedTools AskUserQuestion`:
 that menu is what a typed Enter answered on 30 Oct (a £450 quote accepted).
 
+## When Claude stops by itself
+
+A turn that fails (quota run out, login expired, any other error) leaves the window looking like a chat that finished,
+so the thread reads the session's transcript, whose last row says why. The thread shows *Stopped: ...* with the reason;
+on the home list it shows only when nothing there is waiting on you. Quota also shows which limit ran out and when it resets.
+Once it has reset, `tick` (every 5 minutes) tells each open thread it stopped to carry on: once per failed turn,
+and once per window when threads share one. Other errors are not restarted: they'd mostly fail again.
+
 ## Undo
 
 Every answered decision has an Undo. Your tap waits `UNDO_SECONDS` (10s) before it is

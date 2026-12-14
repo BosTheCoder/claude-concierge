@@ -10,7 +10,7 @@ import dataclasses
 import json
 import subprocess
 import tempfile
-from datetime import timedelta
+from datetime import datetime, timedelta
 from pathlib import Path
 
 from concierge.web import app_api
@@ -185,6 +185,7 @@ def _soon(hours: int) -> str:
     return (threads.now() + timedelta(hours=hours)).isoformat()
 
 
+_STOPPED = {"D1": {"why": "quota", "limit": "5-hour", "resets": int(datetime.fromisoformat(_soon(2)).timestamp()), "back": False}}
 EMAIL = {
     "id": "demo-draft", "from": "you@example.com", "to": "parking.appeals@example.gov.uk", "cc": "",
     "subject": "Appeal PCN AB12345678",
@@ -206,7 +207,7 @@ def run(port: int = 8765) -> None:
     app_api.brief = lambda: {"date": "today", "headline": "Rain from 3pm. Dentist moved to Friday.", "red": 1, "items": 4, "url": "#"}
     ticktick.all_open = lambda **_: {"tasks": [], "views": {}, "at": 0, "error": None}  # no TickTick in the demo
     # The sample jobs have no sessions: say the checkout fix is mid-turn and the rest are waiting.
-    threads.mark_working = lambda rows, **_: [t | {"working": t["job"] == "D2", "alive": True} for t in rows]
+    threads.mark_working = lambda rows, **_: [t | {"working": t["job"] == "D2", "alive": True, "stopped": _STOPPED.get(t["job"])} for t in rows]
     threads._deliver = lambda *_a, **_k: None  # an answer goes nowhere: no chat to type it into
     threads.doing = lambda _pane: "Running the checkout tests, 31 of 50"
     tmp = Path(tempfile.mkdtemp(prefix="concierge-demo-"))

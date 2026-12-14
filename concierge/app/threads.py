@@ -1118,8 +1118,8 @@ def close_quiet(db, days: float) -> int:
 
 
 def mark_working(rows: list[dict], *, live_panes=None, read=None) -> list[dict]:
-    """Set `working` on each thread whose Claude is mid-turn, and `alive` while its session
-    exists at all, so the app can say working / waiting / not running.
+    """Set `working` on each thread whose Claude is mid-turn, `alive` while its session exists at
+    all, and `stopped` when its last turn was cut off, so the app can say which.
 
     The pane says so itself ("esc to interrupt", or a live turn timer; see
     sessions.pane_read). One `tmux list-panes` first, so a pane that is gone is
@@ -1136,12 +1136,49 @@ def mark_working(rows: list[dict], *, live_panes=None, read=None) -> list[dict]:
             busy[pane] = read(pane) == "busy"
         t["working"] = busy.get(pane, False)
         t["alive"] = chats.alive(pane[5:]) if chats.is_chat(pane) else pane in live_panes
+        t["stopped"] = None if t["working"] or not pane or t.get("status") == "closed" else stopped(pane)
     return rows
+
+
+def _session(pane: str) -> str | None:
+    return pane[5:] if chats.is_chat(pane) else sessions.session_id(pane)
+
+
+def stopped(pane: str) -> dict | None:
+    """What cut the thread's Claude off mid-job (see transcripts.failure), or None when it ended its turn itself.
+    `back`: the quota has reset since. A minute's grace, so nothing is sent on the very second it turns over."""
+    uuid = _session(pane)
+    why = transcripts.failure(uuid) if uuid else None
+    return why and why | {"back": bool(why.get("resets")) and why["resets"] + 60 <= now().timestamp()}
+
+
+WENT_ON = ("Claude's quota had run out, so your last turn failed. It's back now: carry on from where you stopped, "
+           "and act on anything they sent while it was out.")
+
+
+def carry_on(db) -> list[str]:
+    """Set off again the open threads whose Claude ran out of quota, once it's back: once per refused turn, so
+    one that stays refused isn't written to every 5 minutes. A message that didn't land is tried again."""
+    done, stops, said = json.loads(_kv(db, "went_on", "{}")), {}, []
+    for th in db.execute("SELECT * FROM threads WHERE status='open' AND pane IS NOT NULL ORDER BY updated DESC").fetchall():
+        pane = th["pane"]
+        if pane in stops:  # threads can share a chat: the latest one speaks for it
+            continue
+        why = stops[pane] = stopped(pane)
+        if not why or not why["back"] or done.get(pane) == why["at"] or mark_working([{"pane": pane}])[0]["working"]:
+            continue
+        if problem := _deliver(pane, _to_job(th, WENT_ON)):
+            said.append(f"couldn't restart {th['id']}: {problem}")
+        else:
+            done[pane] = why["at"]
+            _set_kv(db, "went_on", json.dumps({p: at for p, at in done.items() if stops.get(p)}))
+            said.append(f"quota back: restarted {th['id']}")
+    return said
 
 
 def doing(pane: str) -> str | None:
     """What the thread's Claude is doing this second, or None. Reads its own log, so it costs nothing."""
-    uuid = pane[5:] if chats.is_chat(pane) else sessions.pane_read(pane)[1]
+    uuid = _session(pane)
     return transcripts.doing(uuid) if uuid else None
 
 
@@ -1200,6 +1237,7 @@ def tick(db, *, at: datetime | None = None, sender=None) -> str:
                         (_iso(t - timedelta(seconds=UNDO_SECONDS * 3)),)).fetchall():
         _send_answer(db, m["id"])
         said.append(f"sent held answer {m['id']}")
+    said += carry_on(db)
     chats.reconcile(db)
     cutoff = _iso(t - timedelta(days=QUIET_DAYS))
     for th in db.execute("SELECT * FROM threads WHERE status='open' AND updated < ?", (cutoff,)).fetchall():

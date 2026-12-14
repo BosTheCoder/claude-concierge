@@ -122,6 +122,36 @@ def doing(uuid: str, tail: int = 64_000) -> str | None:
     return None
 
 
+def failure(uuid: str, tail: int = 256_000) -> dict | None:
+    """Why a session's last turn failed, or None if it didn't: {"why": "login" | "error", "said": its words} or
+    {"why": "quota"} with which limit ran out, when it resets (epoch seconds, or None) and when the turn failed.
+    Only the turn's own row says so: the pane looks the same as a chat that finished."""
+    path = next(TRANSCRIPTS.glob(f"*/{uuid}.jsonl"), None)
+    if not path:
+        return None
+    with path.open("rb") as handle:
+        handle.seek(max(0, path.stat().st_size - tail))
+        lines = handle.read().splitlines()
+    for line in reversed(lines):
+        try:
+            row = json.loads(line)
+        except ValueError:
+            continue
+        if row.get("type") not in ("user", "assistant") or row.get("isSidechain"):
+            continue
+        if not (row.get("isApiErrorMessage") or row.get("error")):
+            return None
+        why = {"rate_limit": "quota", "authentication_failed": "login"}.get(row.get("error"), "error")
+        if why != "quota":
+            said = (row.get("message") or {}).get("content")
+            return {"why": why, "said": next((b["text"] for b in said if b.get("text")), "").split(". ")[0][:200]
+                    if isinstance(said, list) else ""}
+        quota = row.get("quotaLimits") or {}
+        return {"why": why, "limit": {"five_hour": "5-hour", "seven_day": "weekly"}.get(quota.get("rateLimitType")),
+                "resets": quota.get("resetsAt"), "at": row.get("timestamp")}
+    return None
+
+
 _TITLES: dict[str, str] = {}
 
 

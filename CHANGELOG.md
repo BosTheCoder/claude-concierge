@@ -14,6 +14,9 @@ runs every Sunday at 09:00 and releases whatever is under Unreleased.
 - **A Working filter.** Shows only the threads Claude is busy on right now, with a count. In Classic it's a button beside *To read*; in the other looks it's in the filter sheet, and `5` picks it on a keyboard.
 - **A finished thread you haven't read looks like the others.** It says *To read, closed* instead of a grey *Closed, To read*, and in Classic it shows the last message too.
 - **Messages reach long chats that had closed.** Reopening one could stop on Claude Code's "Resume from summary" menu, and everything you sent came back as *not delivered: its input box already holds unsent text*. Concierge now picks the summary and sends your message.
+- **A thread says when Claude's quota stopped it.** It shows *Stopped: out of Claude quota*, which limit ran out and when it resets, on the thread and (when nothing else is waiting on you there) on the home list. A thread stopped by Claude's login or by an error says that instead.
+- **Threads carry on when the quota comes back.** Within about 5 minutes of the limit resetting, each open thread it stopped is told to carry on from where it was, and to act on whatever you sent meanwhile.
+- **Signing in again really restarts the stopped chats.** It looked for each chat's id on its screen, where a job's window is too narrow to show all of it, so it found none.
 
 ## 0.8.0 (2026-12-13): Week of 2026-12-13
 

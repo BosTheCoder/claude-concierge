@@ -142,25 +142,10 @@ def stuck() -> list[str]:
         if p.session != config.TMUX_SESSION:
             continue
         pane = f"{p.session}:{p.window_name}"
-        uuid = sessions.pane_read(pane)[1]
-        path = uuid and next(transcripts.TRANSCRIPTS.glob(f"*/{uuid}.jsonl"), None)
-        if path and last_turn_failed(path):
+        uuid = sessions.session_id(pane)
+        if uuid and (transcripts.failure(uuid) or {}).get("why") == "login":
             out.append(pane)
     return out
-
-
-def last_turn_failed(path: Path, tail: int = 256_000) -> bool:
-    with path.open("rb") as f:
-        f.seek(max(0, path.stat().st_size - tail))
-        lines = f.read().splitlines()
-    for line in reversed(lines):
-        try:
-            row = json.loads(line)
-        except ValueError:
-            continue
-        if row.get("type") in ("user", "assistant") and not row.get("isSidechain"):
-            return row.get("error") == "authentication_failed"
-    return False
 
 
 def use(db, msg, code: str | None) -> dict:

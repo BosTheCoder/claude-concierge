@@ -1,10 +1,13 @@
 import contextlib
+import json
+import subprocess
 from datetime import date, datetime, timedelta, timezone
 
 import pytest
 
 from concierge.cli import messaging
-from concierge.core import config
+from concierge.claude import transcripts
+from concierge.core import config, tmuxctl
 from concierge.app import alerts, threads
 from concierge.core.settings import App
 from concierge.web import app_api
@@ -20,6 +23,7 @@ WED_NOON = datetime(2026, 11, 11, 12, 0, tzinfo=timezone.utc)
 def db(tmp_path, monkeypatch):
     monkeypatch.setattr(config, "SETTINGS", config.SETTINGS.__class__(
         **{**config.SETTINGS.__dict__, "app": App(base_url="https://box.example.ts.net", alarm_account="me@x.com")}))
+    monkeypatch.setattr(threads.sessions, "session_id", lambda _p: None)  # it reads tmux
     return threads.connect(tmp_path / "t.db")
 
 
@@ -286,6 +290,54 @@ def test_undoing_close_reopens_the_thread_and_the_question(db, clock):
     threads.undo(db, mid, submitter=lambda *_: pytest.fail("nothing goes to the job"))
     assert threads.detail(db, th["id"])["status"] == "open"
     assert db.execute("SELECT answer FROM messages WHERE id=?", (mid,)).fetchone()[0] is None
+
+
+def test_a_thread_says_when_running_out_of_quota_stopped_it(monkeypatch, tmp_path, clock):
+    monkeypatch.setattr(config, "STATE_FILE", tmp_path / "jobs.json")
+    sids = {w: f"{i}{'0' * 7}-0000-4000-8000-{'0' * 12}" for i, w in enumerate(["D1", "D2", "D3", "mine"])}
+    (tmp_path / "jobs.json").write_text(json.dumps({w: {"claude_session_id": s} for w, s in sids.items() if w != "mine"}))
+    folder = transcripts.TRANSCRIPTS / "-x"
+    folder.mkdir(parents=True)
+
+    def log(window, *rows):
+        (folder / f"{sids[window]}.jsonl").write_text("\n".join(map(json.dumps, rows)))
+
+    def quota(hours):
+        return {"type": "assistant", "isApiErrorMessage": True, "error": "rate_limit", "quotaLimits": {
+            "rateLimitType": "five_hour", "resetsAt": int((threads.now() + timedelta(hours=hours)).timestamp())}, "timestamp": f"t{hours}"}
+    said = {"type": "user"}
+    log("D1", said, quota(2), {"type": "mode"})
+    log("D2", said, quota(-1))
+    log("D3", said, quota(-1), said, {"type": "assistant"})  # going again since
+    log("mine", said, quota(2))
+    # A window that isn't a job's has only its footer to go by, which 80 columns cut short.
+    footer = f"  tasks | Opus 5.5 | ctx 78% | main synced | {sids['mine'][:30]}…\n  bypass permissions on"
+    monkeypatch.setattr(tmuxctl, "_run", lambda argv: subprocess.CompletedProcess(argv, 0, footer, ""))
+    panes = [f"{config.TMUX_SESSION}:{w}" for w in ("D1", "D2", "D3")] + ["mine"]
+    rows = threads.mark_working([{"pane": p} for p in panes], live_panes=set(panes), read=lambda _p: "idle")
+    assert [(r["stopped"] or {}).get("why") for r in rows] == ["quota", "quota", None, "quota"]
+    assert [r["stopped"]["back"] for r in (rows[0], rows[1])] == [False, True]
+    assert rows[0]["stopped"]["limit"] == "5-hour"
+    # Mid-turn again: whatever stopped it before is over.
+    assert threads.mark_working([{"pane": panes[0]}], live_panes=set(panes), read=lambda _p: "busy")[0]["stopped"] is None
+
+    # And once the quota is back, it's set off again: only the one it's back for, and only once per refused turn.
+    db = threads.connect()
+    for p in panes:
+        threads.find_or_create(db, job=p.split(":")[-1], title=p, pane=p)
+    monkeypatch.setattr(threads.sessions, "panes", lambda: [])
+    monkeypatch.setattr(threads, "revive", lambda _p: None)
+    sent, problem = [], ["its window is gone"]
+    monkeypatch.setattr(tmuxctl, "submit", lambda pane, text: problem[0] or sent.append(pane))
+    threads.tick(db, sender=lambda *_: None)
+    assert not sent  # it didn't land, so it is tried again
+    problem[0] = None
+    for _ in range(2):
+        threads.tick(db, sender=lambda *_: None)
+    assert sent == [panes[1]]
+    clock["now"] += timedelta(hours=3)
+    threads.tick(db, sender=lambda *_: None)
+    assert sorted(sent) == sorted([panes[1], panes[0], "mine"])
 
 
 def test_the_list_marks_a_thread_working_only_while_its_pane_is_mid_turn(db, clock):

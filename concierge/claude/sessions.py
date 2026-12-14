@@ -40,6 +40,7 @@ import time
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from concierge.claude import transcripts
 from concierge.claude.procfs import CLOCK_TICKS, Proc, boot_time, scan, session_uuid
 from concierge.claude.transcripts import slug_for, transcript_near, transcript_path, transcript_title
 from concierge.core import config, registry, tmuxctl
@@ -238,6 +239,24 @@ def pane_read(pane_id: str, runner=None) -> tuple[str | None, str | None]:
         elif PANE_BUSY.search(line):
             verdict = "busy"
     return verdict, uuid
+
+
+# The same id with its end cut off, which is how an 80-column window shows it.
+CUT_ID = re.compile(r"\| ([0-9a-f][0-9a-f-]{6,35})(?:…|\s*$)", re.MULTILINE)
+
+
+def session_id(pane: str) -> str | None:
+    """The session in a pane like `concierge:D8`. A job's is on file. Any other is read off the footer, where a
+    narrow window cuts it short: the transcript it starts, if only one does."""
+    session, _, window = pane.partition(":")
+    job = registry.load().get(window) if session == config.TMUX_SESSION else None
+    if job and job.get("claude_session_id"):
+        return job["claude_session_id"]
+    # `=`: exactly this one, or tmux answers for R10 when R1 has gone.
+    target = f"={session}:" + (f"={window}" if window else "")
+    seen = CUT_ID.findall(tmuxctl._run(["tmux", "capture-pane", "-p", "-t", target]).stdout or "")
+    hits = list(transcripts.TRANSCRIPTS.glob(f"*/{seen[-1]}*.jsonl")) if seen else []
+    return hits[0].stem if len(hits) == 1 else None
 
 
 def pane_state(pane_id: str, runner=None) -> str | None:

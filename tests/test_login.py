@@ -131,5 +131,5 @@ def test_which_chats_the_login_stopped(monkeypatch):
         p.session, p.window_name = session, window
         return p
     monkeypatch.setattr(sessions, "panes", lambda: [made(config.TMUX_SESSION, "A1"), made(config.TMUX_SESSION, "A2"), made("mine", "A1")])
-    monkeypatch.setattr(sessions, "pane_read", lambda p: ("idle", ids[p.split(":")[1]]))
+    monkeypatch.setattr(sessions, "session_id", lambda p: ids[p.split(":")[1]])
     assert login.stuck() == [f"{config.TMUX_SESSION}:A1"]
