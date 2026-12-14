@@ -6,7 +6,7 @@ const STOPPED = {quota: "Stopped: out of Claude quota", login: "Stopped: Claude 
 const stopText = t => STOPPED[t.stopped.why];
 function stopNext({why, said, limit, resets, back}) {
   if (why === "login") return "Sign in to Claude again from Status on the home page.";
-  if (why !== "quota") return `${said ? `It said: “${esc(said)}” ` : ""}Send a message to carry on.`;
+  if (why !== "quota") return `${said ? `It said: “${esc(said)}”. ` : ""}Send a message to carry on.`;
   const d = new Date(resets * 1000), day = d.toDateString() === new Date().toDateString() ? "" : d.toLocaleDateString("en-GB", {weekday: "short"}) + " ";
   const at = day + d.toLocaleTimeString("en-GB", {hour: "2-digit", minute: "2-digit"}), what = `${limit ? `The ${limit}` : "Claude's"} limit`;
   return !resets ? `${what} ran out. Send a message to carry on.` : back ? `${what} ran out. It reset at ${at}, and this restarts within a few minutes.` : `${what} ran out. It resets at ${at}, then this carries on by itself.`;
