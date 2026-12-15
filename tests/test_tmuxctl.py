@@ -1,4 +1,6 @@
 import subprocess
+import tempfile
+from pathlib import Path
 import pytest
 from concierge.core import tmuxctl
 
@@ -188,3 +190,18 @@ def test_submit_gets_past_the_resume_menu_and_delivers():
 
     assert tmuxctl.submit("concierge:R5", "reconcile first", runner=runner, sleeper=lambda _: None) is None
     assert pane["sent"] == ["reconcile first"]
+
+
+def test_new_window_runs_a_command_too_long_for_tmux(tmp_path):
+    # tmux 3.4 refuses ~16 KB; what it is handed must be short and, run by a shell,
+    # deliver the brief whole and leave no script behind.
+    out = tmp_path / "out"
+    brief = "x" * 30000
+    cmd = tmuxctl.build_shell_command(str(tmp_path), ["sh", "-c", f'printf %s "$1" > {out}', "_", brief])
+    run = fake_runner()
+    tmuxctl.new_window("concierge", "A3", cmd, runner=run)
+    handed = run.calls[0][-1]
+    assert len(handed) < 1000
+    subprocess.run(["sh", "-c", handed], check=True)
+    assert out.read_text() == brief
+    assert not list(Path(tempfile.gettempdir()).glob("concierge-cmd-*.sh"))

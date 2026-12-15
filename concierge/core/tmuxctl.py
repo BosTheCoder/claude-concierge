@@ -2,9 +2,11 @@
 
 from __future__ import annotations
 
+import os
 import re
 import shlex
 import subprocess
+import tempfile
 import time
 
 RC_URL = re.compile(r"https://claude\.ai/code/\S+")
@@ -63,10 +65,25 @@ def has_session(session: str, *, runner=None) -> bool:
     return runner(["tmux", "has-session", "-t", session]).returncode == 0
 
 
+# tmux refuses a command over ~16 KB ("command too long", tmux 3.4, measured 2026-12-15):
+# a job started from a TickTick task with long notes carried them all in its brief.
+MAX_INLINE_COMMAND = 8000
+
+
+def _fit(shell_command: str) -> str:
+    """A command too long for tmux goes in a script that deletes itself, then runs."""
+    if len(shell_command) <= MAX_INLINE_COMMAND:
+        return shell_command
+    fd, path = tempfile.mkstemp(prefix="concierge-cmd-", suffix=".sh")
+    with os.fdopen(fd, "w") as f:
+        f.write(f'rm -f "$0"\n{shell_command}\n')
+    return f"exec sh {shlex.quote(path)}"
+
+
 def new_session(session: str, window: str, shell_command: str, *, runner=None) -> None:
     runner = runner or _run
     result = runner([
-        "tmux", "new-session", "-d", "-s", session, "-n", window, shell_command
+        "tmux", "new-session", "-d", "-s", session, "-n", window, _fit(shell_command)
     ])
     if result.returncode != 0:
         raise RuntimeError(f"tmux new-session failed: {result.stderr.strip()}")
@@ -97,7 +114,7 @@ def pipe_pane(session: str, window: str, command: str, *, runner=None) -> bool:
 
 def new_window(session: str, window: str, shell_command: str, *, runner=None) -> None:
     runner = runner or _run
-    result = runner(["tmux", "new-window", "-t", session, "-n", window, shell_command])
+    result = runner(["tmux", "new-window", "-t", session, "-n", window, _fit(shell_command)])
     if result.returncode != 0:
         raise RuntimeError(f"tmux new-window failed: {result.stderr.strip()}")
 
