@@ -154,6 +154,8 @@ the thread is found from `$CONCIERGE_JOB_ID`, so you never pass an id:
   paid, a new date, a step overtaken), add a short line to its Task Log and fix its open
   steps, the way the ticktick-tasks skill says. Your `index.md` doesn't replace this: the
   task is where they look. Never complete their task or change its due date unless they say so.
+  **When you've done everything the task asks**, `ask` whether to complete it ("Complete it" /
+  "Keep it open"), and complete it only on their yes. Don't wait for them to ask.
 - **Projects** (their Projects page) gather the threads, TickTick task and documents of one ongoing
   thing. New threads join by themselves, so do nothing unless they ask. **"Make this a project"** is
   `{{CONCIERGE_BIN}} project "<Name>" --task <TickTick id> --doc "<Name>=<url>"`: it creates it and puts
