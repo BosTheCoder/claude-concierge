@@ -107,3 +107,26 @@ def test_with_the_setting_on_a_spec_question_is_answered_from_home_decisions(tt,
     assert db.execute("SELECT state FROM messages WHERE id=?", (q["id"],)).fetchone()["state"] == "acted"
     with pytest.raises(ValueError):
         threads.undo(db, q["id"])  # it's in TickTick now
+
+
+def test_going_back_a_stage_and_forward_again_loses_nothing(tt):
+    coach.breakdown("t1", "e", [{"title": "Find engineers", "claude": False}], model({"stage": "ready", "question": "x"}))
+    kid = next(k for k in tt.tasks.values() if k.get("parentId") == "t1")
+    assert coach.card("t1", peek=True)["subtasks"]  # broken down: shown on open, free
+    notes = tt.tasks["t1"]["content"]
+
+    back = coach.skip_to("t1", tt.tasks["t1"]["etag"], "needs-breakdown",
+                         model({"stage": "ready", "question": "More steps?", "subtasks": [{"title": "Book one", "claude": True}]}))
+    assert back["card"]["stage"] == "needs-breakdown" and back["card"]["subtasks"][0]["title"] == "Find engineers"
+    assert coach.card("t1", peek=True)["stage"] == "needs-breakdown"  # kept, no model call
+    fwd = coach.skip_to("t1", tt.tasks["t1"]["etag"], "ready", model())
+    assert fwd["card"]["stage"] == "ready" and [s["id"] for s in fwd["card"]["subtasks"]] == [kid["id"]]
+    assert tt.tasks["t1"]["content"] == notes and tt.tasks["t1"]["tags"] == ["c-home", "ready"]
+
+    coach.assign("t1", kid["id"], True)  # switch who does it
+    assert tt.tasks[kid["id"]]["tags"] == ["for-claude"]
+    assert coach.card("t1", model())["subtasks"][0]["claude"]
+
+
+def test_opening_a_new_task_makes_no_card_until_asked(tt):
+    assert coach.card("t1", peek=True) is None

@@ -254,7 +254,7 @@ def coach_get(route: str, query: dict) -> tuple[int, dict]:
     if not TICKTICK_ID.match(task_id):
         return 400, {"error": "bad task id"}
     try:
-        return 200, {"card": coach.card(task_id)}
+        return 200, {"card": coach.card(task_id, peek=bool(query.get("peek")))}
     except KeyError as exc:
         return 404, {"error": exc.args[0]}
     except Exception as exc:  # noqa: BLE001 - Claude signed out, TickTick down: the card says so
@@ -262,7 +262,7 @@ def coach_get(route: str, query: dict) -> tuple[int, dict]:
 
 
 def coach_answer(headers, raw: bytes, *, last_chat=None, opener=None) -> tuple[int, dict]:
-    """POST /api/coach {id, etag, act, ...}: act spec {text}, skip {stage}, breakdown {subtasks}, do."""
+    """POST /api/coach {id, etag, act, ...}: act spec {text}, skip {stage}, breakdown {subtasks}, assign {sub, claude}, do."""
     body = read_post(headers, raw)
     if isinstance(body, tuple):
         return body
@@ -287,9 +287,14 @@ def coach_answer(headers, raw: bytes, *, last_chat=None, opener=None) -> tuple[i
                 return 400, {"ok": False, "error": "subtasks are 1 to 8 titles"}
             subs = [{"title": s["title"].strip(), "claude": bool(s.get("claude"))} for s in subs]
             return 200, {"ok": True, **coach.breakdown(task_id, etag, subs)}
+        if act == "assign":
+            sub = body.get("sub")
+            if not (isinstance(sub, str) and TICKTICK_ID.match(sub)):
+                return 400, {"ok": False, "error": "need a subtask id"}
+            return 200, {"ok": True, **coach.assign(task_id, sub, body.get("claude") is True)}
         if act == "do":
             return coach_do(task_id, last_chat=last_chat, opener=opener)
-        return 400, {"ok": False, "error": "act is spec, skip, breakdown or do"}
+        return 400, {"ok": False, "error": "act is spec, skip, breakdown, assign or do"}
     except ticktick.Conflict as exc:
         return 409, {"ok": False, "error": str(exc), "task": exc.task}
     except ValueError as exc:

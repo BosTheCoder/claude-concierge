@@ -325,31 +325,36 @@ function controls(t) {
 // --- Task coach (coach.py): the task's next step as one card ---
 function coach(t) {
   if (t.closed || !t.etag) return "";
-  if (!cards[t.id]) getCard(t.id);  // opened by tap, link or Go through: costs a model call, never a TickTick one
+  // Opening a task only shows a card that's free (kept, or its subtasks); a new one waits for their tap or Go through.
+  if (!cards[t.id]) getCard(t.id, false, !going);
   const c = cards[t.id], id = esc(t.id);
-  if (!c || c.loading) return `<div class="coach"><p class="status">Claude is reading it…</p></div>`;
+  if (!c || c.peeking) return "";
+  if (c.idle) return `<div class="coach"><button class="btn" data-recard="${id}">Next step with Claude</button></div>`;
+  if (c.loading) return `<div class="coach"><p class="status">Claude is reading it…</p></div>`;
   if (c.error) return `<div class="coach"><p class="status bad">${esc(c.error)}</p><button class="ghost" data-recard="${id}">Try again</button></div>`;
-  const off = c.saving ? " disabled" : "", per = (c.subtasks || []).map(s => `<div class="ps"><span>${esc(s.title)}</span>${s.claude
-      ? `<button class="chip" data-do="${esc(s.id)}"${off}>Do it</button>` : `<span class="status" style="flex:none">Yours</span>`}</div>`).join("");
+  const off = c.saving ? " disabled" : "", per = (c.subtasks || []).map((s, i) => `<div class="ps"><span>${esc(s.title)}</span>${s.claude
+      ? `<button class="chip" data-do="${esc(s.id)}"${off}>Do it</button>` : ""}<button class="chip" data-sub="${i}" aria-pressed="${!!s.claude}" title="Tap to switch who does it"${off}>${s.claude ? "Claude" : "Mine"}</button></div>`).join("");
+  const order = ["needs-spec", "needs-breakdown", "ready"], back = byId[t.id]?.parentId ? null : order[order.indexOf(c.stage) - 1];
   let body = "";
   if (c.stage === "needs-spec") body = `<div class="opts">${(c.options || []).map((o, i) =>
       `<button class="chip${i === c.pick ? " pick" : ""}" data-ans="${i}"${off}>${esc(o)}</button>`).join("")}</div>
     <div class="row ask"><textarea id="own-${id}" rows="1" placeholder="Or say it your way" aria-label="Your own answer">${esc(c.own || "")}</textarea><button class="btn" data-own${off}>Send</button></div>
     <div class="row"><button class="ghost" data-skip="needs-breakdown"${off}>Clear enough: break it down</button><button class="ghost" data-skip="ready"${off}>Just do it</button></div>`;
-  else if (c.stage === "needs-breakdown") body = (c.propose || []).map((s, i) => `<div class="ps">
-      <input type="checkbox" data-keep="${i}" ${s.keep === false ? "" : "checked"} aria-label="Add this one">
+  else if (c.stage === "needs-breakdown") body = per + (c.propose || []).map((s, i) => `<div class="ps">
+      <input type="checkbox" data-keep="${i}" ${(s.keep ?? !c.subtasks?.length) ? "checked" : ""} aria-label="Add this one">
       <textarea data-title="${i}" rows="1" placeholder="Add a subtask" aria-label="Subtask">${esc(s.title)}</textarea>
       <button class="chip" data-who="${i}" aria-pressed="${!!s.claude}">${s.claude ? "Claude" : "Mine"}</button></div>`).join("")
-    + `<div class="row"><button class="btn" data-add${off}>Add subtasks</button><button class="ghost" data-skip="ready"${off}>No subtasks</button></div>`;
+    + `<div class="row"><button class="btn" data-add${off}>Add subtasks</button><button class="ghost" data-skip="ready"${off}>${c.subtasks?.length ? "No more" : "No subtasks"}</button></div>`;
   else body = per + (c.do ? `<div class="row"><button class="btn" data-do="${id}"${off}>Do it</button><span class="status">Claude does it in the task's thread</span></div>` : "");
   return `<div class="coach" data-coach="${id}"><p class="q"><small>${STAGE[c.stage] || "Next"}</small>${esc(c.question)}</p>${body}
-    <div class="foot">${c.saving ? `<span class="status">Saving…</span>` : ""}<span class="sp"></span>${going ? `<button class="ghost" data-next>Skip</button>` : ""}<button class="ghost" data-later>Not now</button></div></div>`;
+    <div class="foot">${c.saving ? `<span class="status">Saving…</span>` : ""}${back ? `<button class="ghost" data-skip="${back}"${off}>Back to ${back === "needs-spec" ? "spec" : "breakdown"}</button>` : ""}<span class="sp"></span>${going ? `<button class="ghost" data-next>Skip</button>` : ""}<button class="ghost" data-later>Not now</button></div></div>`;
 }
-async function getCard(id, again) {
-  if (cards[id] && !again && !cards[id].error) return;
-  cards[id] = {loading: true};
+async function getCard(id, again, peek) {
+  if (cards[id] && !again && !cards[id].error && !(cards[id].idle && !peek)) return;
+  cards[id] = peek ? {peeking: true} : {loading: true};
   try {
-    const c = (await api(`api/coach/card?id=${id}`)).card;
+    const c = (await api(`api/coach/card?id=${id}${peek ? "&peek=1" : ""}`)).card;
+    if (!c) { cards[id] = {idle: true}; if (openId === id) render(); return; }
     if (c.stage === "needs-breakdown") c.propose = [...c.propose, {title: "", claude: false}];  // room for their own
     cards[id] = c; stages[id] = c.stage;
   } catch (e) { cards[id] = {error: `No card: ${e.message}`}; }
@@ -368,6 +373,13 @@ async function answer(id, body, what) {  // their tap: the only time the task ch
     cards[id] = {...c, saving: false}; flash = `<span class="late">Not saved (${esc(t.title)}): ${esc(e.message)}</span>`;
     if (e.status === 409 && e.task) { put(e.task); getCard(id, true); }  // changed in TickTick (often just triage's label): a fresh card
   }
+  render();
+}
+async function assign(id, i) {  // switch who does a subtask: Claude or them
+  const c = cards[id], s = c.subtasks[i];
+  s.claude = !s.claude; render();
+  try { const r = await api("api/coach", {id, etag: c.etag, act: "assign", sub: s.id, claude: s.claude}, `Tasks · ${s.claude ? "Claude" : "Mine"}: ${s.title}`); if (r.task) put(r.task); }
+  catch (e) { s.claude = !s.claude; flash = `<span class="late">Not switched (${esc(s.title)}): ${esc(e.message)}</span>`; }
   render();
 }
 async function doIt(target) {
@@ -577,9 +589,10 @@ function coachClick(e) {  // the coach card's buttons, and Go through
   if (b.dataset.ans !== undefined) answer(id, {act: "spec", text: c.options[+b.dataset.ans]}, "Spec");
   else if (b.dataset.own !== undefined) { const v = (c.own || "").trim(); if (v) answer(id, {act: "spec", text: v}, "Spec"); else $(`#own-${id}`)?.focus(); }
   else if (b.dataset.skip) answer(id, {act: "skip", stage: b.dataset.skip}, STAGE[b.dataset.skip]);
+  else if (b.dataset.sub !== undefined) assign(id, +b.dataset.sub);
   else if (b.dataset.who !== undefined) { const s = c.propose[+b.dataset.who]; s.claude = !s.claude; render(); }
   else if (b.dataset.add !== undefined) {
-    const subtasks = c.propose.filter(s => s.keep !== false && s.title.trim()).map(s => ({title: s.title.trim(), claude: !!s.claude}));
+    const subtasks = c.propose.filter(s => (s.keep ?? !c.subtasks?.length) && s.title.trim()).map(s => ({title: s.title.trim(), claude: !!s.claude}));
     if (subtasks.length) answer(id, {act: "breakdown", subtasks}, "Subtasks"); else flash = "Tick at least one.";
   }
   else if (b.dataset.do) doIt(b.dataset.do);
@@ -599,7 +612,7 @@ document.addEventListener("input", e => {
   if (editing && e.target.id === `edit-${editing.id}`) editing.text = e.target.value;
   const c = cards[e.target.closest("[data-coach]")?.dataset.coach]; if (!c) return;  // coach edits survive re-renders
   if (e.target.id.startsWith("own-")) c.own = e.target.value;
-  if (e.target.dataset.title !== undefined) c.propose[+e.target.dataset.title].title = e.target.value.replace(/\n/g, " ");
+  if (e.target.dataset.title !== undefined) Object.assign(c.propose[+e.target.dataset.title], {title: e.target.value.replace(/\n/g, " "), keep: true});
   if (e.target.dataset.keep !== undefined) c.propose[+e.target.dataset.keep].keep = e.target.checked;
 });
 document.addEventListener("change", e => {
