@@ -262,14 +262,14 @@ def coach_get(route: str, query: dict) -> tuple[int, dict]:
 
 
 def coach_answer(headers, raw: bytes, *, last_chat=None, opener=None) -> tuple[int, dict]:
-    """POST /api/coach {id, etag, act, ...}: act spec {text}, skip {stage}, breakdown {subtasks}, assign {sub, claude}, do."""
+    """POST /api/coach {id, etag, act, ...}: act spec {text}, skip {stage}, breakdown {subtasks}, assign {sub, claude}, do, doall."""
     body = read_post(headers, raw)
     if isinstance(body, tuple):
         return body
     task_id, etag, act = body.get("id"), body.get("etag"), body.get("act")
     if not (isinstance(task_id, str) and TICKTICK_ID.match(task_id)):
         return 400, {"ok": False, "error": "need a task id"}
-    if act != "do" and not isinstance(etag, str):
+    if act not in ("do", "doall") and not isinstance(etag, str):
         return 400, {"ok": False, "error": "need the task's etag"}
     try:
         if act == "spec":
@@ -292,9 +292,9 @@ def coach_answer(headers, raw: bytes, *, last_chat=None, opener=None) -> tuple[i
             if not (isinstance(sub, str) and TICKTICK_ID.match(sub)):
                 return 400, {"ok": False, "error": "need a subtask id"}
             return 200, {"ok": True, **coach.assign(task_id, sub, body.get("claude") is True)}
-        if act == "do":
-            return coach_do(task_id, last_chat=last_chat, opener=opener)
-        return 400, {"ok": False, "error": "act is spec, skip, breakdown, assign or do"}
+        if act in ("do", "doall"):
+            return coach_do(task_id, last_chat=last_chat, opener=opener, every=act == "doall")
+        return 400, {"ok": False, "error": "act is spec, skip, breakdown, assign, do or doall"}
     except ticktick.Conflict as exc:
         return 409, {"ok": False, "error": str(exc), "task": exc.task}
     except ValueError as exc:
@@ -303,13 +303,18 @@ def coach_answer(headers, raw: bytes, *, last_chat=None, opener=None) -> tuple[i
         return 502, {"ok": False, "error": f"{type(exc).__name__}: {exc}"}
 
 
-def coach_do(task_id: str, *, last_chat=None, opener=None) -> tuple[int, dict]:
-    """Do it: the task's own chat (started, or told in its thread) does the task or subtask."""
+def coach_do(task_id: str, *, last_chat=None, opener=None, every=False) -> tuple[int, dict]:
+    """Do it: the task's own chat (started, or told in its thread) does the task or subtask.
+    every: Do all, the task's open subtasks marked for Claude, in the order the app lists them."""
     chat = (last_chat or registry.last_chat)()
     if not chat:
         return 503, {"ok": False, "error": "the concierge has no Telegram chat yet; message it once"}
+    open_ = (coach.card(task_id, peek=True) or {}).get("subtasks", []) if every else []
+    kids = [s for s in open_ if s["claude"] and not s.get("working")] if every else None
+    if every and not kids:
+        return 400, {"ok": False, "error": "none of its subtasks is Claude's"}
     target, parent = coach.start_doing(task_id)
-    note = coach.do_note(target, parent)
+    note = coach.do_note(target, parent, kids)
     with threads.connect() as db:
         thread = threads.task_threads(db).get(parent["id"])
         if thread:

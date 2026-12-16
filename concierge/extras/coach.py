@@ -153,7 +153,8 @@ def make(task: dict, kids: list[dict], model=ask_model, at: str | None = None) -
     stage = stage_of(task)
     if kids and not at and stage in ("needs-spec", "needs-breakdown"):  # broken down, then they went back
         at = stage
-    mine = [{"id": k["id"], "title": k.get("title") or "", "claude": FOR_CLAUDE in (k.get("tags") or [])} for k in kids]
+    mine = [{"id": k["id"], "title": k.get("title") or "", "claude": FOR_CLAUDE in (k.get("tags") or []),
+             "working": "claude-working" in (k.get("tags") or [])} for k in kids]
     if stage == "claude-working":
         return {"stage": stage, "question": "Claude is working on this. It reports in the task's thread.", "subtasks": mine}
     if task.get("parentId") or (kids and at in (None, "ready")):  # a subtask, or a task already broken down: what's left, and Do it
@@ -307,17 +308,26 @@ def breakdown(task_id: str, etag: str, subtasks: list[dict], model=ask_model) ->
     return {"task": ticktick._slim(now), "made": made, "card": _next(now, model)}
 
 
-def do_note(target: dict, parent: dict) -> str:
-    """What the task's chat is told on Do it."""
+def do_note(target: dict, parent: dict, every: list[dict] | None = None) -> str:
+    """What the task's chat is told on Do it, or on Do all (`every`: Claude's open subtasks, as listed)."""
     own = target["id"] == parent["id"]
-    what = (f'Do this task now: "{target.get("title")}".' if own else
-            f'Do this subtask of the task now: "{target.get("title")}" (TickTick id {target["id"]}).')
-    finish = ("Don't complete the task itself: they tick it." if own else
-              f"When it's finished, complete subtask {target['id']} in TickTick. Never complete the parent task.")
-    return (f"[Task coach: they tapped Do it] {what} Anything outward (emails, messages, payments, sign-ins) "
-            f"goes through the Concierge cards, never straight out. Post the result in this thread. {finish} "
-            f"Then swap the parent's `claude-working` tag for `waiting-on-me` if anything now waits on them, else "
-            "`ready`; keep its other tags (update_task replaces the whole tag list).")
+    tag = ("While you work on a subtask its tags carry `claude-working`, so the app shows which one you're on; "
+           "complete it when it's finished, or if it stops short (waiting on them), take the tag off again. "
+           "Keep its other tags (update_task replaces the whole tag list). ")
+    if every:
+        what = ("Do all of Claude's open subtasks of this task, one at a time: " +
+                "; ".join(f'"{k.get("title")}" ({k["id"]})' for k in every) +
+                ". Go in the order listed unless one needs another's result first; then do that one first. "
+                "Post one short line in this thread as each is finished. " + tag + "Never complete the parent task.")
+    elif own:
+        what = f'Do this task now: "{target.get("title")}". Don\'t complete the task itself: they tick it.'
+    else:
+        what = (f'Do this subtask of the task now: "{target.get("title")}" (TickTick id {target["id"]}). ' + tag +
+                "Never complete the parent task.")
+    return (f"[Task coach: they tapped {'Do all' if every else 'Do it'}] {what} Anything outward (emails, messages, "
+            "payments, sign-ins) goes through the Concierge cards, never straight out. Post the result in this thread. "
+            "When you've stopped, swap the parent's `claude-working` tag for `waiting-on-me` if anything now waits "
+            "on them, else `ready`; keep its other tags.")
 
 
 def start_doing(target_id: str) -> tuple[dict, dict]:
@@ -328,6 +338,8 @@ def start_doing(target_id: str) -> tuple[dict, dict]:
     parent_id = target.get("parentId") or target_id
     parent, list_name = _current(parent_id, None)
     parent = _write(parent, list_name, {"tags": _tags(parent, "claude-working")})
+    if parent_id != target_id:  # the subtask shows it's the one Claude is on
+        target = _write(target, list_name, {"tags": _tags(target, "claude-working")})
     with _lock:  # its card is "Claude working" from now
         cards = _cards()
         cards.pop(parent_id, None)

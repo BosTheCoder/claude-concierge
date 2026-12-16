@@ -332,8 +332,11 @@ function coach(t) {
   if (c.idle) return `<div class="coach"><button class="btn" data-recard="${id}">Next step with Claude</button></div>`;
   if (c.loading) return `<div class="coach"><p class="status">Claude is reading it…</p></div>`;
   if (c.error) return `<div class="coach"><p class="status bad">${esc(c.error)}</p><button class="ghost" data-recard="${id}">Try again</button></div>`;
-  const off = c.saving ? " disabled" : "", per = (c.subtasks || []).map((s, i) => `<div class="ps"><span>${esc(s.title)}</span>${s.claude
-      ? `<button class="chip" data-do="${esc(s.id)}"${off}>Do it</button>` : ""}<button class="chip" data-sub="${i}" aria-pressed="${!!s.claude}" title="Tap to switch who does it"${off}>${s.claude ? "Claude" : "Mine"}</button></div>`).join("");
+  const off = c.saving ? " disabled" : "", per = (c.subtasks || []).map((s, i) => `<div class="ps"><span>${esc(s.title)}</span>${s.working
+      ? `<span class="status">Claude is on this</span>` : `${s.claude
+      ? `<button class="chip" data-do="${esc(s.id)}"${off}>Do it</button>` : ""}<button class="chip" data-sub="${i}" aria-pressed="${!!s.claude}" title="Tap to switch who does it"${off}>${s.claude ? "Claude" : "Mine"}</button>`}</div>`).join("");
+  const all = (c.subtasks || []).filter(s => s.claude && !s.working).length > 1
+    ? `<div class="row"><button class="btn" data-doall="${id}"${off}>Claude: do all</button><span class="status">One at a time, in order</span></div>` : "";
   const order = ["needs-spec", "needs-breakdown", "ready"], back = byId[t.id]?.parentId ? null : order[order.indexOf(c.stage) - 1];
   let body = "";
   if (c.stage === "needs-spec") body = `<div class="opts">${(c.options || []).map((o, i) =>
@@ -345,7 +348,7 @@ function coach(t) {
       <textarea data-title="${i}" rows="1" placeholder="Add a subtask" aria-label="Subtask">${esc(s.title)}</textarea>
       <button class="chip" data-who="${i}" aria-pressed="${!!s.claude}">${s.claude ? "Claude" : "Mine"}</button></div>`).join("")
     + `<div class="row"><button class="btn" data-add${off}>Add subtasks</button><button class="ghost" data-skip="ready"${off}>${c.subtasks?.length ? "No more" : "No subtasks"}</button></div>`;
-  else body = per + (c.do ? `<div class="row"><button class="btn" data-do="${id}"${off}>Do it</button><span class="status">Claude does it in the task's thread</span></div>` : "");
+  else body = per + all + (c.do ? `<div class="row"><button class="btn" data-do="${id}"${off}>Do it</button><span class="status">Claude does it in the task's thread</span></div>` : "");
   return `<div class="coach" data-coach="${id}"><p class="q"><small>${STAGE[c.stage] || "Next"}</small>${esc(c.question)}</p>${body}
     <div class="foot">${c.saving ? `<span class="status">Saving…</span>` : ""}${back ? `<button class="ghost" data-skip="${back}"${off}>Back to ${back === "needs-spec" ? "spec" : "breakdown"}</button>` : ""}<span class="sp"></span>${going ? `<button class="ghost" data-next>Skip</button>` : ""}<button class="ghost" data-later>Not now</button></div></div>`;
 }
@@ -378,18 +381,21 @@ async function answer(id, body, what) {  // their tap: the only time the task ch
 async function assign(id, i) {  // switch who does a subtask: Claude or them
   const c = cards[id], s = c.subtasks[i];
   s.claude = !s.claude; render();
-  try { const r = await api("api/coach", {id, etag: c.etag, act: "assign", sub: s.id, claude: s.claude}, `Tasks · ${s.claude ? "Claude" : "Mine"}: ${s.title}`); if (r.task) put(r.task); }
-  catch (e) { s.claude = !s.claude; flash = `<span class="late">Not switched (${esc(s.title)}): ${esc(e.message)}</span>`; }
+  try {
+    const r = await api("api/coach", {id, etag: c.etag, act: "assign", sub: s.id, claude: s.claude}, `Tasks · ${s.claude ? "Claude" : "Mine"}: ${s.title}`);
+    if (r.queued) flash = `<span class="late">Not switched yet (${esc(s.title)}): no connection. It's sent when you're back online.</span>`;
+    if (r.task) { put(r.task); getCard(id, true); }  // the card as TickTick has it now, count included
+  } catch (e) { s.claude = !s.claude; flash = `<span class="late">Not switched (${esc(s.title)}): ${esc(e.message)}</span>`; }
   render();
 }
-async function doIt(target) {
+async function doIt(target, every) {
   const parent = byId[target]?.parentId || target, c = cards[parent] || cards[target];
   if (c) c.saving = true;
   if (going) next(); else render();
   try {
-    await api("api/coach", {id: target, act: "do"}, "Tasks · Do it");
+    await api("api/coach", {id: target, act: every ? "doall" : "do"}, every ? "Tasks · Do all" : "Tasks · Do it");
     delete cards[parent]; delete cards[target]; stages[parent] = "claude-working";
-    flash = `Claude's on it: ${esc(byId[target]?.title || "")}. It reports in the task's thread.`;
+    flash = `Claude's on ${every ? "all of its subtasks" : "it"}: ${esc(byId[target]?.title || "")}. It reports in the task's thread.`;
     chats = (await api("api/tt/chats")).chats || chats;
     load();
   } catch (e) { if (c) c.saving = false; flash = `<span class="late">Didn't start: ${esc(e.message)}</span>`; }
@@ -596,6 +602,7 @@ function coachClick(e) {  // the coach card's buttons, and Go through
     if (subtasks.length) answer(id, {act: "breakdown", subtasks}, "Subtasks"); else flash = "Tick at least one.";
   }
   else if (b.dataset.do) doIt(b.dataset.do);
+  else if (b.dataset.doall) doIt(b.dataset.doall, true);
   else if (b.dataset.next !== undefined) next();
   else if (b.dataset.later !== undefined) {
     store.set("tc-later", JSON.stringify({...later(), [id]: today()}));

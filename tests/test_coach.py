@@ -130,3 +130,21 @@ def test_going_back_a_stage_and_forward_again_loses_nothing(tt):
 
 def test_opening_a_new_task_makes_no_card_until_asked(tt):
     assert coach.card("t1", peek=True) is None
+
+
+def test_do_it_marks_the_subtask_claude_is_on_and_do_all_names_only_the_rest(tt):
+    coach.breakdown("t1", "e", [{"title": "Draft ideas", "claude": True}, {"title": "Paste into Notion", "claude": False},
+                                {"title": "Link the events", "claude": True}], model({"stage": "ready", "question": "x"}))
+    draft, paste, link = (next(k for k in tt.tasks.values() if k.get("title") == n)
+                          for n in ("Draft ideas", "Paste into Notion", "Link the events"))
+    coach.assign("t1", paste["id"], True)
+    coach.start_doing(draft["id"])
+    assert tt.tasks[draft["id"]]["tags"] == ["for-claude", "claude-working"]
+    assert tt.tasks[paste["id"]]["tags"] == ["for-claude"]  # Do it on one never resets who does another
+
+    subs = coach.card("t1", model())["subtasks"]
+    assert sorted((s["title"], s["claude"], s["working"]) for s in subs) == [
+        ("Draft ideas", True, True), ("Link the events", True, False), ("Paste into Notion", True, False)]
+    rest = [s for s in subs if s["claude"] and not s["working"]]
+    note = coach.do_note(tt.tasks["t1"], tt.tasks["t1"], rest)
+    assert paste["id"] in note and link["id"] in note and draft["id"] not in note
