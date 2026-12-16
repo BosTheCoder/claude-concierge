@@ -6,6 +6,7 @@ runs every Sunday at 09:00 and releases whatever is under Unreleased.
 
 ## Unreleased
 
+- **The app tells you when it can't reach the desktop.** A red banner at the top says so, and asks if Tailscale is on, instead of quietly showing the last saved copy with a bare "Failed to fetch". It goes once a request gets through; tap it, or come back to the app, to check again.
 - **Starting a thread from a task with long notes works.** It failed with "command too long" when the task's notes were big, like a pasted interview review.
 - **Tasks: you start the coach.** Opening a task just shows it. Claude makes a new card only when you tap **Next step with Claude** or use Go through; a task already broken down still shows its subtasks straight away. **Back to spec** and **Back to breakdown** move a task back a stage without touching its notes or subtasks, so going forward again loses nothing. Tap **Mine** or **Claude** on a subtask to switch who does it.
 - **Projects.** A new page for the things that run for weeks: each shows where it stands in one line and the next day it needs you, with the ones that need you now on top. Open one for its next step and dates (straight from TickTick), the decisions waiting on you (answer them there), who you're waiting on, and its threads, task and documents. New chat there starts one that already knows the project.

@@ -244,8 +244,26 @@
     }));
     pill.querySelector(".bell")?.addEventListener("click", () => Notification.requestPermission().then(outbox));
   };
-  const flush = () => { navigator.serviceWorker.controller?.postMessage("flush"); outbox(); };
-  navigator.serviceWorker.addEventListener("message", e => { if (e.data === "outbox") outbox(); });
+  // Can't reach the desktop: with signal, that's almost always Tailscale off on the phone. Stays up until a
+  // read gets through; coming back to the app (from the Tailscale app, say) or a tap checks again.
+  const lost = document.createElement("button");
+  lost.id = "appbar-lost"; lost.type = "button"; lost.hidden = true;
+  pillCss.textContent += `
+    #appbar-lost { all:unset; box-sizing:border-box; position:fixed; top:calc(env(safe-area-inset-top) + 6px); left:8px; right:8px; z-index:2147483000;
+      padding:10px 12px; border-radius:12px; background:#4a1f1f; color:#ffd6d6; border:1px solid #7a3030; cursor:pointer;
+      font:14px/1.35 system-ui, -apple-system, sans-serif; box-shadow:0 6px 24px rgba(0,0,0,.35) }
+    #appbar-lost[hidden] { display:none }`;
+  document.body.append(lost);
+  const probe = () => fetch("/claude/icon-512.png", {cache: "no-store"}).catch(() => {});  // sw.js says how it went
+  lost.addEventListener("click", probe);
+  const reach = state => {
+    lost.hidden = state === "ok";
+    lost.textContent = state === "down" ? "⚠ The desktop answered, but Concierge isn't running there. Showing the last saved copy."
+      : !navigator.onLine ? "⚠ No signal. Showing the last saved copy."
+      : "⚠ Can't reach your desktop. Is Tailscale on? Showing the last saved copy. Tap to check again.";
+  };
+  const flush = () => { navigator.serviceWorker.controller?.postMessage("flush"); outbox(); if (!lost.hidden) probe(); };
+  navigator.serviceWorker.addEventListener("message", e => { if (e.data === "outbox") outbox(); if (e.data?.reach) reach(e.data.reach); });
   addEventListener("online", flush);
   addEventListener("offline", outbox);
   addEventListener("outbox-changed", outbox);

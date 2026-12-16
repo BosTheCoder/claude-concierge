@@ -35,10 +35,12 @@ self.addEventListener("fetch", e => {
 async function read(req, e) {
   const u = new URL(req.url), key = u.searchParams.has("d") ? u.origin + u.pathname : req;  // ?d= only picks where to scroll: one copy
   const net = fetch(req).then(r => {
+    reach(r.status < 502 || r.status > 504 ? "ok" : "down");
     if (r.ok && r.status === 200) { const copy = r.clone(); e.waitUntil(caches.open(PAGES).then(c => c.put(key, copy))); }
     e.waitUntil(flush());  // the network is back: send anything waiting
     return r;
   });
+  net.catch(() => reach("offline"));
   const old = () => caches.match(key, {ignoreVary: true});
   if (req.mode !== "navigate") return net.catch(async () => (await old()) || Response.error());
   // A page on a weak signal: show the last copy after 4 s (or as soon as the network fails), not a blank screen.
@@ -71,6 +73,9 @@ async function sendOrQueue(req) {
   return new Response(JSON.stringify({ok: true, queued: true}), {status: 202, headers: {"Content-Type": "application/json"}});
 }
 
+// Every open pane shows or clears its "can't reach the desktop" banner (appbar.js): a read that fails
+// otherwise looks fine, since the last copy is shown in its place.
+const reach = state => self.clients.matchAll({includeUncontrolled: true}).then(cs => cs.forEach(c => c.postMessage({reach: state})));
 // Every open pane redraws its outbox pill (appbar.js) at once.
 const tell = () => self.clients.matchAll({includeUncontrolled: true}).then(cs => cs.forEach(c => c.postMessage("outbox")));
 const waiting = url => !/\/outbox\/(failed|sent)-/.test(url);
