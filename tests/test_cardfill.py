@@ -69,3 +69,26 @@ def test_a_page_showing_a_different_total_still_stops_it(browser):
     card = paycard.clean({"number": "5555 5555 5555 4444", "exp": "08/29", "cvc": "737", "name": "K Nyakundi"})
     res = _fill(browser, card, "99.00", hidden_total=True)
     assert not res[0]["ok"] and "doesn't show" in res[0]["error"]
+
+
+# Whole-expiry boxes. Paystack's (Passly, Dec 2026) adds " / " after the month, so a typed "/" made "08 / /29"
+# and it said "Invalid card expiry"; a plain MM/YY box adds nothing and needs the slash typed.
+def _whole_expiry(box, valid):
+    return PAGE.replace(
+        '<label for="mm">Expiry Date</label><input id="mm" name="cardRegistration.expiryMonth" type="tel" maxlength="2" autocomplete="cc-exp-month" placeholder="MM">\n'
+        '<input id="yy" name="cardRegistration.expiryYear" type="tel" maxlength="2" autocomplete="cc-exp-year" placeholder="YY">',
+        box).replace("/^\\d\\d$/.test(yy.value) && +yy.value >= 26", f"{valid}.test(exp.value)")
+
+
+MASKED = _whole_expiry('<input id="exp" name="expiry" autocomplete="cc-exp" placeholder="MM / YY" type="tel" '
+                       'oninput="if (/^\\d\\d$/.test(this.value)) this.value += \' / \'">', r"/^08 \/ 29$/")
+PLAIN = _whole_expiry('<input id="exp" name="expiry" autocomplete="cc-exp" placeholder="MM/YY" type="tel" maxlength="5">',
+                      r"/^08\/29$/")
+
+
+@pytest.mark.parametrize("browser", [MASKED, PLAIN], indirect=True, ids=["masked", "plain"])
+def test_a_whole_expiry_box_ends_up_valid(browser):
+    card = paycard.clean({"number": "5555 5555 5555 4444", "exp": "08/29", "cvc": "737", "name": "K Nyakundi"})
+    res = _fill(browser, card)
+    assert res[0] == {"ok": True}, res
+    assert res[1]["moved"] and res[1]["url"].endswith("#paid")

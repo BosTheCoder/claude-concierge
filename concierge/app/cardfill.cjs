@@ -104,8 +104,13 @@ async function main() {
   }
   try {
     await type(number, card.number);
-    // "08/28": masked fields skip the slash they add themselves; a plain 4-character field gets digits only.
-    if (exp) await type(exp, `${card.month}${await exp.getAttribute("maxlength") === "4" ? "" : "/"}${card.year.slice(-2)}`);
+    // Digits first: a masked box (Paystack) adds its own " / ", and a typed "/" doubled it ("08 / /29", Passly Dec 2026).
+    // A plain box that kept bare digits gets the slash, unless it only holds 4 characters.
+    if (exp) {
+      await type(exp, `${card.month}${card.year.slice(-2)}`);
+      if (await exp.getAttribute("maxlength") !== "4" && /^\d+$/.test(await exp.inputValue()))
+        await type(exp, `${card.month}/${card.year.slice(-2)}`);
+    }
     else {
       await type(month, card.month);
       const short = +(await year.getAttribute("maxlength")) === 2 || /^yy$/i.test(await year.getAttribute("placeholder") || "");
