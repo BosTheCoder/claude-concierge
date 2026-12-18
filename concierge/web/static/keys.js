@@ -173,12 +173,12 @@ const OWN = [
   inRow("home", "aside", "Not now", "n", "[data-act=setaside]"),
   inRow("home", "floor", "Turn down or up", "d", "[data-act=floor]"),
   inRow("home", "read", "Mark read", "m", "[data-read]"),
-  ...[["all", "All threads"], ["decision", "Decisions"], ["unread", "To read"], ["nothing", "FYI only"], ["working", "Working"]].map(([v, n], i) =>
-    filterTo(`show-${v}`, `Show: ${n}`, String(i + 1), "need", () => v)),
+  ...[["all", "Open threads"], ["decision", "Decisions"], ["unread", "To read"], ["nothing", "FYI only"], ["working", "Working"]].map(([v, n], i) =>
+    filterTo(`show-${v}`, `Show: ${n}`, String(i + 1), "tab", () => v === "all" ? "open" : v)),
   ...[["all", "any urgency"], ["critical", "Critical"], ["urgent", "Urgent"], ["needs", "Needs me"], ["fyi", "FYI"]].map(([v, n]) =>
     filterTo(`urg-${v}`, `Show: ${n}`, "", "urg", () => v)),
   filterTo("sort", "Next sort order", "s", "sort", () => ({latest: "decisions", decisions: "oldest", oldest: "closed"}[sortBy] || "latest")),
-  filterTo("closed", "Closed or open threads", "x", "closed", () => showClosed ? "" : "yes"),
+  filterTo("closed", "Open, all or closed threads", "x", "scope", () => ({open: "all", all: "closed"}[scope] || "open")),
   press("home", "sweep", "Close quiet threads", "", "#sweep"),
   press("home", "sweepdays", "Quiet threads: change the age", "", "#swd"),
   press("home", "clearchats", "Clear left chats", "", '[data-clear=""]'),

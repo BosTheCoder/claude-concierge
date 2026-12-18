@@ -400,7 +400,7 @@ const SORT = {latest:"Latest reply", decisions:"Decisions first", oldest:"Oldest
 const startSide = v => document.documentElement.classList.toggle("startleft", v === "left");  // kept per device; Tasks reads it too
 startSide(localStorage.getItem("startside"));
 let sortBy = localStorage.getItem("sort"); if (!SORT[sortBy]) sortBy = "latest";  // kept per device
-let timer = null, filter = {need:"all", urg:"all"}, homeQ = "", showClosed = false;
+let timer = null, filter = {need:"all", urg:"all"}, homeQ = "", scope = "open";
 // "Close quiet threads": the open ones that need nothing from you, quiet for sweepDays or more.
 // Same test as threads.close_quiet; a second tap within 4s does it (closed threads reopen when the job posts).
 let sweepDays = +(localStorage.getItem("sweepdays") ?? 3), sweepArmed = 0;  // the age they picked, kept per device
@@ -521,7 +521,7 @@ function snoozeSheet(t) {
 }
 function snoozeLine(d) {
   const z = d.threads.filter(t => t.snoozed);
-  return z.length && !homeQ && !showClosed ? `<div class="quietline"><button id="snz">${z.length} snoozed</button></div>` : "";
+  return z.length && !homeQ && scope === "open" ? `<div class="quietline"><button id="snz">${z.length} snoozed</button></div>` : "";
 }
 function snoozedSheet(d) {
   const z = d.threads.filter(t => t.snoozed).sort((a, b) => a.snoozed.localeCompare(b.snoozed));
@@ -649,25 +649,30 @@ function peekAgain() {
 //   FILTER = {html(d), wire(d)?, title?(d)}                how it's narrowed down: filter/<name>.js
 // Everything below is the same in every theme.
 const URG = {all:"Any", critical:"Critical", urgent:"Urgent", needs:"Needs me", fyi:"FYI"};
-const SHOW = {all:"All", decision:"To decide", unread:NEED.unread, working:"Working", nothing:"Nothing needed"};
+const SCOPE = {open:"Open", all:"All", closed:"Closed"};  // which threads: always Open when the app starts
+const SHOW = {all:"Anything", decision:"To decide", unread:NEED.unread, working:"Working", nothing:"Nothing needed"};
 let lastOpen = null;  // the last answer that was open threads, so the counts still say what's waiting while Closed is showing
 let lastHome = null;  // the last answer from the server, for a filter that only needs counting again
-const awake = t => !!homeQ || !t.snoozed;  // a snoozed thread is off home until it wakes, but search finds it
+const awake = t => !!homeQ || scope === "all" || !t.snoozed;  // a snoozed thread is off home until it wakes, but search and All have it
 const fits = (t, need) => awake(t) && (need === "all" || (need === "working" ? t.working : t.needs === need)) && (filter.urg === "all" || t.urgency === filter.urg);
 const matching = d => d.threads.filter(t => fits(t, filter.need));
-const count = (d, need) => (showClosed && !homeQ && lastOpen || d).threads.filter(t => fits(t, need)).length;
-const filtered = () => filter.need !== "all" || filter.urg !== "all" || showClosed;
-// key: need (SHOW), urg (URG), sort (SORT) or closed ("1" or "")
+// How many are on the open list, whichever list is showing.
+const count = (d, need) => (scope === "closed" && !homeQ && lastOpen || d).threads.filter(t => (homeQ || scope !== "all" || t.listed && !t.snoozed) && fits(t, need)).length;
+// The one button a filter row has pressed: a list (SCOPE), or what open threads need (SHOW).
+const tab = () => scope === "open" && filter.need !== "all" ? filter.need : scope;
+const filtered = () => filter.need !== "all" || filter.urg !== "all" || scope !== "open";
+// key: need (SHOW), urg (URG), sort (SORT), scope (SCOPE), or tab (see tab(): sets scope and need together)
 function setFilter(key, v) {
   if (key === "sort") { sortBy = v; localStorage.setItem("sort", v); }
-  else if (key === "closed") showClosed = !!v;
+  else if (key === "scope") scope = v;
+  else if (key === "tab") { scope = v in SCOPE ? v : "open"; filter.need = v in SCOPE ? "all" : v; }
   else filter[key] = v;
   return home();
 }
 function filterSheet() {
-  openSheet(`<h2>Filter</h2><div class="lab">Show</div>${seg("need", SHOW, filter.need)}<div class="lab">Urgency</div>${seg("urg", URG, filter.urg)}
+  openSheet(`<h2>Filter</h2><div class="lab">Threads</div>${seg("scope", SCOPE, scope)}<div class="lab">Show</div>${seg("need", SHOW, filter.need)}<div class="lab">Urgency</div>${seg("urg", URG, filter.urg)}
     <div class="lab">Order</div>${seg("sort", {latest:"Latest", decisions:"Decisions", oldest:"Oldest", closed:"Closed"}, sortBy)}
-    <div class="lab">Threads</div>${seg("closed", {"":"Open", yes:"Closed"}, showClosed ? "yes" : "")}<button class="go" id="showN">Show ${matching(lastHome).length}</button>`, d => {
+    <button class="go" id="showN">Show ${matching(lastHome).length}</button>`, d => {
     d.querySelectorAll("[data-seg] button").forEach(b => b.onclick = async () => {
       b.parentElement.querySelectorAll("button").forEach(x => x.ariaPressed = x === b);
       await setFilter(b.parentElement.dataset.seg, b.dataset.v);
@@ -710,7 +715,7 @@ const swipeRow = (t, inner) => `<div class="swipe${t.pinned ? " pinned" : ""}" d
 const QUIETDAYS = {0:"any time", 1:"1 day", 3:"3 days", 7:"a week", 14:"2 weeks"};
 function quietLine(d) {
   const n = quietRows(d.threads).length;
-  if (homeQ || showClosed || !d.threads.some(t => t.needs === "nothing")) return "";
+  if (homeQ || scope !== "open" || !d.threads.some(t => t.needs === "nothing")) return "";
   return `<div class="quietline"><button id="swd">${n} ${n === 1 ? "has" : "have"} needed nothing for ${QUIETDAYS[sweepDays]}</button>${n ? `<button id="sweep">${Date.now() < sweepArmed ? `Sure? Close ${n}` : "Close"}</button>` : ""}</div>`;
 }
 let homeN = 0, homeShown = 0, searchSoon;  // homeShown: an answer older than what's on screen is dropped
@@ -735,18 +740,18 @@ async function home(quiet) {
   if (quiet && typing()) return;
   const n = quiet ? homeN : ++homeN;
   let d;
-  try { d = await api(`threads?${showClosed ? "closed=1&" : ""}sort=${sortBy}&q=${encodeURIComponent(homeQ)}`); }
+  try { d = await api(`threads?show=${scope}&sort=${sortBy}&q=${encodeURIComponent(homeQ)}`); }
   catch (e) { if (quiet || n < homeShown) return;
     if (typing()) toast(`Can't reach the concierge: ${e.message}`); else $("#main").innerHTML = `<p class="muted">Can't reach the concierge: ${esc(e.message)}</p>`;
     return; }
   if (n < homeShown) return;
   homeShown = n;
   $("#mode").hidden = !d.mode; $("#mode").textContent = d.mode ? `${d.mode} on` : "";
-  lastHome = d; if (!showClosed && !homeQ) lastOpen = d; paintStatus(d);
+  lastHome = d; if (scope === "open" && !homeQ) lastOpen = d; paintStatus(d);
   const title = FILTER.title?.(d) || (HOME.title?.(d) ?? "Concierge");
   if (title !== $("#title").innerHTML) $("#title").innerHTML = title;
   if (quiet && (typing() || Date.now() - swipedAt < 1500)) return;  // don't redraw under their typing or their finger
-  const openRow = swiped()?.dataset.id, rows = matching(d), plain = !homeQ && !showClosed;
+  const openRow = swiped()?.dataset.id, rows = matching(d), plain = !homeQ && scope === "open";
   document.body.classList.toggle("searching", !!homeQ || document.body.classList.contains("searching"));
   paintHome(`
     <div class="side"><input class="search" id="q" type="search" enterkeyhint="search" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" placeholder="Search threads, open and closed" value="${esc(homeQ)}">
@@ -754,7 +759,7 @@ async function home(quiet) {
     <div class="list">${d.brief && plain ? `<a class="brief" href="${esc(d.brief.url)}"><b>Morning Brief ${esc(d.brief.date || "")}<br></b><span class="muted">${esc(d.brief.headline)}</span>${d.brief.red ? ` <span class="red">${d.brief.red} urgent</span>` : ""}</a>` : ""}
     ${HOME.html(rows, d)}${rows.length ? "" : `<p class="muted">${homeQ ? "Nothing matches." : filtered() ? "Nothing here. Change the filter to see the rest." : "No threads yet. Start one with New."}</p>`}</div>
     ${quietLine(d)}${snoozeLine(d)}${leftChats(d.chats || [])}
-    ${showClosed ? `<p><button class="btn ghost" id="closed">Hide closed threads</button></p>` : ""}
+    ${scope !== "open" ? `<p><button class="btn ghost" id="onlyopen">Show only open threads</button></p>` : ""}
     <button class="fab" id="fab" aria-label="New thread">${icon("plus")}</button>`);
   const again = openRow && $(`.swipe[data-id="${openRow}"]`); if (again && quiet) again.scrollLeft = again.scrollWidth;
   $("#main").querySelectorAll("[data-act]").forEach(b => b.onclick = () => swipeAct(d.threads.find(t => t.id === +b.dataset.id), b.dataset.act));
@@ -766,7 +771,7 @@ async function home(quiet) {
     try { location.href = (await api("chats/open", {sid: a.dataset.chat})).url; } catch (err) { toast(err.message); } });
   if ($("#allchats")) $("#allchats").onclick = () => { chatsAll = !chatsAll; home(); };
   if ($("#snz")) $("#snz").onclick = () => snoozedSheet(d);
-  if ($("#closed")) $("#closed").onclick = () => setFilter("closed", "");
+  if ($("#onlyopen")) $("#onlyopen").onclick = () => setFilter("scope", "open");
   $("#main").querySelectorAll("[data-read]").forEach(b => b.onclick = async e => { e.preventDefault(); e.stopPropagation();
     try { await api(`threads/${b.dataset.read}/read`, {}, "Mark read"); } catch (err) { toast(err.message); } home(); });
   if ($("#swd")) $("#swd").onclick = () => choiceSheet("Needed nothing for", QUIETDAYS, sweepDays, v => { sweepDays = +v; localStorage.setItem("sweepdays", v); sweepArmed = 0; home(); });
@@ -774,7 +779,7 @@ async function home(quiet) {
     $("#sweep").onclick = async () => {
       if (Date.now() >= sweepArmed) { sweepArmed = Date.now() + 4000; setTimeout(() => home(true), 4100); return home(); }
       sweepArmed = 0;
-      try { const r = await api("threads/close-quiet", {days: sweepDays}); toast(`Closed ${r.closed}. They're under Closed threads.`); }
+      try { const r = await api("threads/close-quiet", {days: sweepDays}); toast(`Closed ${r.closed}. They're under All.`); }
       catch (e) { toast(e.message); }
       home();
     };
@@ -784,7 +789,7 @@ async function home(quiet) {
   $("#q").oninput = () => { clearTimeout(searchSoon); searchSoon = setTimeout(search, 120); };
   $("#q").onkeydown = e => { if (e.key === "Enter" && !e.isComposing) { search(); e.target.blur(); } };
   FILTER.wire?.(d); HOME.wire?.(d); peekAgain();
-  poll(home, 10000);
+  poll(home, scope === "all" ? 30000 : 10000);  // All is every thread there ever was: about 50 KB a time
 }
 
 // --- a thread ---------------------------------------------------------------------------

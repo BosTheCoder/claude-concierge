@@ -1,7 +1,7 @@
 // Only cards, one at a time: everything waiting on them, most pressing first. Swipe for the next.
 // Order: critical and urgent first, then the soonest date (from the question, else the thread's Due), then
 // what's been waiting longest. A thread with something unread and no decision is a card too, after decisions.
-// Nothing else is on the page: search (and "N more threads" once it's all clear) reaches the rest.
+// Nothing else is on the page: search, All in the filter sheet (and "N more threads" once it's all clear) reach the rest.
 const HOME = {
   rank: x => Math.max(0, LV.indexOf(x.urgency)),  // fyi 0 … critical 3
   cards: rows => homeQ ? [] : rows.filter(t => t.status !== "closed" || t.needs === "unread")
@@ -30,7 +30,7 @@ const HOME = {
   html: (rows, d) => {
     const cards = HOME.cards(rows), rest = rows.filter(t => !cards.some(([c]) => c === t));
     HOME.at = $(".fc-deck")?.scrollLeft || 0;
-    if (homeQ) return rows.map(HOME.row).join("");
+    if (homeQ || scope !== "open") return rows.map(HOME.row).join("");
     return cards.length ? `<section class="fc" aria-label="Waiting on you"><div class="fc-deck">${cards.map(HOME.card).join("")}</div>
         <div class="fc-bar"><i></i></div>${HOME.dozing(d)}</section>`
       : `<section class="fc-clear"><h2>All clear</h2><p>Nothing is waiting on you.</p>

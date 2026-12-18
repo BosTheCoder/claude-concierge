@@ -1059,8 +1059,12 @@ def summary(db, row: sqlite3.Row) -> dict:
 ORDER = {"decision": 0, "unread": 1, "nothing": 2}
 
 
-def home(db, *, q: str = "", closed: bool = False, sort: str = "latest") -> list[dict]:
-    """The home list. Sorts: `latest` reply first; `decisions` first, then to read, then the rest; `oldest`
+# Open: what the list shows unless they ask for more. A thread the job closed stays until they've read what it said last.
+LISTED = f"(t.status='open' OR EXISTS (SELECT 1 FROM messages m WHERE m.thread=t.id AND {UNREAD}))"
+
+
+def home(db, *, q: str = "", show: str = "open", sort: str = "latest") -> list[dict]:
+    """The home list: `open` threads, `closed` ones or `all` of them. Sorts: `latest` reply first; `decisions` first, then to read, then the rest; `oldest`
     decision first, to clear the stale ones; `closed`, most recently closed first (open ones after).
     A thread with no reply yet counts from when it was started. Search keeps its own order."""
     if q:
@@ -1068,13 +1072,15 @@ def home(db, *, q: str = "", closed: bool = False, sort: str = "latest") -> list
         rows = db.execute("SELECT DISTINCT t.* FROM threads t LEFT JOIN messages m ON m.thread=t.id "
                           "WHERE t.title LIKE ? OR m.text LIKE ? OR t.facts LIKE ? ORDER BY t.updated DESC LIMIT 100",
                           (like, like, like)).fetchall()
-    elif closed:
+    elif show == "all":
+        rows = db.execute(f"SELECT t.*, {LISTED} AS listed FROM threads t").fetchall()
+    elif show == "closed":
         rows = db.execute("SELECT * FROM threads WHERE status='closed' ORDER BY COALESCE(closed, updated) DESC LIMIT 200").fetchall()
     else:
-        # A thread the job closed stays on the list until they've read what it said last.
-        rows = db.execute(f"SELECT * FROM threads t WHERE status='open' OR EXISTS (SELECT 1 FROM messages m "
-                          f"WHERE m.thread=t.id AND {UNREAD}) ORDER BY updated DESC LIMIT 200").fetchall()
+        rows = db.execute(f"SELECT * FROM threads t WHERE {LISTED} ORDER BY updated DESC LIMIT 200").fetchall()
     out = [summary(db, r) for r in rows]
+    if show == "all" and not q:  # so the app can still count what's on the open list
+        out = [s | {"listed": bool(r["listed"])} for s, r in zip(out, rows)]
     for s in out if q else []:
         s["match"] = match(db, s["id"], q)
     if not q:

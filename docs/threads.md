@@ -90,15 +90,21 @@ A thread shows *To read* while Claude has said something (above FYI) that you ha
 opened: fetching a thread in the app marks it read up to what it showed, and Mark read on
 the row does it without opening. A preview on home is read when you move on from it (shut it,
 open another, or go anywhere), never on a timer. A thread the job closed stays on the home list, marked
-*To read, closed*, until then, so its last word can't vanish into Closed threads unseen.
+*To read, closed*, until then, so its last word can't vanish into the closed ones unseen.
 
 ## Quick actions on the home list
 
-Swipe a thread left (or right-click it on a computer, or hold your finger on it): *Not now* (sets aside every open decision in it; only there if it has one), *Turn down* to FYI (or *Turn up*) and *Close*. Close takes it off the list and marks it read; Undo in the message at the bottom puts both back. Closed is the archive: the thread is kept under Closed threads and reopens when the job posts or you send something. There, a swipe shows *Reopen*. A thread's preview has *Close* beside *Open thread* too. Shift+right-click still gives the browser's own menu.
+Swipe a thread left (or right-click it on a computer, or hold your finger on it): *Not now* (sets aside every open decision in it; only there if it has one), *Turn down* to FYI (or *Turn up*) and *Close*. Close takes it off the list and marks it read; Undo in the message at the bottom puts both back. Closed is the archive: the thread is kept under All and reopens when the job posts or you send something. There, a swipe shows *Reopen*. A thread's preview has *Close* beside *Open thread* too. Shift+right-click still gives the browser's own menu.
+
+## Open, All and Closed
+
+Home always starts on *Open*: every open thread, and a closed one until you've read its last word. *All* has every
+thread, open or closed (marked *Closed*) or snoozed, newest reply first, with no limit. *Closed* alone is in the filter
+sheet. The counts on the buttons are always what's open. Which one you're on isn't kept: the next start is Open again.
 
 ## Sorting the home list
 
-*Latest reply* (the default), *Decisions first* (then to read, then the rest, by urgency), *Oldest decision* or *Recently closed*. Closed threads sort the same way. The choice is kept on the device. A reply is anything Claude posted or a decision it revised; your own messages and summary or fact rewrites don't count. A row's *new* count is replies since you last opened the thread or tapped Mark read, FYI ones included.
+*Latest reply* (the default), *Decisions first* (then to read, then the rest, by urgency), *Oldest decision* or *Recently closed*. All and Closed sort the same way. The choice is kept on the device. A reply is anything Claude posted or a decision it revised; your own messages and summary or fact rewrites don't count. A row's *new* count is replies since you last opened the thread or tapped Mark read, FYI ones included.
 
 ## Closing quiet threads in bulk
 

@@ -3,6 +3,6 @@ const FILTER = {
   html: () => "",
   title: d => {
     const rows = matching(d), n = HOME.cards(rows).length;
-    return `<button class="dk-title">${homeQ ? `${rows.length} found` : rows.length && rows.every(t => t.status === "closed") ? `${rows.length} closed` : filter.need === "unread" ? `${rows.length} new` : filter.need === "working" ? `${rows.length} working` : n ? `${n} to decide` : "Nothing to decide"}${icon("down")}</button>`;
+    return `<button class="dk-title">${homeQ ? `${rows.length} found` : scope === "all" ? `${rows.length} threads` : rows.length && rows.every(t => t.status === "closed") ? `${rows.length} closed` : filter.need === "unread" ? `${rows.length} new` : filter.need === "working" ? `${rows.length} working` : n ? `${n} to decide` : "Nothing to decide"}${icon("down")}</button>`;
   },
 };

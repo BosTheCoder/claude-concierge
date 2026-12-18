@@ -126,8 +126,9 @@ Home is drawn again every 10 seconds. The keyboard stays where it was; keep any 
 on it. From 1100px wide, `main` is a grid: `.side` (search and filter) on the left, `.list` on the right.
 A home that has no swipeable row for a thread must still link to it. Class names are shared, so start
 yours with a prefix of your own, as Deck does with `dk-`. The filter's CSS loads after the home's.
-Order and closed threads are `sortBy` and `showClosed`, changed with `setFilter("sort", …)`
-and `setFilter("closed", "1" or "")`.
+The order is `sortBy`, changed with `setFilter("sort", …)`. Which threads are listed is `scope` (`open`, `all` or
+`closed`), changed with `setFilter("scope", …)`. For one row of buttons that mixes the two ("To read", "Open", "All"), use
+`setFilter("tab", …)`, with `tab()` for the one that's on.
 
 With a gradient background, check the lightest part yourself: the contrast check only sees `bg` and
 `card`. The page draws it with `var(--backdrop)`; use `var(--backdrop) fixed` for anything that must hide

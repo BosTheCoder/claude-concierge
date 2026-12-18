@@ -116,7 +116,7 @@ def test_notify_lands_in_the_jobs_thread_and_done_closes_it(db, clock):
     job = {"title": "Chase invoice", "tmux_window": "K7"}
     messaging.to_thread("K7", job, "Sent the chaser", None, db=db)
     messaging.to_thread("K7", job, "Paid", "done", db=db)
-    rows = threads.home(db, closed=True)
+    rows = threads.home(db, show="closed")
     assert [(r["title"], r["status"]) for r in rows] == [("Chase invoice", "closed")]
     assert [m["text"] for m in threads.detail(db, rows[0]["id"])["messages"]] == ["Sent the chaser", "Paid"]
 
@@ -423,7 +423,7 @@ def test_close_quiet_closes_only_idle_threads_that_need_nothing(db, clock, monke
         if title == "Done":
             clock["now"] += timedelta(days=5)   # everything after this is newer
     assert app_api.post("/api/threads/close-quiet", {"days": 3}) == (200, {"ok": True, "closed": 1})
-    status = {t["title"]: t["status"] for t in threads.home(db) + threads.home(db, closed=True)}
+    status = {t["title"]: t["status"] for t in threads.home(db) + threads.home(db, show="closed")}
     assert status == {"Done": "closed", "Busy": "open", "Asks": "open", "Recent": "open"}
     assert app_api.post("/api/threads/close-quiet", {"days": 0})[1]["closed"] == 1   # Recent; Busy and Asks stay
 
@@ -453,7 +453,7 @@ def test_a_closed_thread_stays_on_the_list_until_its_last_word_is_read(db, clock
     [row] = threads.home(db)
     assert row["id"] == th["id"] and row["needs"] == "unread"
     threads.mark_read(db, th["id"])
-    assert threads.home(db) == [] and threads.home(db, closed=True)[0]["needs"] == "nothing"
+    assert threads.home(db) == [] and threads.home(db, show="closed")[0]["needs"] == "nothing"
 
 
 def test_opening_a_thread_reads_it_but_only_scrolling_makes_it_seen(db, clock, monkeypatch, tmp_path):
@@ -681,6 +681,21 @@ def test_a_preview_leaves_a_closed_result_on_home_until_they_move_on(db, clock, 
     assert on_home() == []
 
 
+def test_all_has_every_thread_by_latest_reply_and_says_which_are_on_the_open_list(db, clock):
+    # Fails if All drops a closed thread you've read, or puts closed ones below open ones.
+    for title in ("Old", "Read and closed", "Closed, unread", "New"):
+        th = threads.find_or_create(db, job=title, title=title, pane="p")
+        threads.post(db, th, "done", urgency="needs", sender=lambda *_: None)
+        clock["now"] += timedelta(hours=1)
+        if "closed" in title.lower():
+            threads.close(db, th["id"])
+        if title == "Read and closed":
+            threads.mark_read(db, th["id"])
+    rows = threads.home(db, show="all")
+    assert [t["title"] for t in rows] == ["New", "Closed, unread", "Read and closed", "Old"]
+    assert [t["title"] for t in rows if t["listed"]] == [t["title"] for t in threads.home(db)] == ["New", "Closed, unread", "Old"]
+
+
 def test_closed_threads_sort_by_when_they_were_closed_or_latest_reply(db, clock):
     ids = {}
     for title in ("First", "Second"):
@@ -690,7 +705,7 @@ def test_closed_threads_sort_by_when_they_were_closed_or_latest_reply(db, clock)
     threads.close(db, ids["Second"]["id"])
     clock["now"] += timedelta(hours=1)
     threads.close(db, ids["First"]["id"])
-    order = lambda sort: [t["title"] for t in threads.home(db, closed=True, sort=sort)]  # noqa: E731
+    order = lambda sort: [t["title"] for t in threads.home(db, show="closed", sort=sort)]  # noqa: E731
     assert order("closed") == ["First", "Second"]
     assert order("latest") == ["Second", "First"]
 

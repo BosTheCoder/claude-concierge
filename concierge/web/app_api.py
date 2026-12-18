@@ -177,11 +177,11 @@ def get(path: str, query: dict) -> tuple[int, dict]:
     db = threads.connect()
     try:
         if path == "/api/threads":
-            q, closed = (query.get("q") or [""])[0][:200], bool(query.get("closed"))
+            q, show = (query.get("q") or [""])[0][:200], (query.get("show") or ["open"])[0]
             sort = (query.get("sort") or ["latest"])[0]
             chats.reconcile(db)
-            return 200, {"threads": threads.mark_working(threads.home(db, q=q, closed=closed, sort=sort)),
-                         "chats": [] if q or closed else chats.idle(db),
+            return 200, {"threads": threads.mark_working(threads.home(db, q=q, show=show, sort=sort)),
+                         "chats": [] if q or show != "open" else chats.idle(db),
                          "brief": brief(), "usage": usage.get(), "mcp": mcp.get(), "login": login.get(),
                          "mode": (m := alerts.active_mode(db, threads.now())) and m["name"]}
         if path == "/api/mail":  # emails to attach to a message (the composer's Task / email sheet)
