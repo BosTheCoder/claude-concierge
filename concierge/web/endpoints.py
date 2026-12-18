@@ -212,7 +212,7 @@ DAY = re.compile(r"^\d{4}-\d\d-\d\d$")
 
 
 def ticktick_update(headers, raw: bytes, *, writer=None) -> tuple[int, dict]:
-    """POST /api/tt/update {id, etag, content?, priority?, day?, status?} → the task as TickTick now has it."""
+    """POST /api/tt/update {id, etag, title?, content?, priority?, day?, status?} → the task as TickTick now has it."""
     body = read_post(headers, raw)
     if isinstance(body, tuple):
         return body
@@ -220,6 +220,11 @@ def ticktick_update(headers, raw: bytes, *, writer=None) -> tuple[int, dict]:
     if not (isinstance(task_id, str) and TICKTICK_ID.match(task_id) and isinstance(etag, str)):
         return 400, {"ok": False, "error": "need a task id and its etag"}
     changes = {}
+    if "title" in body:
+        title = " ".join(body["title"].split()) if isinstance(body["title"], str) else ""
+        if not 0 < len(title) <= 500:
+            return 400, {"ok": False, "error": "the name must be 1 to 500 characters"}
+        changes["title"] = title
     if "content" in body:
         if not isinstance(body["content"], str) or len(body["content"]) > 50_000:
             return 400, {"ok": False, "error": "content must be text"}
@@ -247,14 +252,22 @@ def ticktick_update(headers, raw: bytes, *, writer=None) -> tuple[int, dict]:
 
 
 def coach_get(route: str, query: dict) -> tuple[int, dict]:
-    """GET /api/coach/stages → task id → stage; /api/coach/card?id= → the task's open card."""
+    """GET /api/coach/stages → task id → stage; /api/coach/deck?id= → the task's cards;
+    /api/coach/next?id=&cid=&key= → the cards that follow an answer, before it's given."""
     if route == "/api/coach/stages":
         return 200, {"stages": coach.stages()}
     task_id = (query.get("id") or [""])[0]
     if not TICKTICK_ID.match(task_id):
         return 400, {"error": "bad task id"}
     try:
-        return 200, {"card": coach.card(task_id, peek=bool(query.get("peek")))}
+        if route == "/api/coach/next":
+            cid, key = ((query.get(k) or [""])[0].strip() for k in ("cid", "key"))
+            if not (cid and 0 < len(key) <= 1000):
+                return 400, {"error": "need the card and the answer"}
+            return 200, {"cards": coach.peek_next(task_id, cid, key)}
+        return 200, {"deck": coach.deck(task_id, peek=bool(query.get("peek")))}
+    except ticktick.Conflict as exc:
+        return 409, {"error": str(exc)}
     except KeyError as exc:
         return 404, {"error": exc.args[0]}
     except Exception as exc:  # noqa: BLE001 - Claude signed out, TickTick down: the card says so
@@ -262,31 +275,34 @@ def coach_get(route: str, query: dict) -> tuple[int, dict]:
 
 
 def coach_answer(headers, raw: bytes, *, last_chat=None, opener=None) -> tuple[int, dict]:
-    """POST /api/coach {id, etag, act, ...}: act spec {text}, skip {stage}, breakdown {subtasks}, assign {sub, claude}, do, doall."""
+    """POST /api/coach {id, act, ...}: step {cid, key}, move {cid}, breakdown {cid, rows}, again {cid},
+    assign {sub, claude}, do, doall. draft {cid, own?, rows?} with any of them: the card as they left it."""
     body = read_post(headers, raw)
     if isinstance(body, tuple):
         return body
-    task_id, etag, act = body.get("id"), body.get("etag"), body.get("act")
+    task_id, act, cid = body.get("id"), body.get("act"), body.get("cid")
     if not (isinstance(task_id, str) and TICKTICK_ID.match(task_id)):
         return 400, {"ok": False, "error": "need a task id"}
-    if act not in ("do", "doall") and not isinstance(etag, str):
-        return 400, {"ok": False, "error": "need the task's etag"}
+    if act in ("step", "move", "breakdown", "again") and not isinstance(cid, str):
+        return 400, {"ok": False, "error": "need the card"}
     try:
-        if act == "spec":
-            text = body.get("text")
-            if not (isinstance(text, str) and text.strip() and len(text) <= 1000):
+        if isinstance(d := body.get("draft"), dict) and isinstance(d.get("cid"), str):
+            own = d.get("own")
+            coach.draft(task_id, d["cid"], own[:1000] if isinstance(own, str) else None,
+                        _rows(d["rows"]) if "rows" in d else None)
+            if act is None:
+                return 200, {"ok": True}
+        if act == "step":
+            key = body.get("key")
+            if not (isinstance(key, str) and key.strip() and len(key) <= 1000):
                 return 400, {"ok": False, "error": "the answer must be text"}
-            return 200, {"ok": True, **coach.answer_spec(task_id, etag, text.strip())}
-        if act == "skip":
-            return 200, {"ok": True, **coach.skip_to(task_id, etag, body.get("stage"))}
+            return 200, {"ok": True, **coach.step(task_id, cid, key.strip())}
+        if act == "move":
+            return 200, {"ok": True, **coach.move(task_id, cid)}
+        if act == "again":
+            return 200, {"ok": True, **coach.again(task_id, cid)}
         if act == "breakdown":
-            subs = body.get("subtasks")
-            if not (isinstance(subs, list) and 0 < len(subs) <= 8 and all(
-                    isinstance(s, dict) and isinstance(s.get("title"), str) and s["title"].strip()
-                    and len(s["title"]) <= 200 for s in subs)):
-                return 400, {"ok": False, "error": "subtasks are 1 to 8 titles"}
-            subs = [{"title": s["title"].strip(), "claude": bool(s.get("claude"))} for s in subs]
-            return 200, {"ok": True, **coach.breakdown(task_id, etag, subs)}
+            return 200, {"ok": True, **coach.breakdown(task_id, cid, _rows(body.get("rows")))}
         if act == "assign":
             sub = body.get("sub")
             if not (isinstance(sub, str) and TICKTICK_ID.match(sub)):
@@ -294,7 +310,7 @@ def coach_answer(headers, raw: bytes, *, last_chat=None, opener=None) -> tuple[i
             return 200, {"ok": True, **coach.assign(task_id, sub, body.get("claude") is True)}
         if act in ("do", "doall"):
             return coach_do(task_id, last_chat=last_chat, opener=opener, every=act == "doall")
-        return 400, {"ok": False, "error": "act is spec, skip, breakdown, assign, do or doall"}
+        return 400, {"ok": False, "error": "act is step, move, breakdown, again, assign, do or doall"}
     except ticktick.Conflict as exc:
         return 409, {"ok": False, "error": str(exc), "task": exc.task}
     except ValueError as exc:
@@ -303,13 +319,25 @@ def coach_answer(headers, raw: bytes, *, last_chat=None, opener=None) -> tuple[i
         return 502, {"ok": False, "error": f"{type(exc).__name__}: {exc}"}
 
 
+def _rows(rows) -> list[dict]:
+    """A breakdown card's rows from the page, checked. Empty ones (the spare line) go."""
+    if not (isinstance(rows, list) and len(rows) <= 40 and all(
+            isinstance(r, dict) and isinstance(r.get("title"), str) and len(r["title"]) <= 200
+            and (r.get("id") is None or isinstance(r["id"], str) and TICKTICK_ID.match(r["id"])) for r in rows)):
+        raise ValueError("subtasks are up to 40 titles of 200 characters")
+    return [{"title": " ".join(r["title"].split()), "claude": r.get("claude") is True, "keep": r.get("keep") is True}
+            | ({"id": r["id"]} if r.get("id") else {}) | ({"rid": r["rid"][:24]} if isinstance(r.get("rid"), str) else {})
+            | ({"mine": True} if r.get("mine") else {})
+            for r in rows if r["title"].strip()]
+
+
 def coach_do(task_id: str, *, last_chat=None, opener=None, every=False) -> tuple[int, dict]:
     """Do it: the task's own chat (started, or told in its thread) does the task or subtask.
     every: Do all, the task's open subtasks marked for Claude, in the order the app lists them."""
     chat = (last_chat or registry.last_chat)()
     if not chat:
         return 503, {"ok": False, "error": "the concierge has no Telegram chat yet; message it once"}
-    open_ = (coach.card(task_id, peek=True) or {}).get("subtasks", []) if every else []
+    open_ = coach.subtasks(task_id) if every else []
     kids = [s for s in open_ if s["claude"] and not s.get("working")] if every else None
     if every and not kids:
         return 400, {"ok": False, "error": "none of its subtasks is Claude's"}

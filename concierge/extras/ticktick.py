@@ -72,17 +72,19 @@ class Conflict(Exception):
 
 
 def update(task_id: str, etag: str, changes: dict) -> dict:
-    """Write the page's edits: content, priority, day (date or None), status (2 done, -1 won't do).
+    """Write the page's edits: title, content, priority, day (date or None), status (2 done, -1 won't do).
     Refuses if the task changed in TickTick since the page read it, the way Tickfind does.
     Returns the task as TickTick now has it; the shared copy follows."""
     cur = core.call("get_task_by_id", {"task_id": task_id})
     list_name = next((t["list"] for t in core.cached()[0] if t["id"] == task_id), "")
     if cur.get("status"):
         raise Conflict("It's already done or won't-do in TickTick.", _slim(cur, list_name))
-    if etag != cur.get("etag"):
+    if etag != cur.get("etag") and set(changes) != {"title"}:  # a new name overwrites nothing else of theirs
         raise Conflict("It changed in TickTick since this page loaded it. This is the latest; try again.",
                        _slim(cur, list_name))
     body = {"id": task_id, "projectId": cur["projectId"]}
+    if "title" in changes:
+        body["title"] = changes["title"]
     if "content" in changes:
         body["desc" if cur.get("kind") == "CHECKLIST" else "content"] = changes["content"]
     if "priority" in changes:
@@ -92,9 +94,9 @@ def update(task_id: str, etag: str, changes: dict) -> dict:
     if changes.get("status") == -1:
         body["status"] = -1
     if len(body) > 2:
-        core.call("update_task", {"task_id": task_id, "task": body})
+        cur = core.call("update_task", {"task_id": task_id, "task": body})  # answers with the whole task
     if changes.get("status") == 2:  # complete_task, not status=2: a repeating task moves to its next date
-        core.call("complete_task", {"project_id": cur["projectId"], "task_id": task_id})
-    now = core.call("get_task_by_id", {"task_id": task_id}) | {"list": list_name}
-    core.put(now)
-    return _slim(now)
+        core.call("complete_task", {"project_id": body["projectId"], "task_id": task_id})
+        cur = core.call("get_task_by_id", {"task_id": task_id}) | {"list": list_name}
+        core.put(cur)
+    return _slim(cur | {"list": list_name})

@@ -167,6 +167,10 @@
   .coach .opts .chip { display:flex; justify-content:flex-start; text-align:left; min-height:44px; padding:8px 14px; background:var(--card); border-radius:14px; line-height:1.3 }
   .coach .chip.pick { box-shadow:inset 0 0 0 1.5px var(--accent, var(--blue)) }
   .coach .chip.pick::after { content:"Claude's pick"; margin-left:auto; padding-left:8px; flex:none; font-size:12px; color:var(--accent, var(--blue)) }
+  .coach .chip.took { box-shadow:inset 0 0 0 1.5px var(--ink) }
+  .coach .chip.took::after { content:"Your answer"; margin-left:auto; padding-left:8px; flex:none; font-size:12px; color:var(--muted, var(--mute)) }
+  .coach .why { margin:10px 0 0; font-size:14px; line-height:1.4; color:var(--muted, var(--mute)) } .coach .why b { color:var(--ink); font-weight:550 }
+  .coach .ps.gone span { text-decoration:line-through; color:var(--muted, var(--mute)) }
   .coach .row.ask { margin-top:8px } .coach .row.ask textarea, .coach .row.ask input { background:var(--card) }
   .coach .ps { display:flex; gap:8px; align-items:center; margin:6px 0 }
   .coach .ps textarea { flex:1; min-width:0; min-height:40px; field-sizing:content; resize:none; border:0; border-radius:12px; background:var(--card); color:inherit; font:inherit; font-size:15px; line-height:1.35; padding:10px 12px }
@@ -220,11 +224,11 @@ const store = {get: k => { try { return localStorage.getItem(k); } catch { retur
 if (store.get("startside") === "left") document.documentElement.classList.add("startleft");
 let views = {}, all = [], byId = {}, chats = {}, view = store.get("tc-view") || "today", openId = null, polling = null, linked = null;
 let unfolded = new Set();  // tasks whose subtasks are showing; folded by default
-let stages = {}, cards = {}, going = null;  // coach: task id → stage / its card; going = {ids, i} in Go through
+let stages = {}, cards = {}, going = null;  // coach: task id → stage / its cards (see coach()); going = {ids, i} in Go through
 const STAGE = {"needs-spec": "Needs spec", "needs-breakdown": "Needs breakdown", ready: "Ready", "claude-working": "Claude working", "waiting-on-me": "Waiting on me"};
 const stageOf = t => (t.tags || []).find(x => STAGE[x]) || stages[t.id];
 const later = () => { try { return JSON.parse(store.get("tc-later")) || {}; } catch { return {}; } };  // Not now: id → day
-let editing = null, busy = false, flash = "", pick = null;  // pick: the open task's "day" or "pri" chip, opened  // editing = {id, text}: survives re-renders while they type
+let editing = null, busy = false, flash = "", pick = null;  // pick: the open task's "day" or "pri" chip, opened  // editing = {id, text} (notes) or {id, name}: survives re-renders while they type
 
 async function api(path, body, label) {  // label: what sw.js's outbox calls it if it has to wait for signal
   const headers = {"Content-Type": "application/json", ...(label && {"X-Outbox-Label": encodeURIComponent(label)})};
@@ -302,9 +306,13 @@ function md(text) {
   return `<div class="content">${html.replace(/<a /g, '<a target="_blank" rel="noopener" ')}</div>`;
 }
 function notes(t) {
-  if (editing && editing.id === t.id) return `<textarea class="edit" id="edit-${esc(t.id)}" aria-label="Notes (Markdown)">${esc(editing.text)}</textarea>
+  if (editing && editing.id === t.id && "text" in editing) return `<textarea class="edit" id="edit-${esc(t.id)}" aria-label="Notes (Markdown)">${esc(editing.text)}</textarea>
     <div class="row"><button class="btn" data-save="${esc(t.id)}">Save</button><button class="chip" data-unedit>Cancel</button></div>`;
   return t.content ? md(t.content) : "";
+}
+function naming(t) {
+  return editing && editing.id === t.id && "name" in editing ? `<div class="row ask"><textarea id="name-${esc(t.id)}" rows="1" maxlength="500" enterkeyhint="done" aria-label="Task name">${esc(editing.name)}</textarea>
+    <button class="btn" data-savename="${esc(t.id)}">Save</button><button class="chip" data-unedit>Cancel</button></div>` : "";
 }
 function controls(t) {
   if (t.closed || !t.etag) return "";
@@ -316,89 +324,205 @@ function controls(t) {
   const props = `<div class="props" data-task="${esc(t.id)}">
       <button class="chip prop" ${open("day")} aria-label="Due date${t.repeatFlag ? ", repeats" : ""}">${I.cal}${dueText(t) || "No date"}${t.repeatFlag ? I.rep : ""}${I.chev}</button>
       <button class="chip prop p${p}" ${open("pri")} aria-label="Priority">${{5: "High", 3: "Medium", 1: "Low"}[p] || "No priority"}${I.chev}</button>
-      ${editing && editing.id === t.id ? "" : `<button class="chip prop" data-edit="${esc(t.id)}">${I.pen}${t.content ? "Edit notes" : "Add notes"}</button>`}</div>`;
+      ${editing && editing.id === t.id ? "" : `<button class="chip prop" data-edit="${esc(t.id)}">${I.pen}${t.content ? "Edit notes" : "Add notes"}</button>
+      <button class="chip prop" data-edit="${esc(t.id)}" data-name>${I.pen}Rename</button>`}</div>`;
   const opts = pick === "day" ? `${day("Today", today())}${day("Tomorrow", addDays(1))}${day("+1 week", addDays(7))}
       <input type="date" value="${d || ""}" aria-label="Due date"${dis}><button class="chip" data-day="" ${on(!d)}>No date</button>`
     : pick === "pri" ? `${pri(5, "High")}${pri(3, "Medium")}${pri(1, "Low")}${pri(0, "None")}` : "";
   return props + (opts ? `<div class="opts pop" data-task="${esc(t.id)}">${opts}</div>` : "");
 }
-// --- Task coach (coach.py): the task's next step as one card ---
+// --- Task coach (coach.py): the task's stages as cards, kept in order ---
+// cards[id] = {deck: {cards, at}, next: the cards after each answer, fetched ahead, dirty: cid with unsent typing, sending}
+// A tap shows the next card at once and is sent behind it, one at a time (act). Going back shows the kept card;
+// only their tap on New suggestions makes different ones.
+const cardOf = id => { const d = cards[id]?.deck; return d && d.cards[d.at]; };
+const newRow = () => ({rid: Math.random().toString(36).slice(2, 10), title: "", claude: false, keep: true, mine: true});
+const count = l => `${l.length} subtask${l.length === 1 ? "" : "s"} open${l.some(s => !s.claude) ? `, ${l.filter(s => !s.claude).length} yours` : ""}.`;
+const NAMES = {"needs-spec": "spec", "needs-breakdown": "breakdown"}, nameOf = c => NAMES[c.stage] || (c.loading ? "the next step" : "ready");
+
+function rowHtml(r) {
+  const at = `data-row="${esc(r.rid)}"`;
+  if (r.gone || r.working) return `<div class="ps${r.gone ? " gone" : ""}"><span>${esc(r.title)}</span><span class="status">${r.gone ? "Closed" : "Claude is on this"}</span></div>`;
+  return `<div class="ps"><input type="checkbox" data-keep ${at} ${r.keep ? "checked" : ""} aria-label="Keep this one">
+    <textarea data-title id="row-${esc(r.rid)}" ${at} rows="1" maxlength="200" placeholder="Add a subtask" aria-label="Subtask">${esc(r.title)}</textarea>
+    <button class="chip" data-who ${at} aria-pressed="${!!r.claude}" title="Tap to switch who does it">${r.claude ? "Claude" : "Mine"}</button></div>`;
+}
 function coach(t) {
   if (t.closed || !t.etag) return "";
-  // Opening a task only shows a card that's free (kept, or its subtasks); a new one waits for their tap or Go through.
+  // Opening a task only shows cards that are free (kept, or its subtasks); a new one waits for their tap or Go through.
   if (!cards[t.id]) getCard(t.id, false, !going);
-  const c = cards[t.id], id = esc(t.id);
-  if (!c || c.peeking) return "";
-  if (c.idle) return `<div class="coach"><button class="btn" data-recard="${id}">Next step with Claude</button></div>`;
-  if (c.loading) return `<div class="coach"><p class="status">Claude is reading it…</p></div>`;
-  if (c.error) return `<div class="coach"><p class="status bad">${esc(c.error)}</p><button class="ghost" data-recard="${id}">Try again</button></div>`;
-  const off = c.saving ? " disabled" : "", per = (c.subtasks || []).map((s, i) => `<div class="ps"><span>${esc(s.title)}</span>${s.working
-      ? `<span class="status">Claude is on this</span>` : `${s.claude
-      ? `<button class="chip" data-do="${esc(s.id)}"${off}>Do it</button>` : ""}<button class="chip" data-sub="${i}" aria-pressed="${!!s.claude}" title="Tap to switch who does it"${off}>${s.claude ? "Claude" : "Mine"}</button>`}</div>`).join("");
-  const all = (c.subtasks || []).filter(s => s.claude && !s.working).length > 1
-    ? `<div class="row"><button class="btn" data-doall="${id}"${off}>Claude: do all</button><span class="status">One at a time, in order</span></div>` : "";
-  const order = ["needs-spec", "needs-breakdown", "ready"], back = byId[t.id]?.parentId ? null : order[order.indexOf(c.stage) - 1];
+  const k = cards[t.id], c = cardOf(t.id), id = esc(t.id);
+  if (k.error) return `<div class="coach"><p class="status bad">${esc(k.error)}</p><button class="ghost" data-recard="${id}">Try again</button></div>`;
+  if (k.idle) return `<div class="coach"><button class="btn" data-recard="${id}">Next step with Claude</button></div>`;
+  if (!c) return k.peeking ? "" : `<div class="coach"><p class="status">Claude is reading it…</p></div>`;
+  warm(t.id);
+  const d = k.deck, back = d.cards[d.at - 1], on = d.cards[d.at + 1], off = k.starting ? " disabled" : "";
+  const why = (c.why ? `<p class="why"><b>${c.stage !== "needs-spec" ? c.stage === "ready" ? "Why it’s ready" : "Why these steps"
+      : c.options?.[c.pick] ? `Why “${esc(c.options[c.pick])}”` : "Why"}:</b> ${esc(c.why)}</p>` : "");
+  const more = `<button class="ghost" data-again${k.asking ? " disabled" : ""}>${k.asking ? "Claude is thinking…" : c.blank ? "Ask Claude for suggestions" : "New suggestions"}</button>`;
   let body = "";
-  if (c.stage === "needs-spec") body = `<div class="opts">${(c.options || []).map((o, i) =>
-      `<button class="chip${i === c.pick ? " pick" : ""}" data-ans="${i}"${off}>${esc(o)}</button>`).join("")}</div>
-    <div class="row ask"><textarea id="own-${id}" rows="1" placeholder="Or say it your way" aria-label="Your own answer">${esc(c.own || "")}</textarea><button class="btn" data-own${off}>Send</button></div>
-    <div class="row"><button class="ghost" data-skip="needs-breakdown"${off}>Clear enough: break it down</button><button class="ghost" data-skip="ready"${off}>Just do it</button></div>`;
-  else if (c.stage === "needs-breakdown") body = per + (c.propose || []).map((s, i) => `<div class="ps">
-      <input type="checkbox" data-keep="${i}" ${(s.keep ?? !c.subtasks?.length) ? "checked" : ""} aria-label="Add this one">
-      <textarea data-title="${i}" rows="1" placeholder="Add a subtask" aria-label="Subtask">${esc(s.title)}</textarea>
-      <button class="chip" data-who="${i}" aria-pressed="${!!s.claude}">${s.claude ? "Claude" : "Mine"}</button></div>`).join("")
-    + `<div class="row"><button class="btn" data-add${off}>Add subtasks</button><button class="ghost" data-skip="ready"${off}>${c.subtasks?.length ? "No more" : "No subtasks"}</button></div>`;
-  else body = per + all + (c.do ? `<div class="row"><button class="btn" data-do="${id}"${off}>Do it</button><span class="status">Claude does it in the task's thread</span></div>` : "");
+  if (c.loading) body = `<p class="status">Claude is reading it…</p>`;
+  else if (c.stage === "needs-spec") body = `<div class="opts">${(c.options || []).map((o, i) =>
+      `<button class="chip${o === c.took ? " took" : i === c.pick ? " pick" : ""}" data-ans="${i}">${esc(o)}</button>`).join("")}</div>${why}
+    <div class="row ask"><textarea id="own-${id}" rows="1" maxlength="1000" placeholder="Or say it your way" aria-label="Your own answer">${esc(c.own || "")}</textarea><button class="btn" data-own>Send</button></div>
+    <div class="row">${more}<button class="ghost" data-skip="@needs-breakdown">Clear enough: break it down</button><button class="ghost" data-skip="@ready">Just do it</button></div>`;
+  else if (c.stage === "needs-breakdown") {
+    const made = c.rows.some(r => r.id && !r.gone), drop = c.rows.filter(r => r.id && !r.gone && !r.working && !r.keep).length;
+    body = c.rows.map(rowHtml).join("") + why
+      + (drop ? `<p class="why">Saving moves the ${drop === 1 ? "one" : drop} you unticked to Won’t do in TickTick.</p>` : "")
+      + `<div class="row"><button class="btn" data-add>${made ? "Save subtasks" : "Add subtasks"}</button>${more}${made || on ? "" : `<button class="ghost" data-skip="@ready">No subtasks</button>`}</div>`;
+  } else {
+    const subs = c.subtasks || [], mine = s => s.claude && !s.working;
+    body = subs.map((s, i) => `<div class="ps"><span>${esc(s.title)}</span>${s.working ? `<span class="status">Claude is on this</span>`
+        : `${s.claude ? `<button class="chip" data-do="${esc(s.id)}"${s.id ? off : " disabled"}>Do it</button>` : ""}<button class="chip" data-sub="${i}" aria-pressed="${!!s.claude}" title="Tap to switch who does it"${s.id ? off : " disabled"}>${s.claude ? "Claude" : "Mine"}</button>`}</div>`).join("") + why
+      + (subs.filter(mine).length > 1 ? `<div class="row"><button class="btn" data-doall="${id}"${subs.every(s => s.id) ? off : " disabled"}>Claude: do all</button><span class="status">One at a time, in order</span></div>` : "")
+      + (c.do && !subs.length ? `<div class="row"><button class="btn" data-do="${id}"${off}>Do it</button><span class="status">Claude does it in the task's thread</span></div>` : "");
+  }
   return `<div class="coach" data-coach="${id}"><p class="q"><small>${STAGE[c.stage] || "Next"}</small>${esc(c.question)}</p>${body}
-    <div class="foot">${c.saving ? `<span class="status">Saving…</span>` : ""}${back ? `<button class="ghost" data-skip="${back}"${off}>Back to ${back === "needs-spec" ? "spec" : "breakdown"}</button>` : ""}<span class="sp"></span>${going ? `<button class="ghost" data-next>Skip</button>` : ""}<button class="ghost" data-later>Not now</button></div></div>`;
+    <div class="foot">${back ? `<button class="ghost" data-move="-1">Back to ${nameOf(back)}</button>` : ""}${on ? `<button class="ghost" data-move="1">On to ${nameOf(on)}</button>` : ""}<span class="sp"></span>${k.starting ? `<span class="status">Starting…</span>` : ""}${going ? `<button class="ghost" data-next>Skip</button>` : ""}<button class="ghost" data-later>Not now</button></div></div>`;
+}
+function setDeck(id, deck) {  // the server's cards replace ours, except what they've typed since
+  const k = cards[id] ||= {}, mine = k.dirty && k.deck?.cards.find(c => c.cid === k.dirty);
+  for (const c of deck.cards) {
+    if (mine && c.cid === mine.cid) {
+      if ("own" in mine) c.own = mine.own;
+      const ours = Object.fromEntries((mine.rows || []).map(r => [r.rid, r])), has = new Set((c.rows || []).map(r => r.rid));
+      c.rows &&= c.rows.map(r => ours[r.rid] ? {...r, title: ours[r.rid].title, claude: ours[r.rid].claude, keep: ours[r.rid].keep} : r)
+        .concat(mine.rows.filter(r => r.mine && r.title.trim() && !has.has(r.rid)));
+    }
+    if (c.rows) c.rows.push(newRow());  // room for their own
+  }
+  Object.assign(k, {deck, idle: false, loading: false, peeking: false, error: null});
+  setStage(id);
+}
+function setStage(id) {  // the badge in the list, and #stage in search
+  const s = cardOf(id)?.stage, t = byId[id]; if (!s || t?.parentId) return;
+  stages[id] = s; if (t) t.tags = [...(t.tags || []).filter(x => !STAGE[x]), s];
 }
 async function getCard(id, again, peek) {
-  if (cards[id] && !again && !cards[id].error && !(cards[id].idle && !peek)) return;
-  cards[id] = peek ? {peeking: true} : {loading: true};
+  const k = cards[id];
+  if (k && (k.sending || k.dirty || !again && !k.error && !(k.idle && !peek))) return;
+  if (!k?.deck) cards[id] = peek ? {peeking: true} : {loading: true};
+  const now = cards[id];
   try {
-    const c = (await api(`api/coach/card?id=${id}${peek ? "&peek=1" : ""}`)).card;
-    if (!c) { cards[id] = {idle: true}; if (openId === id) render(); return; }
-    if (c.stage === "needs-breakdown") c.propose = [...c.propose, {title: "", claude: false}];  // room for their own
-    cards[id] = c; stages[id] = c.stage;
-  } catch (e) { cards[id] = {error: `No card: ${e.message}`}; }
-  if (openId === id) render();
+    const deck = (await api(`api/coach/deck?id=${id}${peek ? "&peek=1" : ""}`)).deck;
+    if (now.sending || now.dirty) return;  // they've moved on since
+    if (deck) setDeck(id, deck); else cards[id] = {idle: true};
+  } catch (e) { if (!now.deck) cards[id] = {error: `No card: ${e.message}`}; }
+  if (cards[id].idle && going && openId === id) getCard(id);
+  if (openId === id) calm();
 }
-async function answer(id, body, what) {  // their tap: the only time the task changes
-  const t = byId[id], c = cards[id]; if (!t || !c || c.saving) return;
-  cards[id] = {...c, saving: true};
-  if (going) next(); else render();  // Go through moves on straight away; this one saves meanwhile
-  try {
-    const r = await api("api/coach", {id, etag: c.etag, ...body}, `Tasks · ${what}: ${t.title}`);
-    if (r.task) put(r.task);
-    if (r.card) { if (r.card.stage === "needs-breakdown") r.card.propose.push({title: "", claude: false}); cards[id] = r.card; stages[id] = r.card.stage; }
-    if (r.made) { unfolded.add(id); load(); }
-  } catch (e) {
-    cards[id] = {...c, saving: false}; flash = `<span class="late">Not saved (${esc(t.title)}): ${esc(e.message)}</span>`;
-    if (e.status === 409 && e.task) { put(e.task); getCard(id, true); }  // changed in TickTick (often just triage's label): a fresh card
+function ahead(id, cid, key) {  // the cards after an answer: known, or undefined while Claude writes them
+  const k = cards[id], all = k.next ||= {}, at = `${cid} ${key}`;
+  if (!all[at]) {
+    const n = all[at] = {};
+    api(`api/coach/next?id=${id}&cid=${encodeURIComponent(cid)}&key=${encodeURIComponent(key)}`).then(r => {
+      n.cards = r.cards.map(c => c.rows ? {...c, rows: [...c.rows, newRow()]} : c);
+      const d = k.deck, i = d.cards.findIndex(c => c.wait === at);
+      if (i > 0) { d.cards.splice(i, 1, ...structuredClone(n.cards)); if (d.at === i) setStage(id); if (openId === id) calm(); }
+    }).catch(() => { n.failed = true; });  // the tap itself asks again, and says why if that fails too
   }
-  render();
+  return all[at].cards;
 }
-async function assign(id, i) {  // switch who does a subtask: Claude or them
-  const c = cards[id], s = c.subtasks[i];
-  s.claude = !s.claude; render();
-  try {
-    const r = await api("api/coach", {id, etag: c.etag, act: "assign", sub: s.id, claude: s.claude}, `Tasks · ${s.claude ? "Claude" : "Mine"}: ${s.title}`);
-    if (r.queued) flash = `<span class="late">Not switched yet (${esc(s.title)}): no connection. It's sent when you're back online.</span>`;
-    if (r.task) { put(r.task); getCard(id, true); }  // the card as TickTick has it now, count included
-  } catch (e) { s.claude = !s.claude; flash = `<span class="late">Not switched (${esc(s.title)}): ${esc(e.message)}</span>`; }
+function warm(id) {  // while they read a question, Claude writes what follows each answer
+  const k = cards[id], c = cardOf(id);
+  if (k.sending || k.asking || c.stage !== "needs-spec" || c.took) return;
+  [c.options?.[c.pick], ...(c.options || []), "@ready"].filter(Boolean).forEach(key => ahead(id, c.cid, key));
+}
+// One request at a time per task, in the order they tapped. If one fails, the ones behind it are dropped with it.
+function send(id, body, what, {ok, fail}) {
+  const k = cards[id], run = k.run ||= {}; k.sending = (k.sending || 0) + 1;
+  return k.queue = (k.queue || Promise.resolve()).then(async () => {
+    try {
+      if (run !== k.run) return;
+      const r = await api("api/coach", {id, ...body}, `Tasks · ${what}: ${byId[id]?.title || ""}`);
+      ok(r, k.sending === 1);
+    } catch (e) { k.run = {}; fail(e); }
+    finally { k.sending--; calm(); }
+  });
+}
+const draftOf = k => { const c = k.deck.cards.find(c => c.cid === k.dirty); return c && {cid: c.cid, ...(c.rows ? {rows: structuredClone(c.rows)} : {own: c.own || ""})}; };
+function typed(id, c) {  // keep what they typed or ticked, for when they come back
+  const k = cards[id]; k.dirty = c.cid; clearTimeout(k.timer);
+  k.timer = setTimeout(() => {
+    if (!k.dirty) return;
+    const draft = draftOf(k); k.dirty = null;
+    if (draft) send(id, {draft}, "Draft", {ok() {}, fail() { k.dirty ||= draft.cid; }});
+  }, 1000);
+}
+function act(id, body, what, change, done) {
+  const k = cards[id], was = structuredClone(k.deck), from = cardOf(id).cid, draft = k.dirty && draftOf(k), name = byId[id]?.title || "";
+  if (draft) body.draft = draft;
+  k.dirty = null; flash = ""; change(k.deck); setStage(id);
+  send(id, body, what, {
+    ok(r, last) {
+      if (r.task && last) put(r.task);
+      if (r.deck && last) setDeck(id, r.deck);
+      done?.();
+    },
+    fail(e) {
+      k.deck = was; k.dirty ||= draft && draft.cid; k.asking = false; setStage(id);
+      flash = `<span class="late">Not saved (${esc(name)}): ${esc(e.message)}</span>`;
+      if (e.status === 409) { if (e.task) put(e.task); k.dirty = null; setTimeout(() => getCard(id, true, true)); }  // replaced or finished elsewhere
+    }});
   render();
+  const box = cardOf(id).cid !== from && $(".coach");
+  if (box && box.getBoundingClientRect().top < 0) box.scrollIntoView();  // a new card starts at its question
+}
+function step(id, key, what) {  // an answer, or a skip ("@ready")
+  const k = cards[id], c = cardOf(id), at = `${c.cid} ${key}`;
+  act(id, {act: "step", cid: c.cid, key}, what, d => {
+    const rest = d.cards.slice(d.at + 1);
+    if (c.took !== key || !rest.length) {
+      k.next ||= {};
+      if (c.took && rest.length && !rest[0].loading) k.next[`${c.cid} ${c.took}`] = {cards: rest};
+      if (k.next[at]?.failed) delete k.next[at];
+      const tail = k.sending ? k.next[at]?.cards : ahead(id, c.cid, key);
+      d.cards.splice(d.at + 1, Infinity, ...(tail ? structuredClone(tail) : [{cid: "wait", wait: at, loading: true, question: ""}]));
+      c.took = key;
+    }
+    d.at++;
+  });
+  if (going) next();  // Go through moves on straight away
+}
+function move(id, by) {
+  const d = cards[id].deck, c = cardOf(id), to = d.cards[d.at + by];
+  if (to.loading) step(id, c.took, "On"); else act(id, {act: "move", cid: to.cid}, by < 0 ? "Back" : "On", d => { d.at += by; });
+}
+function saveRows(id) {
+  const c = cardOf(id), kept = c.rows.filter(r => !r.gone && r.keep && r.title.trim());
+  if (!kept.length && !c.rows.some(r => r.id && !r.gone)) { flash = "Tick at least one."; render(); return; }
+  act(id, {act: "breakdown", cid: c.cid, rows: structuredClone(c.rows)}, "Subtasks", d => {
+    for (const r of c.rows) if (!r.keep && !r.gone) delete r.id;
+    c.took = "@ready";
+    if (NAMES[d.cards.at(-1).stage]) d.cards.push({cid: "ready", stage: "ready", question: "Ready to do.", do: true});
+    d.at = d.cards.length - 1;
+    const r = d.cards[d.at]; r.subtasks = kept.map(({id, title, claude, working}) => ({id, title: title.trim(), claude, working}));
+    if (kept.length) Object.assign(r, {do: false, why: "", question: count(kept)});
+  }, () => { unfolded.add(id); setTimeout(load); });
+  if (going) next();
+}
+function suggest(id) {  // the only thing that makes different ones
+  const k = cards[id], c = cardOf(id);
+  act(id, {act: "again", cid: c.cid}, "New suggestions", () => { k.asking = true; }, () => { k.asking = false; });
+}
+function assign(id, i) {  // switch who does a subtask: Claude or them
+  const s = cardOf(id).subtasks[i];
+  act(id, {act: "assign", sub: s.id, claude: !s.claude}, `${s.claude ? "Mine" : "Claude"}: ${s.title}`,
+    d => { s.claude = !s.claude; const c = d.cards[d.at]; if (c.subtasks.length && c.cid !== "sub") c.question = count(c.subtasks); });
 }
 async function doIt(target, every) {
-  const parent = byId[target]?.parentId || target, c = cards[parent] || cards[target];
-  if (c) c.saving = true;
+  const parent = byId[target]?.parentId || target, k = cards[parent]?.deck ? cards[parent] : cards[target];
+  if (k) k.starting = true;
   if (going) next(); else render();
   try {
+    await k?.queue;
     await api("api/coach", {id: target, act: every ? "doall" : "do"}, every ? "Tasks · Do all" : "Tasks · Do it");
     delete cards[parent]; delete cards[target]; stages[parent] = "claude-working";
     flash = `Claude's on ${every ? "all of its subtasks" : "it"}: ${esc(byId[target]?.title || "")}. It reports in the task's thread.`;
     chats = (await api("api/tt/chats")).chats || chats;
     load();
-  } catch (e) { if (c) c.saving = false; flash = `<span class="late">Didn't start: ${esc(e.message)}</span>`; }
+  } catch (e) { if (k) k.starting = false; flash = `<span class="late">Didn't start: ${esc(e.message)}</span>`; }
   render();
 }
 function goList() {  // Today / Next, top-level tasks in the order shown, minus Not now and Claude's
@@ -421,8 +545,14 @@ function footer(t, tt) {  // finish it, or open it in TickTick
   return `<div class="foot" data-task="${esc(t.id)}">${fin}<span class="sp"></span>${tt}</div>`;
 }
 
+function rename(id) {
+  const name = editing.name.replace(/\s+/g, " ").trim(), t = byId[id] || linked;
+  if (name && name !== t.title) change(id, {title: name}, "Renamed"); else { editing = null; render(); }
+}
 async function change(id, fields, msg) {
   const t = byId[id] || linked; if (!t || busy) return;
+  const was = t.title;
+  if (fields.title) { t.title = fields.title; editing = null; }  // shown straight away
   busy = true; render();
   const st = $(`#ed-${id}`); if (st) { st.className = "status"; st.textContent = "Saving…"; }
   try {
@@ -442,6 +572,8 @@ async function change(id, fields, msg) {
     pick = null;
   } catch (e) {
     flash = `<span class="late">Not saved. ${esc(e.message)}</span>`;
+    if (fields.title) { t.title = was; editing = {id, name: fields.title}; }
+    if (e.task) put(e.task);
   }
   busy = false; render();
 }
@@ -452,7 +584,18 @@ function put(task) {  // the server's copy of a task replaces ours
   if (linked && linked.id === task.id) linked = {...task, closed: !!task.status};
 }
 
+// A redraw that isn't from their tap waits until they stop typing, so it never takes the keyboard away.
+let waiting = false;
+const typingIn = () => document.activeElement?.tagName === "TEXTAREA" && $("#out").contains(document.activeElement);
+function calm() { if (typingIn()) waiting = true; else render(); }
+document.addEventListener("focusout", () => setTimeout(() => { if (waiting) calm(); }, 400));  // after the tap that took the focus
 function render() {
+  const note = openId && $(`#note-${openId}`)?.value;
+  draw(); waiting = false;
+  if (missed && !midway()) { missed = false; load(); }
+  if (note && $(`#note-${openId}`)) $(`#note-${openId}`).value = note;
+}
+function draw() {
   for (const b of document.querySelectorAll("[data-view]")) b.setAttribute("aria-pressed", String(b.dataset.view === view && !$("#q").value.trim()));
   const q = $("#q").value.trim(), shown = going ? [byId[going.ids[going.i]]].filter(Boolean) : visible(), n = shown.filter(t => !t.header).length;
   const gobar = going ? `<div class="gobar"><p class="msg">${going.i + 1} of ${going.ids.length}</p><button class="ghost" data-stop>Stop</button></div>`
@@ -474,7 +617,7 @@ function render() {
       <div class="head">${t.closed || !t.etag ? `<span class="chk"><span class="p p${t.priority || 0}"></span></span>`
         : `<button class="chk" data-check="${esc(t.id)}" aria-label="Complete: ${esc(t.title)}"${busy ? " disabled" : ""}><span class="p p${t.priority || 0}"></span></button>`}
         <button aria-expanded="${openId === t.id}" data-toggle="${esc(t.id)}"><span class="ti">${esc(t.title)}<span class="meta">${meta}</span></span>${c ? `<span class="dot" title="Has a thread">${I.chat}</span>` : ""}</button>${fold}</div>
-      <div class="body">${openId === t.id ? coach(t) + notes(t) : ""}
+      <div class="body">${openId === t.id ? naming(t) + coach(t) + notes(t) : ""}
         ${openId === t.id ? controls(t) : ""}
         <div class="act">${action(t)}</div>${openId === t.id ? footer(t, tt) : ""}</div></div>`;
   }).join("");
@@ -486,11 +629,13 @@ function apply(r, c, s) {
   all = (r.tasks || []).map(t => ({...t, tags: stageOf(t) && !(t.tags || []).includes(stageOf(t)) ? [...(t.tags || []), stageOf(t)] : t.tags,
     day: dueDay(t), modified: stamp(t.modifiedTime), created: stamp(t.createdTime)})); byId = Object.fromEntries(all.map(t => [t.id, t])); chats = c.chats || {};
 }
+let missed = false;  // a load came in midway: render() loads again once they're done
+const midway = () => editing || busy || Object.values(cards).some(k => k.sending);
 async function load(fresh) {
   try {
     const [r, c, s] = await Promise.all([api("api/tt/all" + (fresh ? "?fresh=1" : "")), api("api/tt/chats"), api("api/coach/stages").catch(() => ({}))]);
-    if (editing || busy) return;  // never yank the page from under them; the next load catches up
-    apply(r, c, s); render();
+    if (midway()) { missed = true; return; }  // never yank the page from under them, nor put back what's on its way
+    apply(r, c, s); calm();
     store.set("tc-last", JSON.stringify({r, c, s}));
     if (r.error) $("#out").insertAdjacentHTML("afterbegin", `<p class="msg bad">Showing an older copy: ${esc(r.error)}</p>`);
   } catch (e) {
@@ -548,6 +693,7 @@ document.addEventListener("contextmenu", e => {
 });
 const closeMenu = () => $("#menu")?.remove();
 document.addEventListener("keydown", e => { if (e.key === "Escape") closeMenu();
+  if (e.key === "Enter" && e.target.id?.startsWith("name-")) { e.preventDefault(); rename(editing.id); }
   if (e.key === "Enter" && e.target.dataset?.title !== undefined) { e.preventDefault(); e.target.blur(); } });  // a subtask wraps to show it all, but stays one line
 addEventListener("scroll", closeMenu, true);
 document.addEventListener("click", e => {
@@ -559,12 +705,18 @@ document.addEventListener("click", e => {
   const fo = e.target.closest("[data-fold]");
   if (fo) { const id = fo.dataset.fold; unfolded.has(id) ? unfolded.delete(id) : unfolded.add(id); render(); return; }
   const tog = e.target.closest("[data-toggle]");
-  if (tog) { openId = openId === tog.dataset.toggle ? null : tog.dataset.toggle; flash = ""; pick = null; render(); return; }
+  if (tog) { openId = openId === tog.dataset.toggle ? null : tog.dataset.toggle; flash = ""; pick = null;
+    if (cards[openId]?.deck) getCard(openId, true, true);  // shown as it was, then caught up with TickTick
+    render(); return; }
   if (coachClick(e)) return;
   const pk = e.target.closest("[data-pick]");
   if (pk) { pick = pick === pk.dataset.pick ? null : pk.dataset.pick; render(); return; }
   const ed = e.target.closest("[data-edit]");
-  if (ed) { const t = byId[ed.dataset.edit] || linked; editing = {id: t.id, text: t.content || ""}; render(); $(`#edit-${t.id}`)?.focus(); return; }
+  if (ed) { const t = byId[ed.dataset.edit] || linked; const name = "name" in ed.dataset;
+    editing = name ? {id: t.id, name: t.title} : {id: t.id, text: t.content || ""}; render();
+    const box = $(`#${name ? "name" : "edit"}-${t.id}`); box?.focus(); if (name) box?.setSelectionRange(t.title.length, t.title.length); return; }
+  const sn = e.target.closest("[data-savename]");
+  if (sn) { rename(sn.dataset.savename); return; }
   if (e.target.closest("[data-unedit]")) { editing = null; render(); return; }
   const sv = e.target.closest("[data-save]");
   if (sv) { change(sv.dataset.save, {content: editing.text}, "Saved"); return; }
@@ -591,16 +743,15 @@ function coachClick(e) {  // the coach card's buttons, and Go through
   const re = e.target.closest("[data-recard]");
   if (re) { getCard(re.dataset.recard, true); render(); return true; }
   if (!box || !b || b.disabled) return false;
-  const id = box.dataset.coach, c = cards[id];
-  if (b.dataset.ans !== undefined) answer(id, {act: "spec", text: c.options[+b.dataset.ans]}, "Spec");
-  else if (b.dataset.own !== undefined) { const v = (c.own || "").trim(); if (v) answer(id, {act: "spec", text: v}, "Spec"); else $(`#own-${id}`)?.focus(); }
-  else if (b.dataset.skip) answer(id, {act: "skip", stage: b.dataset.skip}, STAGE[b.dataset.skip]);
+  const id = box.dataset.coach, c = cardOf(id);
+  if (b.dataset.ans !== undefined) step(id, c.options[+b.dataset.ans], "Spec");
+  else if (b.dataset.own !== undefined) { const v = (c.own || "").trim(); if (v) step(id, v, "Spec"); else $(`#own-${id}`)?.focus(); }
+  else if (b.dataset.skip) step(id, b.dataset.skip, STAGE[b.dataset.skip.slice(1)]);
+  else if (b.dataset.move) move(id, +b.dataset.move);
+  else if (b.dataset.again !== undefined) suggest(id);
   else if (b.dataset.sub !== undefined) assign(id, +b.dataset.sub);
-  else if (b.dataset.who !== undefined) { const s = c.propose[+b.dataset.who]; s.claude = !s.claude; render(); }
-  else if (b.dataset.add !== undefined) {
-    const subtasks = c.propose.filter(s => (s.keep ?? !c.subtasks?.length) && s.title.trim()).map(s => ({title: s.title.trim(), claude: !!s.claude}));
-    if (subtasks.length) answer(id, {act: "breakdown", subtasks}, "Subtasks"); else flash = "Tick at least one.";
-  }
+  else if (b.dataset.who !== undefined) { const r = c.rows.find(r => r.rid === b.dataset.row); r.claude = !r.claude; typed(id, c); render(); }
+  else if (b.dataset.add !== undefined) saveRows(id);
   else if (b.dataset.do) doIt(b.dataset.do);
   else if (b.dataset.doall) doIt(b.dataset.doall, true);
   else if (b.dataset.next !== undefined) next();
@@ -617,10 +768,17 @@ document.addEventListener("error", e => {
 }, true);
 document.addEventListener("input", e => {
   if (editing && e.target.id === `edit-${editing.id}`) editing.text = e.target.value;
-  const c = cards[e.target.closest("[data-coach]")?.dataset.coach]; if (!c) return;  // coach edits survive re-renders
+  if (editing && e.target.id === `name-${editing.id}`) editing.name = e.target.value;
+  const id = e.target.closest("[data-coach]")?.dataset.coach, c = id && cardOf(id); if (!c) return;  // coach edits survive re-renders
   if (e.target.id.startsWith("own-")) c.own = e.target.value;
-  if (e.target.dataset.title !== undefined) Object.assign(c.propose[+e.target.dataset.title], {title: e.target.value.replace(/\n/g, " "), keep: true});
-  if (e.target.dataset.keep !== undefined) c.propose[+e.target.dataset.keep].keep = e.target.checked;
+  const r = c.rows?.find(r => r.rid === e.target.dataset.row);
+  if (r && e.target.dataset.title !== undefined) {
+    Object.assign(r, {title: e.target.value.replace(/\n/g, " "), keep: true, mine: true});
+    const box = e.target.closest(".ps"); box.querySelector("[data-keep]").checked = true;
+    if (r === c.rows.at(-1)) { c.rows.push(newRow()); box.insertAdjacentHTML("afterend", rowHtml(c.rows.at(-1))); }  // always one spare
+  }
+  typed(id, c);
+  if (r && e.target.dataset.keep !== undefined) { r.keep = e.target.checked; render(); }
 });
 document.addEventListener("change", e => {
   const box = e.target.closest("[data-task]");
