@@ -6,6 +6,8 @@ runs every Sunday at 09:00 and releases whatever is under Unreleased.
 
 ## Unreleased
 
+## 0.9.0 (2026-12-20): Week of 2026-12-20
+
 - **The app tells you when it can't reach the desktop.** A red banner at the top says so, and asks if Tailscale is on, instead of quietly showing the last saved copy with a bare "Failed to fetch". It goes once a request gets through; tap it, or come back to the app, to check again.
 - **Starting a thread from a task with long notes works.** It failed with "command too long" when the task's notes were big, like a pasted interview review.
 - **Tasks: you start the coach.** Opening a task just shows it. Claude makes a new card only when you tap **Next step with Claude** or use Go through; a task already broken down still shows its subtasks straight away. Tap **Mine** or **Claude** on a subtask to switch who does it.
