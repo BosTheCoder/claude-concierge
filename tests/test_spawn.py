@@ -217,6 +217,21 @@ def test_spawn_job_fails_loudly_when_the_window_died_on_startup(tmp_path):
     assert stored["status"] == "failed"
 
 
+def test_a_job_is_registered_and_its_thread_moved_before_the_wait_for_its_url(tmp_path):
+    """It works during that wait: with no title on file its first command opened a thread named "M0"."""
+    state, moved = tmp_path / "jobs.json", []
+
+    def poller(job_id):
+        assert registry.load(state)[job_id]["title"] == "Rent day"
+        assert moved == [job_id]
+        registry.upsert(job_id, state, status="waiting")  # the job reports during the wait
+        return "https://claude.ai/code/session_x"
+
+    job = spawn.spawn_job(title="Rent day", brief="b", cwd=TASKS, chat_id="1", state_path=state,
+                          tmux=FakeTmux(), poller=poller, opened=moved.append)
+    assert (job["status"], job["rc_url"]) == ("waiting", "https://claude.ai/code/session_x")
+
+
 def test_spawn_job_leaves_no_registry_entry_when_tmux_raises(tmp_path):
     state = tmp_path / "jobs.json"
     with pytest.raises(RuntimeError, match="tmux new-window failed"):

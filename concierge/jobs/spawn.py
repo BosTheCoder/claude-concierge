@@ -122,7 +122,9 @@ def spawn_job(
     state_path: Path | None = None,
     tmux=tmuxctl,
     poller=None,
+    opened=None,
 ) -> dict:
+    """`opened(job_id)` runs once the job is registered, before the wait for its Remote Control URL."""
     repo = str(resolve_cwd(cwd))
     session_id = str(uuid.uuid4())
 
@@ -139,18 +141,14 @@ def spawn_job(
         tmux.build_shell_command(repo, argv, job_env(job_id)),
     )
 
-    poller = poller or poll_for_rc_url
-    rc_url = poller(job_id)
-
-    # No URL can mean a slow start — or a window that died on the first line.
-    died = rc_url is None and job_id not in tmux.list_windows(config.TMUX_SESSION)
-
+    # Before the poll, which can take 20 seconds: the job is already working, and its first
+    # `concierge` command would find no title here and open an empty thread named "M0".
     registry.upsert(
         job_id,
         state_path,
         id=job_id,
         title=title,
-        status="failed" if died else "running",
+        status="running",
         chat_id=chat_id,
         root_message_id=root_message_id,
         cwd=repo,
@@ -159,10 +157,20 @@ def spawn_job(
         brief=brief,
         claude_session_id=session_id,
         ticktick_task_id=ticktick_task_id,
-        rc_url=rc_url,
+        rc_url=None,
         opened_at=datetime.now(timezone.utc).isoformat(timespec="seconds"),
     )
     registry.remember_chat(chat_id, state_path)
+    if opened:
+        opened(job_id)
+
+    poller = poller or poll_for_rc_url
+    rc_url = poller(job_id)
+
+    # No URL can mean a slow start — or a window that died on the first line.
+    died = rc_url is None and job_id not in tmux.list_windows(config.TMUX_SESSION)
+    # Only what the poll learned: the job may have set its own status meanwhile.
+    registry.upsert(job_id, state_path, rc_url=rc_url, **({"status": "failed"} if died else {}))
 
     if died:
         raise RuntimeError(

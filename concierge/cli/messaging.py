@@ -189,6 +189,15 @@ def respawn(job_id: str, *, state_path: Path | None = None, db=None) -> dict:
             f"cannot respawn {job_id}: no brief or cwd stored — spawn it fresh"
         )
 
+    from concierge.app import threads
+
+    db = db or threads.connect()
+
+    def move_threads(new_id: str) -> None:
+        # Before the new session's first command, or that opens a second thread.
+        db.execute("UPDATE threads SET job=?, pane=? WHERE job=? AND status='open'",
+                   (new_id, f"{config.TMUX_SESSION}:{new_id}", job_id))
+
     fresh = spawn_mod.spawn_job(
         title=job.get("title", job_id),
         brief=RESUME_PREFIX + brief,
@@ -197,13 +206,9 @@ def respawn(job_id: str, *, state_path: Path | None = None, db=None) -> dict:
         root_message_id=job.get("root_message_id"),
         task_folder=job.get("task_folder"),
         state_path=state_path,
+        opened=move_threads,
     )
     registry.upsert(job_id, state_path, status="respawned")
-    from concierge.app import threads
-
-    db = db or threads.connect()
-    db.execute("UPDATE threads SET job=?, pane=? WHERE job=? AND status='open'",
-               (fresh["id"], f"{config.TMUX_SESSION}:{fresh.get('tmux_window') or fresh['id']}", job_id))
     for t in db.execute("SELECT id FROM threads WHERE job=? AND status='open'", (fresh["id"],)).fetchall():
         threads.redeliver(db, t["id"])  # whatever of their the old window never got
     return fresh

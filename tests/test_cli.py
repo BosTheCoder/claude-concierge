@@ -279,6 +279,7 @@ def test_respawn_starts_a_fresh_job_from_the_stored_brief(tmp_path, monkeypatch)
     def fake_spawn(**kw):
         calls.append(kw)
         registry.upsert("B7", kw["state_path"], id="B7", status="running")
+        kw["opened"]("B7")
         return registry.load(kw["state_path"])["B7"]
 
     monkeypatch.setattr(messaging.spawn_mod, "spawn_job", fake_spawn)
