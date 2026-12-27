@@ -8,28 +8,36 @@
 //               the page is cleaned: the tab can go back to the job, and another press starts afresh
 //     code {"hosts"}, and wrong or moved from "code"
 //               half signed in: keep the tab locked until the code goes in (signin.py)
+//     each of those also has "log": what the page showed and which button was pressed, for logs/signin.jsonl
 //
 // What they typed is in this process's memory only, for 2 minutes at most (signin.py kills it). Nothing
-// printed carries it: every answer is a fixed word, because Playwright's errors can quote what was typed.
+// printed carries it: answers are fixed words, because Playwright's errors can quote what was typed, and the
+// log's page text has it blanked out (signin.py checks again before it writes anything).
 const say = o => { process.stdout.write(JSON.stringify(o) + "\n", () => process.exit(0)); return new Promise(() => {}); };
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
 // Runs in each frame of the page: the boxes and the button that goes with them.
 function scan() {
   const GOOD = /\b(sign|log)([ -]?| me )(in|on)\b|^(continue|next|submit|verify|confirm|proceed|enter|go)\b/i;
-  const BAD = /forgot|reset|create|join|register|sign ?up|google|facebook|apple|microsoft|amazon|paypal|passkey|\bqr\b|\bsso\b|guest|resend|another way|different|\blink\b|help|trouble|problem|\bnot\b/i;
+  const BAD = /forgot|reset|create|join|register|sign ?up|google|facebook|apple|microsoft|amazon|paypal|passkey|\bqr\b|\bsso\b|guest|resend|another way|different|\bback\b|\blink\b|help|trouble|problem|\bnot\b|\b(with|using|via) (?!(your |an? )?(e-?mail|password)|our)/i;
   const JOIN = /create|join|register|sign ?up/i;
   const deep = (root, out = []) => { for (const e of root.querySelectorAll("*")) { out.push(e); if (e.shadowRoot) deep(e.shadowRoot, out); } return out; };
-  const seen = e => {
+  const seen = (e, off) => {
     const r = e.getBoundingClientRect();
     return r.width > 1 && r.height > 1 && r.right > 0 && r.bottom + scrollY > 0 && r.left < Math.max(innerWidth, document.documentElement.scrollWidth)
-      && !e.disabled && !e.closest('[aria-hidden="true"]') && e.checkVisibility({opacityProperty: true, visibilityProperty: true});
+      && (off || !e.disabled) && !e.closest('[aria-hidden="true"]') && (e.checkVisibility({opacityProperty: true, visibilityProperty: true})
+        // Airbnb draws its own box over a see-through real one: it counts if a click there would land on it.
+        || (e.tagName === "INPUT" && r.width > 100 && r.height > 15 && e.checkVisibility({visibilityProperty: true}) && e.getRootNode().elementFromPoint(r.x + r.width / 2, r.y + r.height / 2) === e));
   };
   const all = deep(document), boxes = all.filter(e => e.tagName === "INPUT" && seen(e) && e.tabIndex >= 0);
   const words = e => [e.name, e.id, e.autocomplete, e.placeholder, e.getAttribute("aria-label"), ...[...(e.labels || [])].map(l => l.textContent)].join(" ");
-  const buttons = all.filter(e => e.matches('button, input[type=submit], [role=button]') && seen(e));
-  const label = b => (b.innerText || b.value || b.getAttribute("aria-label") || b.title || "").trim().replace(/\s+/g, " ");
+  const named = b => (b.getAttribute("aria-labelledby") || "").split(" ").map(id => id && b.getRootNode().getElementById?.(id)?.textContent || "").join(" ");
+  const label = b => (b.innerText || b.value || b.getAttribute("aria-label") || b.title || named(b)).trim().replace(/\s+/g, " ");
+  // Greyed-out ones count: many wake up once the boxes are filled.
+  const buttons = all.filter(e => e.matches('button, input[type=submit], [role=button]') && seen(e, true));
   const good = b => label(b).length < 40 && GOOD.test(label(b)) && !BAD.test(label(b));
+  // X's Continue is a plain box: one counts only when the page has no real button it could be.
+  if (!buttons.some(good)) buttons.push(...all.filter(e => e.tagName === "DIV" && seen(e) && /^(continue|next|(sign|log) ?in)$/i.test(label(e))).reverse());
   const inside = (e, root) => { for (let n = e; n; n = n.parentNode || n.host) if (n === root) return true; return false; };
   const buttonFor = e => {
     for (let n = e.form || e.parentNode || e.getRootNode().host; n; n = n === e.form ? null : n.parentNode || n.host) {
@@ -59,24 +67,33 @@ function scan() {
   if (box?.form?.getAttribute("action")) hosts.push(host(box.form.getAttribute("action")));
   if (button?.getAttribute("formaction")) hosts.push(host(button.getAttribute("formaction")));
   const joins = buttons.some(b => JOIN.test(label(b)));
+  const links = all.filter(e => e.matches("a, button, [role=button], [role=link]") && seen(e));
+  const enter = ["^(continue|(sign|log)[ -]?in) with (your )?e-?mail", "^(sign|log)[ -]?in\\b.{0,30}$", "^(my )?account$"].map(re => links.find(e => new RegExp(re, "i").test(label(e)) && !BAD.test(label(e)))).find(Boolean) || null;
   return {
-    pass, name, code, button, hosts: JSON.stringify([...new Set(hosts)]),
+    pass, name, code, button, enter, hosts: JSON.stringify([...new Set(hosts)]),
     facts: JSON.stringify({
       pass: !!pass, name: !!name, code: code.length, box: !!box,
       signup: pws.some(e => /new-password/.test(e.autocomplete)) || (!!pws.length && names) || (!!pass && !button && joins) || (names && joins && !pass),
-      joinOnly: joins && !box,
+      joinOnly: joins && !box, enter: !!enter && /mail/i.test(label(enter)) ? "email" : !!enter, pressed: button ? label(button).slice(0, 40) : null,
+      out: all.some(e => e.matches("a, button, [role=button], [role=menuitem], form") && /\b(log|sign)[ -_]?(out|off)\b/i.test([e.textContent.length < 40 ? e.textContent : "", e.getAttribute("href"), e.getAttribute("action"), e.getAttribute("aria-label")].join(" "))),
       social: buttons.concat(all.filter(e => e.tagName === "A" && seen(e))).some(b => /(with|using) (google|apple|facebook|microsoft)|passkey/i.test(label(b))),
       captcha: all.some(e => e.tagName === "IFRAME" && e.getBoundingClientRect().width > 150 && e.getBoundingClientRect().height > 50 && seen(e)
         && /recaptcha\/(api2|enterprise)\/bframe|hcaptcha\.com|arkoselabs|funcaptcha|challenges\.cloudflare|captcha-delivery/.test(e.src)),
-      text: (document.body?.innerText || "").slice(0, 20000),
+      // innerText leaves out web components, and HBO Max puts its errors in one
+      text: [document.body, ...all.filter(e => e.shadowRoot && seen(e)).flatMap(e => [...e.shadowRoot.children]).filter(e => !/^(STYLE|SCRIPT)$/.test(e.tagName))]
+        .map(e => e?.innerText || "").join("\n").slice(0, 20000),
     }),
   };
 }
 
 const WRONG = /incorrect|wrong (password|e-?mail|user|code)|invalid|(doesn.?t|does not|didn.?t|don.?t|do not) match|(isn.?t|not) (right|correct|valid)|(not|don.?t|didn.?t) recogni[sz]ed?|try again|expired/i;
-const NOBODY = /(couldn.?t|can.?t|cannot|could not|unable to) find|no account|not registered|(doesn.?t|does not) exist|(not|don.?t|didn.?t) recogni[sz]ed?|looks like you.?re new/i;
+const NOBODY = /(couldn.?t|can.?t|cannot|could not|unable to) (find|reach)|no account|not registered|(doesn.?t|does not) exist|(not|don.?t|didn.?t) recogni[sz]ed?|looks like you.?re new/i;
 const LOCKED = /too many (failed )?(attempts|tries|times|requests)|account (has been |is )?(temporarily )?(locked|suspended|disabled)/i;
 const APPROVE = /approve (this|the|your)? ?(sign|log|request|notification)|check your phone|(verify|confirm) (that )?it.?s you|(use|insert|verify with) (your )?(passkey|security key)|check your (e-?mail|inbox)|sent you (a|an) (e-?mail|link)/i;
+const HUMAN = /(prove|confirm|verify|make sure|check)( that)? (your humanity|you.?re (a |not a )?(real )?(human|person|robot)|you are (a )?human)|not a robot|just a moment/i;
+const REFUSED = /something went wrong|something is not right|try again (later|in a few)|can.?t (submit|process)|technical (issue|problem|difficult|glitch)|unusual (activity|traffic)/i;
+const COOKIES_NO = /^\s*(reject|decline|refuse)( all)?( (optional|additional|non-essential))?( cookies)?\s*$|^\s*(use |accept |allow )?(only )?(necessary|essential|required)( cookies)?( only)?\s*$/i;
+const COOKIES_YES = /^\s*(accept|allow|agree)( (to )?all)?( cookies)?\s*$|^\s*(i agree|got it|accept (&|and) (continue|close))\s*$/i;
 const BROKE = /something went wrong|an error occurred|access denied|service unavailable/i;
 
 async function main() {
@@ -96,20 +113,21 @@ async function main() {
 
   // Everything on the page now. The frame with a password box wins, then a code, then a username.
   async function look() {
-    let best = null, top = "insecure", text = "", captcha = false, joinOnly = false, social = false, signup = false;
+    let best = null, top = "insecure", text = "", captcha = false, joinOnly = false, social = false, signup = false, out = false, enter = null, reveal = false;
     try { const u = new URL(page.url()); if (u.protocol === "https:") top = u.host; } catch {}
     for (const frame of page.frames()) {
       if (/^chrome-extension:/.test(frame.url())) continue;  // Bitwarden's own frames: theirs
       const h = await Promise.race([frame.evaluateHandle(scan).catch(() => null), sleep(4000).then(() => null)]);
       if (!h) continue;
       const f = JSON.parse(await h.evaluate(o => o.facts).catch(() => '{"text":""}'));
-      text += "\n" + f.text; captcha ||= f.captcha; social ||= f.social; signup ||= f.signup;
+      text += "\n" + f.text; captcha ||= f.captcha; social ||= f.social; signup ||= f.signup; out ||= f.out;
+      if (f.enter && frame === page.mainFrame()) { enter = h; reveal = f.enter === "email"; }
       joinOnly ||= f.joinOnly && frame === page.mainFrame();
       const rank = f.pass ? 3 : f.code ? 2 : f.name ? 1 : 0;
       if (rank > (best?.rank ?? 0)) best = {rank, h, f};
     }
-    const s = {top, text, captcha, social, signup, joinOnly: joinOnly && !best, pass: null, name: null, code: [], button: null, hosts: [top]};
-    if (!best) return s;
+    const s = {top, text, captcha, social, signup, out, enter, reveal, pressed: best?.f.pressed, joinOnly: joinOnly && !best, pass: null, name: null, code: [], button: null, hosts: [top]};
+    if (!best) { s.captcha ||= text.length < 3000 && HUMAN.test(text) || /captcha/i.test(new URL(page.url()).pathname); return s; }
     const el = async k => (await best.h.getProperty(k)).asElement();
     s.pass = await el("pass"); s.name = await el("name"); s.button = await el("button");
     for (let i = 0; i < best.f.code; i++) s.code.push((await best.h.evaluateHandle((o, i) => o.code[i], i)).asElement());
@@ -128,13 +146,25 @@ async function main() {
   }
 
   if (job.mode === "look") {
-    const s = await waitBox(6000), step = s.pass || s.name ? "password" : s.code.length ? "code" : null;
+    let s = await waitBox(12000);
+    if (!boxes(s) && s.reveal) { await s.enter.evaluate(o => o.enter.click()).catch(() => {}); await sleep(1500); s = await waitBox(5000); }
+    const step = s.pass || s.name ? "password" : s.code.length ? "code" : null;
     const why = s.hosts.includes("insecure") && step ? "insecure" : step && s.signup ? "signup" : step && s.captcha ? "captcha"
       : step && !s.button && !s.code.length ? "nobutton" : !step ? (s.social ? "social" : s.captcha ? "captcha" : "nobox") : null;
     return say({state: "look", host: s.top, url: page.url(), hosts: s.hosts, step: why ? null : step, why});
   }
 
   const secrets = [job.username, job.password, job.code].filter(Boolean);
+  const log = [], began = Date.now();
+  // Blanked: what they typed, and anything shaped like an address, a phone number or a code.
+  const scrub = t => secrets.reduce((t, v) => t.replace(new RegExp(v.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "gi"), "[typed]"), t)
+    .replace(/\S+@\S+/g, "[email]").replace(/\+?\d[\d\s-]{3,}\d/g, "[number]");
+  const note = (did, s) => {
+    let at = page.url();
+    try { const u = new URL(at); at = u.host + u.pathname; } catch {}
+    const shows = s && ["pass", "name", "signup", "joinOnly", "social", "captcha", "out"].filter(k => s[k]).concat(s.code?.length ? "code" : []);
+    log.push({ms: Date.now() - began, did, at: scrub(at), ...(s && {shows, button: scrub(s.pressed || ""), text: scrub(s.text || "").replace(/\s+/g, " ").trim().slice(0, 500)})});
+  };
   let nav = null;  // the last page load after we typed
   page.on("request", r => { try { if (r.isNavigationRequest() && r.frame() === page.mainFrame()) nav = r.method(); } catch {} });
 
@@ -143,11 +173,41 @@ async function main() {
   async function put(el, value, allowed) {
     const h = await el.evaluate(e => e.ownerDocument.location.protocol === "https:" ? e.ownerDocument.location.host : "insecure");
     if (!fits([h], allowed)) throw new Error();
-    await el.fill(value, {timeout: 8000});
+    // Real keys: some sites (ASOS) refuse a sign-in whose boxes were filled without any.
+    await el.fill("", {timeout: 8000});
+    await el.click({position: {x: 12, y: 8}, timeout: 2000}).catch(() => {});
+    await el.type(value, {delay: 35, timeout: 15000});
+    if (await el.evaluate((e, v) => e.value !== v, value).catch(() => false)) await el.fill(value, {timeout: 8000});
+    await sleep(400);
   }
   async function press(b) {
-    await b.evaluate(e => e.ownerDocument.activeElement?.blur());  // closes Bitwarden's own menu
-    await b.click({timeout: 5000}).catch(() => b.evaluate(e => { if (e.isConnected) e.click(); }).catch(() => {}));
+    // X draws a new button once the box has something in it, and the old one goes nowhere.
+    if (!await b.evaluate(e => e.isConnected).catch(() => false)) b = (await safeLook()).button || b;
+    note("pressed", {pressed: await b.evaluate(e => (e.innerText || e.value || e.getAttribute("aria-label") || "").trim().slice(0, 40))});
+    // Bitwarden's own menu can sit over the button. Blurring closes it, but only when it's in the way: ASOS refused
+    // most sign-ins where the page saw a blur no person made.
+    await b.click({timeout: 2500})
+      .catch(async () => { await b.evaluate(e => e.ownerDocument.activeElement?.blur()); await b.click({timeout: 4000}); })
+      .catch(() => b.evaluate(e => { if (e.isConnected) e.click(); }).catch(() => {}));
+  }
+  // A cookie notice over the button swallows the press (HBO Max). Turned down if it offers that, accepted if not.
+  async function uncover(b) {
+    const covered = () => b.evaluate(e => {
+      e.scrollIntoView({block: "center"});
+      const r = e.getBoundingClientRect(), top = e.getRootNode().elementFromPoint(r.x + r.width / 2, r.y + r.height / 2);
+      return !!top && !e.contains(top) && !top.contains(e);
+    }).catch(() => false);
+    for (const say of [COOKIES_NO, COOKIES_YES]) {
+      if (!await covered()) return;
+      for (const frame of page.frames()) {
+        const x = frame.getByRole("button", {name: say}).filter({visible: true}).first();
+        if (!await x.count().catch(() => 0)) continue;
+        note("cookie notice");
+        await x.click({timeout: 2000}).catch(() => {});
+        await sleep(1000);
+        break;
+      }
+    }
   }
   async function wipe() {
     for (const frame of page.frames())
@@ -176,12 +236,14 @@ async function main() {
   }
   // Anything but a clean page back to the job ends in "lost": signin.py then has the tab closed.
   async function end(state, extra = {}) {
+    if (state === "in") note("in");  // what a signed-in page says is theirs
+    else note([state, extra.why].filter(Boolean).join(" "), await safeLook());
     try {
       if (state === "in") await clean(!nav || nav === "POST" ? page.url() : null, secrets.filter(v => v !== job.username));
       else if (state === "stuck" || (state !== "code" && job.mode !== "code")) await clean(job.url, secrets);
       else await wipe();
-    } catch { return say({state: "stuck", why: "lost"}); }
-    return say({state, ...extra});
+    } catch { return say({state: "stuck", why: "lost", log}); }
+    return say({state, ...extra, log});
   }
   const stuck = why => end("stuck", {why});
 
@@ -196,11 +258,12 @@ async function main() {
       if (s.busy) { await sleep(500); continue; }
       const fresh = re => re.test(t) && (!re.test(before) || (nav && waited > 3000));
       if (fresh(LOCKED)) return ["stuck", "locked"];
+      if ((s.pass || s.name) && fresh(REFUSED) && !s.captcha) return ["stuck", "refused"];
       if (s.captcha && waited > 8000) return ["stuck", "captcha"];
       if (wasName) {
         if (s.signup || s.joinOnly) return ["unknown"];
         if (s.pass) return ["pass", s];
-        if (s.name && fresh(NOBODY)) return ["unknown"];
+        if (fresh(NOBODY)) return ["unknown"];
       }
       if (s.code.length && !s.pass && !wasCode) return ["code", s.hosts];
       if (wasCode ? s.code.length : s.pass || s.name) {
@@ -213,7 +276,7 @@ async function main() {
         url = page.url();
         if (quiet && Date.now() - quiet > 5000 && !s.captcha) {
           if (APPROVE.test(t) && t.length < 3000) return ["stuck", "approve"];
-          if (BROKE.test(t) && t.length < 1500) return ["stuck", "broke"];
+          if ((BROKE.test(t) || REFUSED.test(t)) && t.length < 1500) return ["stuck", "broke"];
           return wasName ? ["stuck", s.social ? "social" : "nomove"] : ["in"];
         }
       }
@@ -222,10 +285,44 @@ async function main() {
     return wasName ? ["stuck", "nomove"] : ["wrong"];
   }
 
+  // No boxes left isn't proof: a site that dropped the sign-in can land on its home page too. A way to sign
+  // out is; failing that, its sign-in page must no longer ask.
+  async function finish(state, x) {
+    if (state === "stuck") return stuck(x);
+    if (state === "in" && !(await safeLook()).out) {
+      const url = page.url(), typed = nav;
+      if (typed || url !== job.url) {
+        await page.goto(job.url, {waitUntil: "domcontentloaded", timeout: 15000}).catch(() => {});
+        const s = await waitBox(5000);
+        if ((s.pass || s.name) && !s.out) return stuck("unsure");
+        await page.goto(url, {waitUntil: "domcontentloaded", timeout: 15000}).catch(() => {});
+      }
+    }
+    return end(state, Array.isArray(x) ? {hosts: x, step: "code"} : {});
+  }
+
+  // The card's own page, loaded now. An old sign-in address often lands on the home page, so then its Sign in link.
+  async function open() {
+    await page.goto(job.url, {waitUntil: "domcontentloaded", timeout: 15000}).catch(() => {});
+    const path = u => { try { return new URL(u).pathname; } catch { return u; } };
+    let s = await waitBox(3000);
+    if (!boxes(s) && !s.signup && !s.captcha && !s.reveal && path(page.url()) === path(job.url)) s = await waitBox(9000);
+    note("opened", s);
+    if (boxes(s) || s.signup || s.captcha || s.out || !s.enter) return s;
+    await press((await s.enter.getProperty("enter")).asElement());
+    await sleep(1500);
+    s = await waitBox(10000);
+    note("followed its sign-in link", s);
+    return s;
+  }
+
   // A job may have moved the tab since the card went up; only the card's own site may be opened here.
   const start = new URL(job.url);
   if (start.protocol !== "https:") return say({state: "stuck", why: "insecure"});
-  let s = await waitBox(page.url() === "about:blank" ? 0 : 4000);
+  // A sign-in page goes stale in minutes (its hidden token or its place in the queue runs out) and still looks fine.
+  const age = page.url() === "about:blank" ? Infinity : await page.evaluate(() => Date.now() - performance.timeOrigin).catch(() => Infinity);
+  let s = job.mode === "code" || age < 120000 ? await waitBox(4000) : {code: []};
+  note(`page ${age === Infinity ? "new" : Math.round(age / 60000) + " min old"}`, s);
 
   try {
     if (job.mode === "code") {
@@ -238,16 +335,17 @@ async function main() {
       await sleep(1500);  // many sites send a full code by themselves
       const now = await safeLook();
       if (!now.busy && now.code.length && !nav) { if (!now.button) return stuck("nobutton"); await press(now.button); }
-      const [state, x] = await outcome(45000, {wasCode: true, before});
-      return state === "stuck" ? stuck(x) : end(state, Array.isArray(x) ? {hosts: x, step: "code"} : {});
+      return finish(...await outcome(45000, {wasCode: true, before}));
     }
 
-    if (s.signup || !(s.pass || s.name)) {
-      await page.goto(job.url, {waitUntil: "domcontentloaded", timeout: 15000}).catch(() => {});
-      s = await waitBox(12000);
-    }
+    if (s.signup || !(s.pass || s.name)) s = await open();
+    if (s.out && !boxes(s)) return end("in");  // already signed in: another job, or they did it in the browser
     if (s.signup) return end("unknown");
     if (!s.pass && !s.name) return stuck(s.captcha ? "captcha" : s.social ? "social" : "nobox");
+    await sleep(1000);  // a page that has only just drawn its boxes can redraw them empty
+    if (s.button) await uncover(s.button);
+    s = await look();
+    if (!s.pass && !s.name) return stuck("nobox");
     if (s.hosts.includes("insecure")) return stuck("insecure");
 
     if (!s.pass) {  // the username first, the password on the next page
@@ -258,8 +356,7 @@ async function main() {
       await put(s.name, job.username, allowed);
       await press(s.button);
       const [state, x] = await outcome(30000, {wasName: true, before});
-      if (state === "stuck") return stuck(x);
-      if (state !== "pass") return end(state, Array.isArray(x) ? {hosts: x, step: "code"} : {});
+      if (state !== "pass") return finish(state, x);
       await sleep(700);  // let it settle: some sites re-draw the box as it slides in
       s = await look();
       if (!s.pass) return stuck("nomove");
@@ -273,8 +370,7 @@ async function main() {
     await put(s.pass, job.password, job.hosts);
     nav = null;
     await press(s.button);
-    const [state, x] = await outcome(45000, {before});
-    return state === "stuck" ? stuck(x) : end(state, Array.isArray(x) ? {hosts: x, step: "code"} : {});
+    return finish(...await outcome(45000, {before}));
   } catch { return stuck("error"); }
 }
 

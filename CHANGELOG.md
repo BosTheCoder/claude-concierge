@@ -6,6 +6,7 @@ runs every Sunday at 09:00 and releases whatever is under Unreleased.
 
 ## Unreleased
 
+- Sign-in cards load the site's sign-in page afresh when you tap, work without the job's tab, handle many more real sites, and log every try (never what you typed).
 - No more empty threads named after a job's id ("M0", "T3") when a job is started or restarted.
 
 ## 0.9.0 (2026-12-20): Week of 2026-12-20

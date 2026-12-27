@@ -5,7 +5,11 @@ written to the database, a log, a file or anything a job is told: a job hears "s
 
 The lock is the shared browser's fence (cdp-proxy.mjs) taking the tab off the job: POST /lock answers once
 no job tool is on it, and the open connection is the lock. If this server dies with the tab locked, the
-connection drops and the fence closes the tab, so a half-typed page never goes back to a job.
+connection drops and the fence closes the tab, so a half-typed page never goes back to a job. When the job's
+tab is gone by the time they type, a tab of our own is used (Own): no job is ever let onto it.
+
+Every try leaves a line in logs/signin.jsonl: the site, what the page showed, which button was pressed, how it
+ended. Never what they typed: the filler blanks it, and `record` drops anything that still has it.
 """
 import http.client
 import json
@@ -15,20 +19,23 @@ import subprocess
 import threading
 import urllib.error
 import urllib.request
+from datetime import UTC, datetime
 from pathlib import Path
 
 from concierge.core import config
 
 FILLER = Path(__file__).with_name("signin.cjs")
 FILL_TIMEOUT = 115  # seconds: what they typed is in memory no longer than this
+LOG = Path(config.REPO) / "logs/signin.jsonl"
 HOLD = 600  # seconds a tab waits, locked, for the code; then it is closed
 IN_BROWSER = "I've signed in in the browser"
-HELD: dict[int, "Lock"] = {}  # code card id -> the lock on its half signed-in tab
+HELD: dict[int, "Lock | Own"] = {}  # code card id -> the lock on its half signed-in tab
 HELD_LOCK = threading.Lock()
 BUSY: set[str] = set()  # tabs being signed in to now: a second tap is refused
 
 WHY = {
     "lock": "I couldn't lock the tab away from Claude, so nothing was typed. Try again, or use the browser.",
+    "unsure": "The site took it without a word, but it's still asking for a sign-in. Try once more, or use the browser.",
     "browser": "The shared browser isn't answering.",
     "gone": "The tab is gone.",
     "lost": "Something went wrong on the page, so the tab was closed.",
@@ -41,6 +48,7 @@ WHY = {
     "approve": "The site wants you to approve this another way (your phone, your email or a passkey).",
     "locked": "The site says too many tries, or that the account is locked. Wait before trying again.",
     "signup": "This page is for making a new account, not signing in.",
+    "refused": "The site wouldn't take the sign-in: an error of its own, nothing about your details. Try later, or use the browser.",
     "broke": "The site showed an error after Sign in.",
     "error": "Something on the page got in the way, so I stopped.",
 }
@@ -89,6 +97,45 @@ class Lock:
             pass
         self.resp.close()
         self.conn.close()
+
+
+class Own:
+    """A tab we open ourselves, for a card whose job's tab is gone. Jobs only reach tabs they opened, so it needs
+    no lock, and it is closed however it ends: the job opens the site again and finds it signed in."""
+    # ponytail: if this server dies mid-try the tab stays open, out of jobs' reach, until the browser restarts
+
+    def __init__(self):
+        try:
+            req = urllib.request.Request(f"{config.SETTINGS.app.browser_cdp}/json/new?about:blank", method="PUT")
+            with urllib.request.urlopen(req, timeout=10) as r:
+                self.target = json.load(r)["id"]
+        except (OSError, ValueError, KeyError):
+            raise ValueError(WHY["browser"]) from None
+
+    def release(self) -> bool:
+        self.close()
+        return True
+
+    def close(self) -> None:
+        try:
+            urllib.request.urlopen(f"{config.SETTINGS.app.browser_cdp}/json/close/{self.target}", timeout=10).close()
+        except OSError:
+            pass
+
+
+def record(card: dict, res: dict, typed: dict, own: bool) -> None:
+    """This try, in logs/signin.jsonl. Takes the filler's log off `res`: it goes nowhere else."""
+    line = {"at": datetime.now(UTC).isoformat(timespec="seconds"), "site": card["site"], "step": card["step"], "own_tab": own,
+            "state": res.get("state"), "why": res.get("why"), "log": res.pop("log", None)}
+    said = json.dumps(line, ensure_ascii=False).lower()
+    if any(v.lower() in said or json.dumps(v, ensure_ascii=False)[1:-1].lower() in said for v in typed.values()):
+        line["log"] = "dropped: it had something they typed in it"
+    try:
+        LOG.parent.mkdir(exist_ok=True)
+        with LOG.open("a") as f:
+            f.write(json.dumps(line, ensure_ascii=False) + "\n")
+    except OSError:
+        pass  # never the reason a sign-in fails
 
 
 def _owned() -> dict:
@@ -188,7 +235,7 @@ def check(typed, step: str) -> dict:
     return out
 
 
-def attempt(msg_id: int, card: dict, typed: dict) -> tuple[dict, "Lock | None"]:
+def attempt(msg_id: int, card: dict, typed: dict) -> tuple[dict, "Lock | Own | None"]:
     """One try, the tab locked throughout. The outcome, and the lock if the tab is left half signed in
     (waiting for a code). Any other way out, the lock is off and the page is clean, or the tab is closed."""
     target, code = card["target"], card["step"] == "code"
@@ -200,11 +247,19 @@ def attempt(msg_id: int, card: dict, typed: dict) -> tuple[dict, "Lock | None"]:
     try:
         if code and not lock and card.get("held"):
             return {"state": "stuck", "why": "gone"}, None  # the hold ran out, or this server restarted
-        try:
-            lock = lock or Lock(fence(target), target)
-        except ValueError:
-            return {"state": "stuck", "why": "lock"}, None
-        res = fill("code" if code else "password", target, card["url"], card["hosts"], typed)
+        if not lock:
+            try:
+                lock = Lock(fence(target), target)
+            except ValueError:
+                if code:  # the code belongs to the page it was sent for
+                    return {"state": "stuck", "why": "lock"}, None
+                try:
+                    lock = Own()
+                except ValueError:
+                    return {"state": "stuck", "why": "browser"}, None
+        own = isinstance(lock, Own)
+        res = fill("code" if code else "password", lock.target, card["url"], card["hosts"], typed)
+        record(card, res, typed, own)
         state = res.get("state")
         if state == "code" or (code and state in ("wrong", "moved")):
             return res, lock
@@ -213,7 +268,7 @@ def attempt(msg_id: int, card: dict, typed: dict) -> tuple[dict, "Lock | None"]:
             return {"state": "stuck", "why": res.get("why") if res.get("why") in WHY else "lost"}, None
         if not lock.release():
             return ({"state": "in", "closed": True} if state == "in" else {"state": "stuck", "why": "lost"}), None
-        return res, None
+        return ({**res, "closed": True} if own and state == "in" else res), None
     except BaseException:
         if lock:
             lock.close()

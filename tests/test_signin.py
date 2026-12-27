@@ -110,6 +110,7 @@ def rig(monkeypatch, tmp_path):
     app = replace(config.SETTINGS.app, browser_cdp="http://127.0.0.1:1", playwright_core="/x", browser_state=str(tmp_path))
     monkeypatch.setattr(config, "SETTINGS", replace(config.SETTINGS, app=app))
     monkeypatch.setattr(signin, "tab", lambda part: {"id": "TAB", "url": "https://my.shop.test/login"})
+    monkeypatch.setattr(signin, "LOG", tmp_path / "logs/signin.jsonl")
     signin.HELD.clear()
     signin.BUSY.clear()
     db = threads.connect()
@@ -175,11 +176,57 @@ def test_a_sign_in_that_moves_gets_a_new_card_naming_the_new_site(rig):
     assert rig.filled[1][3] == ["login.other.test"]
 
 
-def test_no_lock_means_nothing_typed(rig):
+@pytest.fixture
+def browser(monkeypatch):
+    """The browser's own address for opening and closing tabs."""
+    calls = []
+
+    class H(http.server.BaseHTTPRequestHandler):
+        def log_message(self, *a):
+            pass
+
+        def do_PUT(self):
+            calls.append(self.path)
+            self.send_response(200)
+            self.end_headers()
+            self.wfile.write(b'{"id": "OURS"}')
+
+        do_GET = do_PUT
+    srv = http.server.ThreadingHTTPServer(("127.0.0.1", 0), H)
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    monkeypatch.setattr(config, "SETTINGS", replace(config.SETTINGS, app=replace(
+        config.SETTINGS.app, browser_cdp=f"http://127.0.0.1:{srv.server_address[1]}")))
+    yield calls
+    srv.shutdown()
+
+
+def test_when_the_jobs_tab_has_gone_we_use_one_of_our_own(rig, browser, monkeypatch):
+    row = rig.card()
+    monkeypatch.setattr(signin, "_owned", dict)
+    monkeypatch.setattr(signin, "fill", lambda mode, target, *a: rig.filled.append(target) or {"state": "in"})
+    assert rig.press(row)[1]["done"]
+    assert rig.filled == ["OURS"] and browser == ["/json/new?about:blank", "/json/close/OURS"]
+    assert "open the site again" in rig.told[0]
+
+
+def test_no_lock_and_no_tab_means_nothing_typed(rig):
     row = rig.card()
     rig.fence.refuse = True
-    assert "nothing was typed" in rig.press(row)[1]["problem"]
+    assert rig.press(row)[1]["problem"] == signin.WHY["browser"]
     assert not rig.filled and not rig.told
+
+
+def test_every_try_is_logged_without_what_they_typed(rig):
+    row = rig.card()
+    rig.answers = [{"state": "wrong", "log": [{"did": "wrong", "text": "Password incorrect"}]},
+                   {"state": "stuck", "why": "error", "log": [{"text": f"hello {USER.upper()}"}]}]
+    rig.press(row)
+    rig.press(row)
+    said = signin.LOG.read_text()
+    first, second = map(json.loads, said.splitlines())
+    assert (first["site"], first["state"], first["log"][0]["text"]) == ("my.shop.test", "wrong", "Password incorrect")
+    assert second["why"] == "error" and USER not in said.lower()
+    rig.clean()
 
 
 def test_an_old_browser_connection_is_told_before_there_is_a_card(rig, monkeypatch):

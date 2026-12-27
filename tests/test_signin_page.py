@@ -70,7 +70,7 @@ class Site(http.server.BaseHTTPRequestHandler):
         if route in ("/plain", "/iframe", "/shadow", "/noisy"):
             return self.out("", 303, location="/home") if ok else self.out(login(route, extra="Incorrect password"))
         if route == "/rendered":  # answers the POST with the page itself, as old sites do
-            return self.out(page("Welcome"))
+            return self.out(page("Welcome <a href=/logout>Log out</a>"))
         if route == "/echo":  # a careless site that writes the password back into its page
             return self.out(login("/echo", extra="Your details are incorrect", value="hunter2 &amp; &lt;secret&gt;"))
         if route == "/two":
@@ -80,6 +80,8 @@ class Site(http.server.BaseHTTPRequestHandler):
                                          '<input type=password autocomplete=new-password name=p><button>Create account</button></form>'))
                 return self.out(login("/two", user=False))
             return self.out("", 303, location="/home") if ok else self.out(login("/two", user=False, extra="That password is incorrect"))
+        if route in ("/flow", "/liar"):  # drops the sign-in without a word
+            return self.out("", 303, location="/front")
         if route == "/away":
             return self.out("", 303, location=f"{self.other}/plain")
         if route == "/code":
@@ -121,11 +123,41 @@ class Site(http.server.BaseHTTPRequestHandler):
             "/spa": page('<div id=r><input id=email type=email><input id=p type=password><div id=m></div><button id=b>Log in</button></div><script>'
                          'b.onclick=async()=>{const x=await fetch("/plain",{method:"POST",headers:{"content-type":"application/x-www-form-urlencoded"},'
                          'body:new URLSearchParams({email:email.value,p:p.value})});await new Promise(r=>setTimeout(r,900));'
-                         'if(x.url.endsWith("/home"))r.innerHTML="Hello";else m.textContent="Wrong password"}</script>'),
+                         'if(x.url.endsWith("/home"))r.innerHTML="Hello <button>Sign out</button>";else m.textContent="Wrong password"}</script>'),
             "/nobutton": page('<form method=post action=/plain><input name=email><input type=password name=p><button>Sign in with Google</button>'
                               '<button>Continue to reset your password</button><button>Log in as a guest</button></form>'),
-            "/home": page("Welcome, here are your orders"),
+            "/home": page("Welcome, here are your orders <a href=/logout>Log out</a>"),
+            "/front": page("Our shop <a href=/fresh>Sign in</a>"), "/fresh": login("/plain"), "/liar": login("/liar"),
+            "/phone": page('<button>Continue with phone</button><button>Continue with Google</button><form method=post action=/two>'
+                           '<input name=email id=email><button>Continue</button></form>'),
+            "/asleep": page('<form method=post action=/plain><input name=email><input type=password name=p oninput="b.disabled=!value">'
+                            '<button id=b disabled>Sign in</button></form>'),
+            "/reveal": page('<button onclick="f.hidden=false;this.remove()">Continue with email</button><form id=f hidden method=post action=/plain>'
+                            '<input name=email><input type=password name=p><button>Sign in</button></form>'),
+            "/keys": page('<form method=post action=/plain onsubmit="if(!window.k){event.preventDefault();m.textContent=\'Please try again later\'}">'
+                          '<p id=m></p><input name=email><input type=password name=p onkeydown="window.k=1">'
+                          '<span id=n hidden>Sign in</span><input type=submit value="" aria-labelledby=n style="width:90px;height:30px"></form>'),
+            "/refuses": page('<form onsubmit="event.preventDefault();m.textContent=\'Something went wrong. Please try again later\'"><p id=m></p>'
+                             '<input name=email><input type=password name=p><button>Sign in</button></form>'),
+            "/cookies": page('<form method=post action=/plain><input name=email><input name=p type=password><button>Sign in</button></form>'
+                             '<div id=c style="position:fixed;inset:0;background:#000"><button onclick="document.title=1">Accept all</button>'
+                             '<button onclick="c.remove()">Essential Cookies Only</button></div>'
+                             '<script>document.forms[0].onsubmit=e=>{if(window.c)e.preventDefault()}</script>'),
+            "/nobody": page("<div id=h></div><script>h.attachShadow({mode:'open'}).innerHTML='<form action=/shadowy><input name=email><button>Continue</button></form>'</script>"),
+            "/shadowy": page("<div id=h></div><script>h.attachShadow({mode:'open'}).innerHTML='<p>We couldn’t find an account for that address</p>'</script>"),
+            "/glitch": page('<form action=/oops><input name=email><input name=p type=password><button>Sign in</button></form>'),
+            "/oops": page("We've had a technical glitch and this page won't load."),
+            "/redraws": page('<form method=post action=/plain><input name=email><input name=p type=password><span id=b><button>Sign in</button></span></form>'
+                             '<script>document.forms[0].p.oninput=()=>{b.innerHTML="<button>Sign in</button>"}</script>'),
+            "/human": page("<h1>Prove your humanity</h1>"),
+            "/div": page('<input name=user autocomplete=username><div onclick="location=\'/fresh\'">Continue</div>'),
+            "/seethrough": page('<form method=post action=/two><div style="opacity:0"><input name=email style="width:200px;height:30px"></div><button>Continue</button></form>'),
+            "/signedin": page("Your orders <a href=/logout>Log out</a>"),
         }
+        if route == "/flow" and self.seen.count((self.path, self.headers["host"], None)) > 1:  # its time ran out
+            return self.out("", 303, location="/front")
+        if route == "/flow":
+            return self.out(login("/flow"))
         self.out(pages.get(route, page("nothing here")))
 
 
@@ -177,7 +209,13 @@ class Tab:
         out = subprocess.run(["node", FILLER], input=json.dumps(job), capture_output=True, text=True, timeout=120)
         for said in (out.stdout, out.stderr):
             assert PASSWORD not in said and USER not in said and CODE not in said
-        return json.loads(out.stdout)
+        self.res = json.loads(out.stdout)
+        return {k: v for k, v in self.res.items() if k != "log"}
+
+    def age(self, minutes=30):
+        """The page was opened this long ago."""
+        self.read(f"void Object.defineProperty(performance, 'timeOrigin', {{value: Date.now() - {minutes} * 60000}})")
+        return self
 
     def read(self, js):
         code = """const {chromium}=require(process.argv[1]);(async()=>{const b=await chromium.connectOverCDP(process.argv[2]);
@@ -272,7 +310,7 @@ def test_a_new_card_naming_both_sites_works(env):
     safe(t)
 
 
-@pytest.mark.parametrize("path, why", [("/google", "social"), ("/nobutton", "nobutton"), ("/home", "nobox")])
+@pytest.mark.parametrize("path, why", [("/google", "social"), ("/nobutton", "nobutton"), ("/nothing", "nobox")])
 def test_a_page_it_cannot_do(env, path, why):
     t = Tab(env, path)
     assert t.run("look")["why"] == why
@@ -305,3 +343,58 @@ def test_a_closed_tab(env):
     t = Tab(env, "/plain")
     urllib.request.urlopen(f"{env['cdp']}/json/close/{t.target}").read()
     assert t.run() == {"state": "stuck", "why": "gone"}
+
+
+def test_an_old_page_is_opened_again_and_its_sign_in_link_followed(env):
+    t = Tab(env, "/flow").age()
+    assert t.run()["state"] == "in"
+    assert [p[0] for p in posts()] == ["/plain"]  # never into the page whose time had run out
+    safe(t)
+
+
+def test_landing_on_the_home_page_signed_out_is_not_signed_in(env):
+    t = Tab(env, "/liar")
+    assert t.run() == {"state": "stuck", "why": "unsure"}
+    safe(t)
+
+
+def test_continue_with_phone_is_not_the_button(env):
+    t = Tab(env, "/phone")
+    assert t.run()["state"] == "in"
+    safe(t)
+
+
+def test_already_signed_in(env):
+    t = Tab(env, "/signedin")
+    assert t.run() == {"state": "in"}
+    assert not posts()
+
+
+def test_the_log_says_what_the_page_showed(env):
+    t = Tab(env, "/two")
+    t.run(password="nope-" + PASSWORD)
+    steps = {s["did"].split()[0]: s for s in t.res["log"]}
+    assert steps["pressed"]["button"] == "Sign in" and "incorrect" in steps["wrong"]["text"]
+
+
+@pytest.mark.parametrize("path", ["/asleep", "/reveal", "/keys", "/div", "/seethrough", "/cookies", "/redraws"])
+def test_the_ways_real_sites_build_the_page(env, path):
+    """A button that wakes up once filled, boxes behind "Continue with email", a site that wants real keys (and names
+    its button elsewhere), a plain box as the button. Each was a real site it failed on."""
+    t = Tab(env, path)
+    assert t.run("look")["step"] == "password"
+    assert t.run()["state"] == "in"
+    safe(t)
+
+
+def test_the_sites_own_error_is_not_a_wrong_password(env):
+    assert Tab(env, "/refuses").run() == {"state": "stuck", "why": "refused"}
+
+
+def test_a_page_asking_for_proof_of_a_human(env):
+    assert Tab(env, "/human").run("look")["why"] == "captcha"
+
+
+def test_what_the_site_said_on_a_page_with_no_boxes(env):
+    assert Tab(env, "/nobody").run()["state"] == "unknown"  # said inside a web component
+    assert Tab(env, "/glitch").run()["why"] == "broke"

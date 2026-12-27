@@ -133,6 +133,16 @@ site and presses its button, over two pages if the site asks that way. Nothing
 is saved, and the job only hears that you're in. If the site asks for a code, a
 second card asks you for it and waits 10 minutes.
 
+A card doesn't go stale: tap Sign in hours later and it loads the sign-in page
+again before typing. If the job's tab has gone, it uses one of its own and
+closes it after. It says you're in only once the site shows it: a way to sign
+out, or a sign-in page that no longer asks.
+
+Every try is a line in `logs/signin.jsonl` (kept on this machine, out of git):
+the site, each step, which boxes and button it found, what the page said, and
+how it ended. What you typed is blanked out, and if any of it still turns up in
+the line, the page text is dropped.
+
 It tries once per tap. A wrong password, a CAPTCHA, a page it doesn't
 understand: the card says so and offers the browser instead. It never resets a
 password or makes an account, and it won't type into any site but the one on
