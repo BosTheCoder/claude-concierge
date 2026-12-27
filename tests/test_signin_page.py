@@ -146,6 +146,10 @@ class Site(http.server.BaseHTTPRequestHandler):
             "/nobody": page("<div id=h></div><script>h.attachShadow({mode:'open'}).innerHTML='<form action=/shadowy><input name=email><button>Continue</button></form>'</script>"),
             "/shadowy": page("<div id=h></div><script>h.attachShadow({mode:'open'}).innerHTML='<p>We couldn’t find an account for that address</p>'</script>"),
             "/glitch": page('<form action=/oops><input name=email><input name=p type=password><button>Sign in</button></form>'),
+            "/robot": page('<form action=/robot2><input name=email><input name=p type=password><button>Sign in</button></form>'),
+            "/robot2": page('<form><input name=email><input name=p type=password><button>Sign in</button></form>Please complete the security check above and try again.'),
+            "/silent": page('<form action=/silent2><input name=email><input name=p type=password><button>Sign in</button></form>'),
+            "/silent2": page('<form><input name=email><input name=p type=password><button>Sign in</button></form>'),
             "/oops": page("We've had a technical glitch and this page won't load."),
             "/redraws": page('<form method=post action=/plain><input name=email><input name=p type=password><span id=b><button>Sign in</button></span></form>'
                              '<script>document.forms[0].p.oninput=()=>{b.innerHTML="<button>Sign in</button>"}</script>'),
@@ -398,3 +402,8 @@ def test_a_page_asking_for_proof_of_a_human(env):
 def test_what_the_site_said_on_a_page_with_no_boxes(env):
     assert Tab(env, "/nobody").run()["state"] == "unknown"  # said inside a web component
     assert Tab(env, "/glitch").run()["why"] == "broke"
+
+
+@pytest.mark.parametrize("path, why", [("/robot", "captcha"), ("/silent", "unsure")])
+def test_a_password_is_only_wrong_when_the_site_says_so(env, path, why):
+    assert Tab(env, path).run()["why"] == why

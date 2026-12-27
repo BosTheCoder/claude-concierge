@@ -87,6 +87,7 @@ function scan() {
 }
 
 const WRONG = /incorrect|wrong (password|e-?mail|user|code)|invalid|(doesn.?t|does not|didn.?t|don.?t|do not) match|(isn.?t|not) (right|correct|valid)|(not|don.?t|didn.?t) recogni[sz]ed?|try again|expired/i;
+const CHECK = /(complete|pass|solve) the (security check|captcha)|captcha (is )?(required|failed|incorrect|invalid)|(confirm|prove|verify) (that )?you.?re (not a robot|human)/i;  // asked next to the boxes, after a press
 const NOBODY = /(couldn.?t|can.?t|cannot|could not|unable to) (find|reach)|no account|not registered|(doesn.?t|does not) exist|(not|don.?t|didn.?t) recogni[sz]ed?|looks like you.?re new/i;
 const LOCKED = /too many (failed )?(attempts|tries|times|requests)|account (has been |is )?(temporarily )?(locked|suspended|disabled)/i;
 const APPROVE = /approve (this|the|your)? ?(sign|log|request|notification)|check your phone|(verify|confirm) (that )?it.?s you|(use|insert|verify with) (your )?(passkey|security key)|check your (e-?mail|inbox)|sent you (a|an) (e-?mail|link)/i;
@@ -251,6 +252,8 @@ async function main() {
   async function outcome(ms, {wasCode = false, wasName = false, before = ""}) {
     const start = Date.now();
     let quiet = 0, url = "";
+    // Still asking, without a word. A password is only "wrong" if the site says so; a code asked for again wasn't taken.
+    const silent = wasCode ? ["wrong"] : ["stuck", wasName ? "nomove" : "unsure"];
     await sleep(1200);
     while (Date.now() - start < ms) {
       if (page.isClosed()) return ["stuck", "gone"];
@@ -259,7 +262,7 @@ async function main() {
       const fresh = re => re.test(t) && (!re.test(before) || (nav && waited > 3000));
       if (fresh(LOCKED)) return ["stuck", "locked"];
       if ((s.pass || s.name) && fresh(REFUSED) && !s.captcha) return ["stuck", "refused"];
-      if (s.captcha && waited > 8000) return ["stuck", "captcha"];
+      if (s.captcha && waited > 8000 || fresh(CHECK)) return ["stuck", "captcha"];
       if (wasName) {
         if (s.signup || s.joinOnly) return ["unknown"];
         if (s.pass) return ["pass", s];
@@ -270,7 +273,7 @@ async function main() {
         quiet = 0;
         if (wasCode && s.pass) return ["wrong"];
         if (fresh(WRONG) && !wasName) return ["wrong"];
-        if (waited > 20000) return wasName ? ["stuck", "nomove"] : ["wrong"];
+        if (waited > 20000) return silent;
       } else if (!boxes(s)) {
         quiet = url === page.url() ? quiet || Date.now() : 0;
         url = page.url();
@@ -282,7 +285,7 @@ async function main() {
       }
       await sleep(500);
     }
-    return wasName ? ["stuck", "nomove"] : ["wrong"];
+    return silent;
   }
 
   // No boxes left isn't proof: a site that dropped the sign-in can land on its home page too. A way to sign
