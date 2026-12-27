@@ -2,6 +2,7 @@
 classic scripts sharing globals, so one bad split breaks every page, and no Python test
 loads them."""
 
+import json
 import re
 import shutil
 import subprocess
@@ -27,3 +28,15 @@ def test_every_script_parses(tmp_path):
             bad.append(_check(src, tmp_path, f"{page.stem}-{i}.js"))
     assert not [b for b in bad if b]
 
+
+def test_classic_says_a_decision_waits_even_while_claude_works(tmp_path):
+    app = (STATIC / "app.html").read_text()
+    lines = "\n".join(re.search(rf"^const {n} = .*?;$", app, re.M | re.S)[0] for n in ("NEED", "needText", "needLine"))
+    f = tmp_path / "row.js"
+    f.write_text("const swipeRow = (t, h) => h, esc = s => s, unmark = s => s, age = () => '', stepNow = () => '', lastLine = () => '';\n"
+                 + lines + (STATIC / "home" / "classic.js").read_text() + """
+const t = {title: "x", status: "open", working: true, needs: "decision", decisions: 1, open: [{text: "q", kind: "msg"}]};
+console.log(JSON.stringify([HOME.html([t]), HOME.html([{...t, needs: "unread", decisions: 0, open: []}])]));""")
+    out = subprocess.run(["node", str(f)], capture_output=True, text=True)
+    asked, unread = json.loads(out.stdout or "null") or pytest.fail(out.stderr)
+    assert "1 decision" in asked and 'class="need"' not in unread
