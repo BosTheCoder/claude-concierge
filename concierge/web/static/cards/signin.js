@@ -4,16 +4,26 @@
 // The boxes carry the usual autocomplete names, so the phone's own password manager can fill them.
 const signs = {};
 function signOf(m) { return signs[m.id] ??= {username: "", password: "", code: "", busy: false}; }
+// On an Android phone the button opens Glance's sign-in screen instead: its boxes can say which site they're for, so
+// Bitwarden offers that site's login (here it only sees this page's address). The link carries the card, not the site.
+function glanceSignin(m) {
+  if (!/Android/.test(navigator.userAgent) || location.protocol !== "https:" || !location.hostname.endsWith(".ts.net")) return "";
+  const get = encodeURIComponent("https://github.com/BosTheCoder/glance/releases/latest");  // no Glance, or an old one
+  return `intent://${location.host}/claude/api/threads/${m.thread ?? current.id}/signin?msg=${m.id}#Intent;scheme=glance-signin;package=io.github.bosthecoder.glance;S.browser_fallback_url=${get};end`;
+}
 function signinCard(m) {
   const c = JSON.parse(m.body), s = signOf(m), also = c.hosts.filter(h => h !== c.site);
   const f = (k, label, ac, extra) => `<label for="si${k}${m.id}">${label}</label><input id="si${k}${m.id}" name="${ac}" data-si="${k}" data-sid="${m.id}" value="${esc(s[k])}" autocomplete="${ac}" autocapitalize="none" autocorrect="off" spellcheck="false" ${s.busy ? "disabled" : ""} ${extra}>`;
   const boxes = c.step === "code" ? f("code", "Code", "one-time-code", `inputmode="text"`)
     : f("username", "Username or email", "username", "") + f("password", "Password", "current-password", `type="password"`);
+  const label = s.busy ? "Signing in…" : c.problem ? "Try again" : "Sign in", app = c.step === "code" ? "" : glanceSignin(m), k = `type${m.id}`;
+  const typing = `<div class="pcard">${boxes}<small>Goes straight to ${esc(c.site)}. Claude never sees it, and it isn't saved.</small></div>
+    <div class="askrow"><button class="btn" ${s.busy ? "disabled" : ""}>${label}</button></div>`;
   return `<form class="ask signin ${m.urgency}" data-ask="${m.id}" data-signin="${m.id}"><div class="who"><span class="dot ${m.urgency}"></span> ${c.step === "code" ? "Code to sign in" : "Sign in"} · ${age(m.created)}</div>
     <div class="sisite">🔒 <b>${esc(c.site)}</b>${also.length ? `<small>also goes to ${esc(also.join(", "))}</small>` : ""}</div>${linkify(m.text)}${fold(m, "context", "Context")}
     ${c.problem ? `<div class="siwrong">${esc(c.problem)}</div>` : ""}
-    <div class="pcard">${boxes}<small>Goes straight to ${esc(c.site)}. Claude never sees it, and it isn't saved.</small></div>
-    <div class="askrow"><button class="btn" ${s.busy ? "disabled" : ""}>${s.busy ? "Signing in…" : c.problem ? "Try again" : "Sign in"}</button></div>
+    ${app && !s.busy ? `<div class="askrow"><a class="btn" href="${esc(app)}">${label}</a></div>
+    <details class="why" data-k="${k}" ${folds.has(k) ? "open" : ""}><summary>Type it here instead</summary><div>${typing}</div></details>` : typing}
     ${c.problem && !s.busy ? `${vaultBtn(m)}<div class="askrow"><button type="button" class="btn ghost" data-sibrowser="${m.id}">I've signed in in the browser</button></div>` : ""}
     <div class="askrow"><button type="button" class="btn ghost" data-about="${m.id}">Ask Claude about it</button><button type="button" class="btn ghost" data-aside="${m.id}">Not now</button></div></form>`;
 }

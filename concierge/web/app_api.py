@@ -200,6 +200,13 @@ def get(path: str, query: dict) -> tuple[int, dict]:
                 return 200, emaildraft.load(msg["ref"])
             except RuntimeError as exc:
                 return 502, {"error": str(exc) if m.group(2) == "chat" else f"Gmail: {exc}"}
+        if (m := ROUTE.match(path)) and m.group(2) == "signin":  # glance's sign-in screen (docs/cards.md)
+            msg = db.execute("SELECT text, body, answer FROM messages WHERE id=? AND thread=? AND kind='signin'",
+                             (int((query.get("msg") or ["0"])[0]), int(m.group(1)))).fetchone()
+            if not msg or msg["answer"] is not None:
+                return 404, {"error": "This sign-in card isn't open any more."}
+            card = json.loads(msg["body"])
+            return 200, {k: card.get(k) for k in ("site", "hosts", "step")} | {"text": msg["text"], "problem": card.get("problem") or ""}
         if m := ROUTE.match(path):
             try:
                 chats.reconcile(db)

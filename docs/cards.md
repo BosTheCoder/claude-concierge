@@ -133,6 +133,11 @@ site and presses its button, over two pages if the site asks that way. Nothing
 is saved, and the job only hears that you're in. If the site asks for a code, a
 second card asks you for it and waits 10 minutes.
 
+On an Android phone, **Sign in** opens a screen in [Glance](https://github.com/BosTheCoder/glance)
+(1.33 or later). Its boxes tell Android which site they're for, so Bitwarden
+offers that site's login first. On the web page it can't: it only sees the
+Concierge's address. *Type it here instead* on the card still has the boxes.
+
 A card doesn't go stale: tap Sign in hours later and it loads the sign-in page
 again before typing. If the job's tab has gone, it uses one of its own and
 closes it after. It says you're in only once the site shows it: a way to sign

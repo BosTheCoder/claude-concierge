@@ -310,6 +310,19 @@ def test_after_a_restart_a_held_code_card_types_nothing(rig):
     rig.clean()
 
 
+def test_glance_gets_the_open_card_and_nothing_once_its_answered(rig):
+    row = rig.card()
+    path, q = f"/api/threads/{rig.th['id']}/signin", {"msg": [str(row["id"])]}
+    code, out = app_api.get(path, q)
+    assert code == 200 and (out["site"], out["step"], out["problem"]) == ("my.shop.test", "password", "")
+    assert app_api.get(f"/api/threads/{rig.th['id'] + 1}/signin", q)[0] == 404
+    rig.answers = [{"state": "wrong"}, {"state": "in"}]
+    rig.press(row)
+    assert app_api.get(path, q)[1]["problem"]
+    rig.press(row)
+    assert app_api.get(path, q)[0] == 404
+
+
 def test_a_second_tap_while_signing_in_is_refused(rig):
     row = rig.card()
     signin.BUSY.add("TAB")

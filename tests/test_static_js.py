@@ -40,3 +40,20 @@ console.log(JSON.stringify([HOME.html([t]), HOME.html([{...t, needs: "unread", d
     out = subprocess.run(["node", str(f)], capture_output=True, text=True)
     asked, unread = json.loads(out.stdout or "null") or pytest.fail(out.stderr)
     assert "1 decision" in asked and 'class="need"' not in unread
+
+
+def test_sign_in_opens_glance_on_android_and_always_keeps_the_boxes(tmp_path):
+    f = tmp_path / "card.js"
+    f.write_text("""const document = {addEventListener() {}}, esc = s => String(s), linkify = esc, age = () => "", fold = () => "", vaultBtn = () => "", folds = new Set();
+let navigator, location, current = {id: 7};
+""" + (STATIC / "cards" / "signin.js").read_text() + """
+const show = (ua, host, step) => { navigator = {userAgent: ua}; location = {protocol: "https:", hostname: host, host};
+  return signinCard({id: 42, thread: 7, text: "", body: JSON.stringify({site: "shop.test", hosts: ["shop.test"], step})}); };
+console.log(JSON.stringify([show("Android", "x.ts.net", "password"), show("iPhone", "x.ts.net", "password"), show("Android", "x.ts.net", "code")]));""")
+    out = subprocess.run(["node", str(f)], capture_output=True, text=True)
+    android, other, code = json.loads(out.stdout or "null") or pytest.fail(out.stderr)
+    link = re.search(r'href="(intent:[^"]+)"', android)[1]
+    assert link.startswith("intent://x.ts.net/claude/api/threads/7/signin?msg=42#Intent;scheme=glance-signin;")
+    assert "shop.test" not in link  # any web page can send such a link, so it must never choose the site
+    assert "intent:" not in other + code
+    assert all("<input" in card for card in (android, other, code))

@@ -9,6 +9,7 @@ runs every Sunday at 09:00 and releases whatever is under Unreleased.
 - The brief's last-minute thread stands out in Classic: an amber card with how many are for today, all day, even once read.
 - A new message clears an old "Quiet for 3 days. Close it?" instead of leaving it on top.
 - Sign-in cards load the site's sign-in page afresh when you tap, work without the job's tab, handle many more real sites, and log every try (never what you typed).
+- On Android, **Sign in** on a sign-in card opens a screen in Glance (1.33 or later), where Bitwarden offers the right site's login. The boxes are still on the card under *Type it here instead*.
 - No more empty threads named after a job's id ("M0", "T3") when a job is started or restarted.
 
 ## 0.9.0 (2026-12-20): Week of 2026-12-20
