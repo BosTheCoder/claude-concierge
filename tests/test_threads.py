@@ -292,6 +292,22 @@ def test_undoing_close_reopens_the_thread_and_the_question(db, clock):
     assert db.execute("SELECT answer FROM messages WHERE id=?", (mid,)).fetchone()[0] is None
 
 
+def test_the_briefs_last_minute_items_stand_out_all_day_and_clear_an_old_close_question(db, clock):
+    quiet = lambda *_: None  # noqa: E731
+    th = threads.find_or_create(db, job="inbox-brief", title="Brief: last minute", pane=None)
+    clock["now"] = WED_NOON + timedelta(days=4)
+    threads.tick(db, sender=quiet)
+    asked = lambda: db.execute("SELECT COUNT(*) FROM messages WHERE kind='close?' AND answer IS NULL").fetchone()[0]  # noqa: E731
+    assert asked() == 1
+    threads.post(db, th, "Ring Gideon today", urgency="urgent", sender=quiet)
+    assert asked() == 0
+    db.execute("UPDATE threads SET read_upto=99")
+    row = lambda: next(t for t in threads.home(db) if t["id"] == th["id"])  # noqa: E731
+    assert row()["last_minute"] == 1 and row()["needs"] == "nothing"
+    clock["now"] += timedelta(days=1)
+    assert row()["last_minute"] == 0
+
+
 def test_a_thread_says_when_running_out_of_quota_stopped_it(monkeypatch, tmp_path, clock):
     monkeypatch.setattr(config, "STATE_FILE", tmp_path / "jobs.json")
     sids = {w: f"{i}{'0' * 7}-0000-4000-8000-{'0' * 12}" for i, w in enumerate(["D1", "D2", "D3", "mine"])}

@@ -711,7 +711,7 @@ const lastLine = t => t.stopped ? `<span class="halt">${stopText(t)}</span>` : t
 const hitLine = t => { const m = t.match, cut = homeQ.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
   return `<span class="last hit">${m.hits > 1 ? `<b>${m.hits} matches</b> · ` : ""}${m.author === "me" ? "You: " : ""}${
     unmark(m.text).split(new RegExp(`(${cut})`, "i")).map((x, i) => i % 2 ? `<mark>${esc(x)}</mark>` : esc(x)).join("")}</span>`; };
-const swipeRow = (t, inner) => `<div class="swipe${t.pinned ? " pinned" : ""}" data-id="${t.id}">${t.match && homeQ ? inner.replace(/<\/a>\s*$/, hitLine(t) + "</a>") : inner}${swipeActs(t)}</div>`;
+const swipeRow = (t, inner) => `<div class="swipe${t.pinned ? " pinned" : ""}${t.last_minute && t.status !== "closed" ? " lastmin" : ""}" data-id="${t.id}">${t.match && homeQ ? inner.replace(/<\/a>\s*$/, hitLine(t) + "</a>") : inner}${swipeActs(t)}</div>`;
 const QUIETDAYS = {0:"any time", 1:"1 day", 3:"3 days", 7:"a week", 14:"2 weeks"};
 function quietLine(d) {
   const n = quietRows(d.threads).length;
