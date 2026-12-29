@@ -6,6 +6,7 @@ runs every Sunday at 09:00 and releases whatever is under Unreleased.
 
 ## Unreleased
 
+- Every message you type to a job now says where your phone is, so "near me" works while you travel. The app refreshes your location as you start typing and as you send. Needs `location_upstream`.
 - The brief's last-minute thread stands out in Classic: an amber card with how many are for today, all day, even once read.
 - A new message clears an old "Quiet for 3 days. Close it?" instead of leaving it on top.
 - Sign-in cards load the site's sign-in page afresh when you tap, work without the job's tab, handle many more real sites, and log every try (never what you typed).

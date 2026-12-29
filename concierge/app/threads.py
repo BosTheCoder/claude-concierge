@@ -20,6 +20,7 @@ import re
 import sqlite3
 import threading
 import time
+import urllib.request
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 
@@ -423,6 +424,21 @@ def clip(files) -> str:
     return "\n\n📎 " + ", ".join(Path(p).name[3:] for p in files) if files else ""
 
 
+def whereabouts() -> str:
+    """The phone's last known place, on every message they type, so "near me" needs no asking. The app refreshes
+    it as they start typing and as they send. Nothing at all if location is off or the receiver doesn't answer:
+    it must never hold up a message."""
+    if not (upstream := config.SETTINGS.app.location_upstream):
+        return ""
+    try:
+        with urllib.request.urlopen(upstream, timeout=1) as r:
+            fix = json.load(r)
+        mins = max(0, int(time.time() - fix["tst"]) // 60)
+        return f"\n(Their phone's last known place: {fix['lat']:.4f}, {fix['lon']:.4f}, {mins} min before this arrived.)"
+    except (OSError, ValueError, KeyError, TypeError):
+        return ""
+
+
 def on_card(card, edited: bool) -> str:
     """What a card shows on their screen as they ask about it, edits they haven't sent included,
     so the job changes that and not its own first draft. `card`: (label, value) pairs from the app."""
@@ -467,7 +483,7 @@ def say(db, thread_id: int, text: str, *, author: str = "me", about: int | None 
     sent = f"\n{attached(files)}" if files else ""
     if card and decision:
         sent += on_card(card, edited)
-    problem = _tell(db, thread, mid, f"{config.SETTINGS.app.owner} says:{ref} {text}{tail}{skills.hint(text)}{sent}", submitter=submitter)
+    problem = _tell(db, thread, mid, f"{config.SETTINGS.app.owner} says:{ref} {text}{tail}{skills.hint(text)}{sent}{whereabouts()}", submitter=submitter)
     if problem and tail and decision:
         _unpark(db, about)  # the job never heard, so nobody would bring it back
     return mid

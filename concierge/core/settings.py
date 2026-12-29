@@ -139,8 +139,9 @@ class App:
     # server at /brief and a noVNC browser viewer at /vault. Empty = route off.
     brief_upstream: str = ""
     vault_upstream: str = ""
-    # Where the app sends the phone's location each time it's opened: an OwnTracks-style HTTP
-    # receiver (e.g. whereami). Empty = the app never asks for location.
+    # Where the app sends the phone's location as it's opened and as they write: an OwnTracks-style
+    # HTTP receiver (e.g. whereami). A GET there gives the last one back, which goes on each message
+    # to a job. Empty = the app never asks for location.
     location_upstream: str = ""
     # More long-press shortcuts on the installed app's icon, as (name, url) pairs.
     shortcuts: tuple[tuple[str, str], ...] = ()

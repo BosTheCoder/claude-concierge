@@ -42,7 +42,7 @@ def brief(handler) -> None:
 
 def location(body: dict | None) -> tuple[int, dict]:
     """/api/loc: GET (body None) says whether location is on; a POST {lat, lon, acc} from the
-    app, sent each time it opens, goes on to location_upstream as an OwnTracks location."""
+    app, sent as it opens and as they write, goes on to location_upstream as an OwnTracks location."""
     upstream = config.SETTINGS.app.location_upstream
     if body is None or not upstream:
         return 200, {"on": bool(upstream)}

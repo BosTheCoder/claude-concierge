@@ -408,6 +408,7 @@ const quietRows = ts => ts.filter(t => t.status !== "closed" && t.needs === "not
   && Date.now() - new Date(t.updated) >= sweepDays * 864e5);
 
 async function api(path, body, label) {  // label: what sw.js's outbox calls it if it has to wait for signal (toWellFormed: a .slice() can halve an emoji, which encodeURIComponent throws on)
+  if (path.endsWith("/say")) sendLocation();  // not waited for: it must not hold up the message
   const r = await fetch("api/" + path, body === undefined ? {} :
     {method:"POST", headers:{"Content-Type":"application/json", ...(label && {"X-Outbox-Label": encodeURIComponent(label.toWellFormed())})}, body:JSON.stringify(body)});
   const j = await r.json().catch(() => ({error: r.ok ? "bad reply" : `The concierge server isn't answering (${r.status}). Try again in a moment.`}));
@@ -1308,8 +1309,10 @@ addEventListener("hashchange", () => {
 // and redrawing those threw away what they'd typed and attached.
 document.addEventListener("visibilitychange", () => { if (document.visibilityState !== "visible") return;
   sendLocation(); lineDue = true; if (current) thread(current.id, true); else if (!$("#cap") && location.hash !== "#settings") route(); });
-// Where they are, for every Claude session (whereami): sent as the app opens or comes back on screen, if the server
+// Where they are, for every Claude session (whereami) and on each message (threads.whereabouts): sent as the app opens
+// or comes back on screen, as they start typing (so it's there before the message is) and as they send, if the server
 // has location_upstream. The browser asks once; it only answers while the page is visible, so nothing in between.
+document.addEventListener("focusin", e => { if (e.target.matches("textarea")) sendLocation(); });
 let locOn, locSent = 0;
 async function sendLocation() {
   if (!navigator.geolocation || Date.now() - locSent < 120e3) return;

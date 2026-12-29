@@ -3,12 +3,14 @@
 import dataclasses
 import json
 import threading
+import time
 import urllib.error
 import urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 import pytest
 
+from concierge.app import threads
 from concierge.core import config
 from concierge.web import dashboard
 
@@ -65,3 +67,34 @@ def test_without_a_receiver_the_app_is_told_location_is_off(monkeypatch):
             assert json.load(r) == {"on": False}
     finally:
         httpd.shutdown()
+
+
+@pytest.mark.parametrize("reply, there", [
+    (lambda: {"lat": -1.27449, "lon": 36.7834, "tst": time.time() - 190}, True),
+    (lambda: {}, False),  # no fix yet
+    (None, False),  # receiver down
+])
+def test_a_typed_message_tells_the_job_where_they_are_and_always_arrives(monkeypatch, reply, there):
+    class Receiver(BaseHTTPRequestHandler):
+        def do_GET(self):
+            self.send_response(200)
+            self.end_headers()
+            self.wfile.write(json.dumps(reply()).encode())
+
+        def log_message(self, *a):
+            pass
+
+    receiver = serve(Receiver)
+    if reply is None:
+        receiver.shutdown()
+        receiver.server_close()
+    app = dataclasses.replace(config.SETTINGS.app, location_upstream=f"http://127.0.0.1:{receiver.server_port}")
+    monkeypatch.setattr(config, "SETTINGS", dataclasses.replace(config.SETTINGS, app=app))
+    db, typed = threads.connect(), []
+    th = threads.find_or_create(db, job="H0", title="Lunch", pane="concierge:H0")
+    threads.say(db, th["id"], "where can I eat?", submitter=lambda pane, text: typed.append(text))
+    receiver.shutdown()
+    assert len(typed) == 1 and "where can I eat?" in typed[0]
+    assert ("-1.2745, 36.7834, 3 min" in typed[0]) is there
+    if there:  # for the job only: their own thread shows just what they wrote
+        assert "36.78" not in threads.detail(db, th["id"])["messages"][0]["text"]
