@@ -93,8 +93,9 @@ def search(db, q: str, now: datetime, limit: int = 100) -> list[int]:
     """Thread ids, best first: the threads with every word, topped up to FEW with those missing one."""
     refresh(db)
     ts, score, count = terms(q), {}, {}
-    pairs = [f'"{a} {b}"' for a, b in itertools.pairwise(words(q))]  # "new year" side by side beats a "new" and a "year"
-    for n, t in enumerate(ts + pairs):
+    # Worth extra: two of them side by side ("year's eve" is indexed as year, s, eve), and any in the title.
+    more = [f'"{a} {b}" OR "{a} s {b}"' for a, b in itertools.pairwise(words(q))] + [f"title : {t}" for t in ts]
+    for n, t in enumerate(ts + more):
         for r in db.execute(f"SELECT rowid AS id, bm25(find, {WEIGHTS}) AS s FROM find WHERE find MATCH ?", (t,)):
             score[r["id"]] = score.get(r["id"], 0) - r["s"]  # bm25 is negative, best lowest
             count[r["id"]] = count.get(r["id"], 0) + (n < len(ts))
