@@ -21,3 +21,7 @@ dash:
 # The app with made-up threads, to try it or take screenshots. Spawns nothing, sends no alerts.
 demo port="8765":
     uv run python -m concierge.demo {{port}}
+
+# How good thread search is, on a file of real searches (concierge/app/find_eval.py). Run it before and after changing find.py.
+search-eval file:
+    uv run python -m concierge.app.find_eval {{file}}

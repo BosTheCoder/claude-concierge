@@ -7,7 +7,7 @@ runs every Sunday at 09:00 and releases whatever is under Unreleased.
 ## Unreleased
 
 - **Links and choices.** The link button at the top of a thread opens everything you'd want coming back to it: every link once, what you chose and what the options were, photos, and the emails, messages and payments. Tap a choice to jump to it in the thread, or an option card to open it full screen.
-- Search finds a thread by any of its words, in any order and form, best match first, instead of needing your exact phrase. Claude also gives each thread other words for the same thing in the background, so "NYE" finds New Year's Eve. It takes a few milliseconds.
+- Search finds a thread by any of its words, in any order and form, best match first, instead of needing your exact phrase. Threads you open often and pinned ones come higher (which threads you open, and what you searched to get there, is kept in this installation's own database). A result shows the page or document the thread made, one tap to open it. Claude also gives each thread other words for the same thing in the background, so "NYE" finds New Year's Eve. It takes a few milliseconds.
 - Every message you type to a job now says where your phone is, so "near me" works while you travel. The app refreshes your location as you start typing and as you send. Needs `location_upstream`.
 - The brief's last-minute thread stands out in Classic: an amber card with how many are for today, all day, even once read.
 - A new message clears an old "Quiet for 3 days. Close it?" instead of leaving it on top.

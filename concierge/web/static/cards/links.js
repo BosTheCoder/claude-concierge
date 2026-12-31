@@ -10,14 +10,21 @@ const cut = (s, n) => s.length > n ? s.slice(0, n - 1).trimEnd() + "…" : s;
 // The links in one text, named by what's written around them: the bold name on the line, the link's
 // own label, or the words before a bare address.
 function linksIn(text, lead) {
-  return String(text ?? "").split("\n").flatMap(line => [...line.matchAll(LINKRE)].map(m => {
+  let above = "";  // an address alone on its line is named by the line before it
+  return String(text ?? "").split("\n").flatMap(line => { const last = above; above = line.trim() || above; return [...line.matchAll(LINKRE)].map(m => {
     const url = tidyUrl(m[2] || m[0]), bold = (line.match(/\*\*(.+?)\*\*/) || [])[1];
-    const before = unmark(line.slice(0, m.index).replace(LINKRE, "$1")).replace(/^[\s•\d.)]+(?=\D)|[\s:(,.;-]+$/g, "").split(/[.!?] /).pop();
+    const before = unmark((line.trim() === m[0] ? last : line.slice(0, m.index)).replace(LINKRE, "$1")).replace(/^[\s•\d.)]+(?=\D)|[\s:(,.;-]+$/g, "").split(/[.!?] /).pop();
     const parts = [lead || (bold && unmark(bold.replace(LINKRE, "$1"))), m[1] ? unmark(m[1]) : lead || bold ? "" : before]
       .map(s => (s || "").replace(/[*:\s]+$/, "").trim()).filter(Boolean);
     return {url, name: cut([...new Set(parts)].join(" · "), 90)};
-  })).filter(l => !IMGURL.test(l.url) && !/\/vault\//.test(l.url));  // photos have their own strip; a browser tab is long gone
+  }); }).filter(l => !IMGURL.test(l.url) && !/\/vault\//.test(l.url));  // photos have their own strip; a browser tab is long gone
 }
+
+// What a thread made (t.made, threads.main_links), on its search result: a tap opens it without the thread.
+const madeLinks = t => (t.made || []).map(({url, text}) => {
+  const kind = /claude\.ai\/.*artifact/.test(url) ? "Claude page" : url.includes("docs.google.com/") ? "Google doc" : url.replace(/^https?:\/\/(www\.)?/, "").split("/")[0];
+  const name = linksIn(text).find(l => l.url === url)?.name;
+  return `<button class="made" data-go="${esc(url)}">${icon("link")}<span>${esc(name ? `${kind}: ${name}` : kind)}</span></button>`; }).join("");
 
 // {links, decisions, sent, photos}. The facts and summary's links first, then newest first, bare addresses last.
 function keepsakes(t) {

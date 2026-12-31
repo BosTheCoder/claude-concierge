@@ -395,6 +395,8 @@ def post(path: str, body: dict, *, lock=None, finish=None) -> tuple[int, dict]:
             upto = int(body["upto"]) if body.get("upto") is not None else None  # a preview: what it showed
             threads.mark_read(db, tid, upto)
             threads.mark_seen(db, tid, upto)
+        elif action == "opened":
+            threads.opened(db, tid, str(body.get("q") or ""))
         elif action == "seen":  # how far they've scrolled
             threads.mark_seen(db, tid, int(body["upto"]))
         elif action == "say":

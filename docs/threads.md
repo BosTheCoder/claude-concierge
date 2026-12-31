@@ -154,3 +154,15 @@ ticks running, the notifications chat on Telegram is told the app is down.
 
 Some panes (TickTick tasks, interview practice, a morning brief) are wired to the
 author's own tools. Read them as examples rather than features.
+
+## Search
+
+`concierge/app/find.py`: SQLite full-text search over each thread, with extra words Haiku wrote for it. Threads
+with every word typed come first. Of those: words in the title, or in what says what the thread is about, count more; so do
+recent, pinned and often-opened threads. The `opens` table (thread, when, what was searched) stays in this
+installation's `threads.db`.
+
+To change the ranking, measure it: `just search-eval <file>` runs a list of real searches (what's typed, a tab, the
+thread ids that should come first) on a copy of the live threads, adds the searches typed and then opened in the
+app, and prints how often the right one is first and which ones aren't. A search that went wrong is a new line in
+the file. The list names your own threads, so keep it out of this repo.

@@ -30,6 +30,11 @@ def test_each_link_once_and_named_from_the_words_around_it():
     assert "vote page" in got[0]["name"] and "COYA" in got[1]["name"] and "Page" in got[1]["name"]
 
 
+def test_an_address_on_its_own_line_is_named_by_the_line_before():
+    got = gather([{"id": 1, "text": "I've made the list into a page:\n\nhttps://claude.ai/artifact/x\nhttps://claude.ai/artifact/y"}])["links"]
+    assert got[0]["name"] == "I've made the list into a page"
+
+
 def test_choices_leave_out_the_ones_overtaken_and_cards_bring_their_links():
     options = {"options": ["Keys", "Kibo"], "answer": None, "answered_by": None}
     got = gather([

@@ -13,6 +13,7 @@ from __future__ import annotations
 import itertools
 import re
 from datetime import datetime, timedelta
+from math import log2
 
 COLS = ("title", "words", "summary", "facts", "extra", "body")
 WEIGHTS = "6, 4, 3, 2, 0.5, 1"  # a word in the title says more than one deep in a message
@@ -93,19 +94,27 @@ def search(db, q: str, now: datetime, limit: int = 100) -> list[int]:
     """Thread ids, best first: the threads with every word, topped up to FEW with those missing one."""
     refresh(db)
     ts, score, count = terms(q), {}, {}
-    # Worth extra: two of them side by side ("year's eve" is indexed as year, s, eve), and any in the title.
+    # Worth extra: two of them side by side ("year's eve" is indexed as year, s, eve), any in the title,
+    # and any in what says what the thread is about, over one that only mentions it.
     more = [f'"{a} {b}" OR "{a} s {b}"' for a, b in itertools.pairwise(words(q))] + [f"title : {t}" for t in ts]
-    for n, t in enumerate(ts + more):
+    about = [f"{{title words summary}} : {t}" for t in ts]
+    for n, t in enumerate(ts + more + about):
         for r in db.execute(f"SELECT rowid AS id, bm25(find, {WEIGHTS}) AS s FROM find WHERE find MATCH ?", (t,)):
-            score[r["id"]] = score.get(r["id"], 0) - r["s"]  # bm25 is negative, best lowest
+            score[r["id"]] = score.get(r["id"], 0) - r["s"] * (0.5 if n >= len(ts + more) else 1)  # bm25 is negative, best lowest
             count[r["id"]] = count.get(r["id"], 0) + (n < len(ts))
     if not count:  # the middle of a word, or only symbols
         return [r["id"] for r in db.execute("SELECT DISTINCT t.id, t.updated FROM threads t LEFT JOIN messages m ON m.thread=t.id "
                                             "WHERE instr(lower(t.title), ?) OR instr(lower(m.text), ?) ORDER BY t.updated DESC LIMIT ?",
                                             (q.lower(), q.lower(), limit))]
-    for r in db.execute("SELECT id, updated FROM threads"):
+    month = lambda at: 0.5 ** ((now - datetime.fromisoformat(at)).days / 30)  # noqa: E731
+    used = {}
+    for r in db.execute("SELECT thread, at FROM opens"):
+        used[r["thread"]] = used.get(r["thread"], 0) + month(r["at"])
+    for r in db.execute("SELECT id, updated, pinned FROM threads"):
         if r["id"] in score:  # of two that match alike, the recent one: worth half again when new, nothing after months
-            score[r["id"]] *= 1 + 0.5 * 0.5 ** ((now - datetime.fromisoformat(r["updated"])).days / 30)
+            score[r["id"]] *= 1 + 0.5 * month(r["updated"])
+            # The ones they keep going back to, and pinned ones: 8 opens this month is worth about half again, 100 twice that.
+            score[r["id"]] *= 1 + 0.15 * log2(1 + used.get(r["id"], 0)) + 0.2 * bool(r["pinned"])
     ids, most = sorted(count, key=lambda i: (-count[i], -score[i])), max(count.values())
     full = sum(n == most for n in count.values())
     return [i for n, i in enumerate(ids) if n < full or (n < FEW and count[i] == most - 1)][:limit]

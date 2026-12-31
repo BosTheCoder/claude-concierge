@@ -63,6 +63,7 @@ CREATE TABLE IF NOT EXISTS alarms (
 CREATE TABLE IF NOT EXISTS payments (
   id INTEGER PRIMARY KEY, thread INTEGER NOT NULL REFERENCES threads(id), amount REAL NOT NULL,
   currency TEXT NOT NULL, payee TEXT NOT NULL, what TEXT NOT NULL, created TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS opens (thread INTEGER NOT NULL, at TEXT NOT NULL, q TEXT NOT NULL DEFAULT '');
 CREATE TABLE IF NOT EXISTS kv (key TEXT PRIMARY KEY, value TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS schedules (
   id INTEGER PRIMARY KEY, thread INTEGER NOT NULL REFERENCES threads(id), kind TEXT NOT NULL, text TEXT NOT NULL,
@@ -309,6 +310,25 @@ def mark_seen(db, thread_id: int, upto: int | None = None) -> None:
     """Every message up to `upto` (default: all of them) has been on their screen."""
     db.execute("UPDATE threads SET seen_upto=MAX(seen_upto, COALESCE(?, (SELECT MAX(id) FROM messages WHERE thread=?), 0)) "
                "WHERE id=?", (upto, thread_id, thread_id))
+
+
+def opened(db, thread_id: int, q: str = "") -> None:
+    """They opened the thread, from a search for `q` or not. Search puts the ones they use higher (find.py), and what
+    they typed and then opened is a test of it (find_eval.py)."""
+    db.execute("INSERT INTO opens VALUES (?,?,?)", (thread_id, _iso(now()), " ".join(q.split())[:200]))
+
+
+MAIN_LINK = re.compile(r"https?://(?:claude\.ai/(?:public/)?artifact|docs\.google\.com/)[^\s)>\]]+")
+
+
+def main_links(db, row: sqlite3.Row) -> list[dict]:
+    """What the thread made, for a search result: its Link fact, then the newest Claude page or Google doc in it.
+    Each with the text that first gave it, which the app names it from (cards/links.js)."""
+    texts = [m["text"] for m in db.execute("SELECT text FROM messages WHERE thread=? ORDER BY id", (row["id"],))]
+    fact = re.findall(r"https?://[^\s)>\]]+", json.loads(row["facts"]).get("Link") or "")[:1]
+    made = [u for t in reversed(texts) for u in reversed(MAIN_LINK.findall(t))]
+    urls = list(dict.fromkeys(u.rstrip(".,;:!?'\"*`") for u in fact + made))[:2]
+    return [{"url": u, "text": next((t for t in texts if u in t), "")} for u in urls]
 
 
 def set_floor(db, thread_id: int, floor: str | None) -> None:
@@ -1103,7 +1123,8 @@ def home(db, *, q: str = "", show: str = "open", sort: str = "latest") -> list[d
     out = [summary(db, r) for r in rows]
     if show == "all" and not q:  # so the app can still count what's on the open list
         out = [s | {"listed": bool(r["listed"])} for s, r in zip(out, rows)]
-    for s in out if q else []:
+    for s, r in zip(out, rows) if q else []:
+        s["made"] = main_links(db, r)
         s["match"] = find.match(db, s["id"], q)
     if not q:
         out.sort(key=lambda s: s["replied"], reverse=True)  # the other sorts are stable on top of this

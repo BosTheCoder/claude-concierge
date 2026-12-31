@@ -8,7 +8,7 @@ import pytest
 from concierge.cli import messaging
 from concierge.claude import transcripts
 from concierge.core import config, tmuxctl
-from concierge.app import alerts, find as search, threads
+from concierge.app import alerts, find as search, find_eval, threads
 from concierge.core.settings import App
 from concierge.web import app_api
 
@@ -761,6 +761,46 @@ def test_search_finds_words_in_any_order_and_the_ones_only_the_model_wrote(db, c
     assert find("cooker") == ["Oven"]
     threads.revise(db, ask, text="Which hob?")
     assert find("hob") == ["Oven"] and find("cooker") == []
+
+
+def test_search_puts_the_thread_they_keep_opening_first(db, clock):
+    # Fails if opens or a pin stop counting, or start beating a thread with more of the words.
+    for job, text in (("A1", "Party in Lisbon."), ("A2", "Party in Lisbon."), ("A3", "Party in Lisbon at the lodge.")):
+        threads.post(db, threads.find_or_create(db, job=job, title=job, pane=f"concierge:{job}"), text, sender=lambda *_: None)
+    find = lambda q: [t["title"] for t in threads.home(db, q=q)]  # noqa: E731
+    first, other = find("party lisbon")[0], next(t for t in ("A2", "A1") if t != find("party lisbon")[0])
+    for _ in range(5):
+        threads.opened(db, int(other[1]))
+    assert first != other and find("party lisbon")[0] == other
+    assert find("party lisbon lodge")[0] == "A3"
+    clock["now"] += timedelta(days=300)  # opened a lot, but long ago
+    threads.pin(db, int(first[1]), True)
+    assert find("party lisbon")[0] == first
+
+
+def test_a_search_result_brings_what_the_thread_made(db, clock):
+    th = threads.find_or_create(db, job="A1", title="Party", pane="concierge:A1")
+    for text in ("Old list: https://claude.ai/artifact/old", "Lisbon page is ready: https://claude.ai/artifact/new.", "See https://maps.co/x",
+                 "Same page: https://claude.ai/artifact/new"):
+        threads.post(db, th, text, sender=lambda *_: None)
+    made = lambda: [(m["url"], m["text"]) for m in threads.home(db, q="party")[0]["made"]]  # noqa: E731
+    new = ("https://claude.ai/artifact/new", "Lisbon page is ready: https://claude.ai/artifact/new.")
+    assert made() == [new, ("https://claude.ai/artifact/old", "Old list: https://claude.ai/artifact/old")]
+    threads.set_facts(db, th["id"], {"Link": "https://maps.co/x"})
+    assert made() == [("https://maps.co/x", "See https://maps.co/x"), new]
+
+
+def test_the_search_score_counts_what_they_typed_and_then_opened(db, clock, tmp_path):
+    for job, title in (("A1", "Oven quotes"), ("A2", "Bike")):
+        threads.post(db, threads.find_or_create(db, job=job, title=title, pane=f"concierge:{job}"), "Hello.", sender=lambda *_: None)
+    threads.opened(db, 1, "wheels")  # tried this one first
+    clock["now"] += timedelta(minutes=1)
+    threads.opened(db, 2, "Wheels")
+    (tmp_path / "s.tsv").write_text("# a comment\noven\t1\n")
+    listed = find_eval.cases(db, tmp_path / "s.tsv")
+    assert listed == [("oven", {1}), ("wheels", {2})]
+    marks, missed = find_eval.score(db, listed)
+    assert marks == {"first": .5, "top3": .5, "mrr": .5} and missed == [(0, "wheels", {2})]
 
 
 def test_a_reply_to_any_message_names_that_message_and_parks_nothing(db, clock):
