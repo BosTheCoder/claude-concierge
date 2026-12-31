@@ -1076,7 +1076,7 @@ def summary(db, row: sqlite3.Row) -> dict:
             "open": [{"id": m["id"], "text": m["text"], "kind": m["kind"], "urgency": m["urgency"], "options": json.loads(m["options"]),
                       "recommend": m["recommend"], "due": due(m["text"], today) or by} for m in waiting],
             "last_minute": last_minute, "asked": min((m["revised"] or m["created"] for m in waiting), default=None),
-            "id": row["id"], "title": row["title"], "status": row["status"], "closed": row["closed"], "needs": needs,
+            "id": row["id"], "title": row["title"], "created": row["created"], "status": row["status"], "closed": row["closed"], "needs": needs,
             "urgency": urgency, "floor": row["floor"], "pinned": bool(row["pinned"]), "updated": row["updated"], "job": row["job"],
             "steps": json.loads(row["steps"] or "null"), "pane": row["pane"], "task": row["task"], "project": row["project"], "last": (last["text"][:160] if last else ""), "last_author": last["author"] if last else None}
 

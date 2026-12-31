@@ -198,6 +198,7 @@ const OWN = [
   inMenu("close", "Close or reopen", "e", "[data-do=end]"),
   inMenu("floor", "Turn down or up", "d", "[data-do=floor]"),
   inMenu("deleg", "Hand decisions to Claude", "", "[data-do=deleg]"),
+  press("thread", "links", "Links and choices", "l", "#links"),
   press("thread", "summary", "Open or fold the summary", "o", "#pin"),
   inMenu("chat", "Open the Claude chat", "", "a.choice[href]"),
   ...[["]", "after", "Next thread", 1], ["[", "before", "Previous thread", -1]].map(([k, id, n, d]) =>

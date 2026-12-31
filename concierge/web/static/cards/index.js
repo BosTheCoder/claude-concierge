@@ -16,6 +16,7 @@
 //   browser.js   Open the browser, for a sign-in or a payment        ask --browser <tab>
 //                and Read and comment, for a document to review     concierge review <inbox thread>
 //   facts.js     the same rows on every thread                       concierge facts
+//   links.js     Links and choices: a thread's links, picks and photos in one sheet  (automatic)
 //   usage.js     Claude usage bars at the top of the list            (automatic)
 //   markdown.js  the text in all of them: bold, links, bullets
 //   sendable.js  what email.js and message.js share: loading, the conversation, Send

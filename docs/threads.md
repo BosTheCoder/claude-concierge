@@ -94,6 +94,8 @@ open another, or go anywhere), never on a timer. A thread the job closed stays o
 
 ## Quick actions on the home list
 
+The link button at the top of a thread (`l` on a keyboard) opens *Links and choices*: every link in it once, with the summary and facts' links first, then what you chose and from which options, the photos, and the emails, messages and payments. Tapping a choice jumps to it in the thread.
+
 Swipe a thread left (or right-click it on a computer, or hold your finger on it): *Not now* (sets aside every open decision in it; only there if it has one), *Turn down* to FYI (or *Turn up*) and *Close*. Close takes it off the list and marks it read; Undo in the message at the bottom puts both back. Closed is the archive: the thread is kept under All and reopens when the job posts or you send something. There, a swipe shows *Reopen*. A thread's preview has *Close* beside *Open thread* too. Shift+right-click still gives the browser's own menu.
 
 ## Open, All and Closed

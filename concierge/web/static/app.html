@@ -208,6 +208,8 @@
   .seg button[aria-pressed=true] { background:var(--sel, var(--ink)); color:var(--sel-ink, var(--bg)); font-weight:600; }
   .go { display:block; width:100%; margin-top:24px; border:0; border-radius:var(--r); background:var(--accent); color:var(--accent-ink); font-size:17px; font-weight:600; min-height:54px; cursor:pointer; }
   .choice { display:flex; width:100%; justify-content:space-between; align-items:center; gap:12px; border:0; background:none; color:inherit; text-decoration:none; text-align:left; padding:14px 0; min-height:52px; font-size:18px; cursor:pointer; }
+  .keep .choice { font-size:16.5px; padding:11px 0; } .keep .choice span { min-width:0; overflow-wrap:anywhere; } .keep .choice .i { flex:none; } .keep small { display:block; color:var(--dim); font-size:14px; margin-top:2px; }
+  .keep summary { color:var(--accent); padding:12px 0; cursor:pointer; }
   .choice[aria-pressed=true] { font-weight:600; } .choice svg { color:var(--dim); }
   table { border-collapse:collapse; width:100%; font-size:14px; } td, th { padding:5px 6px; border-bottom:1px solid var(--line); text-align:right; }
   td:first-child, th:first-child { text-align:left; }
@@ -365,7 +367,7 @@
 <body>
 <header><button class="icon" id="back" aria-label="Back" hidden></button><h1 id="title">Concierge</h1><span class="pill" id="mode" hidden></span>
   <button class="icon" id="find" aria-label="Search" hidden></button><button class="icon" id="status" aria-label="Status and settings" hidden></button>
-  <button class="icon" id="threadmenu" aria-label="Thread menu" hidden></button></header>
+  <button class="icon" id="links" aria-label="Links and choices" hidden></button><button class="icon" id="threadmenu" aria-label="Thread menu" hidden></button></header>
 <main id="main"></main>
 <script src="/claude/cards/index.js"></script>
 <script src="/claude/cards/sheet.js"></script>
@@ -375,6 +377,7 @@
 <script src="/claude/cards/decision.js"></script>
 <script src="/claude/cards/browser.js"></script>
 <script src="/claude/cards/facts.js"></script>
+<script src="/claude/cards/links.js"></script>
 <script src="/claude/cards/usage.js"></script>
 <script src="/claude/cards/progress.js"></script>
 <script src="/claude/cards/sendable.js"></script>
@@ -455,7 +458,7 @@ function toast(t, undo) { const d = document.createElement("div"); d.className =
 function age(iso) { const s = (Date.now() - new Date(iso)) / 1000;
   return s < 60 ? "now" : s < 3600 ? `${Math.floor(s/60)}m` : s < 86400 ? `${Math.floor(s/3600)}h` : `${Math.floor(s/86400)}d`; }
 function head(title, back) { $("#title").textContent = title; $("#back").hidden = !back;
-  for (const b of ["find", "status"]) $("#" + b).hidden = back; $("#threadmenu").hidden = !back || !current; }
+  for (const b of ["find", "status"]) $("#" + b).hidden = back; for (const b of ["links", "threadmenu"]) $("#" + b).hidden = !back || !current; }
 function poll(fn, ms) { clearInterval(timer); timer = setInterval(() => document.visibilityState === "visible" && fn(true), ms); }
 
 // Claude chats they started and left: quiet, at the bottom, never an alert.
@@ -897,6 +900,7 @@ async function thread(id, quiet) {
     slashMenu($("#say")); sayFiles = attacher($("#say"), document.body, $("#saythumbs"), $(".composer")); }
   $("#say").value = draft;
   $("#send").onclick = () => send(); $("#say").oninput = e => { e.target.style.height = "auto"; e.target.style.height = e.target.scrollHeight + "px"; };
+  $("#links").onclick = () => linksSheet(t);
   $("#threadmenu").onclick = () => openSheet(`<h2>${esc(t.title)}</h2>${t.chat_url ? `<a class="choice" href="${esc(t.chat_url)}" target="_blank" rel="noopener">Open the Claude chat${icon("next")}</a>` : ""}
     ${t.status !== "closed" ? `<button class="choice" data-do="pin">${t.pinned ? "Unpin" : "Pin to the top"}</button><button class="choice" data-do="snooze">${t.snoozed ? `Snoozed until ${until(t.snoozed)}` : "Snooze"}</button>` : ""}<button class="choice" data-do="floor">${t.floor ? "Turn back up" : "Turn down to FYI"}</button><button class="choice" data-do="project">${+t.project ? "Change its project" : "Put in a project"}</button><button class="choice" data-do="deleg">${t.delegation ? "Decisions handed to Claude" : "Hand decisions to Claude"}</button>
     <button class="choice" data-do="end">${t.status === "closed" ? "Reopen" : "Close thread"}</button>${usageCard(t.usage)}${t.job && !t.chat_url ? `<p class="muted">Claude chat: ${esc(t.job)}</p>` : ""}`, d =>
@@ -926,11 +930,15 @@ async function thread(id, quiet) {
   // From an alarm (?d=): to that decision, once.
   const d = new URLSearchParams(location.search).get("d"), ask = !quiet && d && $("#main").querySelector(`[data-mid="${+d}"]`);
   if (d) history.replaceState(null, "", location.pathname + location.hash);
-  if (ask) { stick = false; ask.scrollIntoView({block: "center"}); ask.classList.add("flash"); }
+  if (ask) jumpTo(+d);
   else if (!quiet || atBottom) { toBottom(); $("#main").querySelectorAll("img").forEach(i => i.complete || i.addEventListener("load", () => stick && toBottom(), {once:true})); }
   else scrollTo(0, y);
   looked(); if (!quiet) setTimeout(looked, 700);
   poll(() => thread(id, true), 3000);
+}
+function jumpTo(id) {
+  const el = $(`#main [data-mid="${id}"]`); if (!el) return;
+  stick = false; el.scrollIntoView({block: "center"}); el.classList.add("flash");
 }
 function msg(m) {
   const who = {me:"You", job:"Claude", claude:"Claude (decided for you)", app:"Concierge"}[m.author] || m.author;
@@ -1292,7 +1300,7 @@ function route() {
   if (h === "settings") return settings();
   return home();
 }
-for (const [id, i] of [["back", "back"], ["find", "search"], ["threadmenu", "more"]]) $("#" + id).innerHTML = icon(i);
+for (const [id, i] of [["back", "back"], ["find", "search"], ["links", "link"], ["threadmenu", "more"]]) $("#" + id).innerHTML = icon(i);
 $("#find").onclick = () => { if (document.body.classList.toggle("searching")) $("#q")?.focus(); else if (homeQ) { $("#q").value = homeQ = ""; home(); } };
 $("#title").onclick = () => { if (location.hash.length < 2 && FILTER.title) filterSheet(); };
 $("#status").onclick = statusSheet;
