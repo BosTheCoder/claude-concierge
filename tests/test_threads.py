@@ -8,7 +8,7 @@ import pytest
 from concierge.cli import messaging
 from concierge.claude import transcripts
 from concierge.core import config, tmuxctl
-from concierge.app import alerts, threads
+from concierge.app import alerts, find as search, threads
 from concierge.core.settings import App
 from concierge.web import app_api
 
@@ -735,8 +735,32 @@ def test_search_says_where_a_thread_matched(db, clock):
     rows = {t["title"]: t["match"] for t in threads.home(db, q="ZIASKIA")}
     hit = rows["Flatmates"]
     assert hit["hits"] == 3
-    assert hit["text"].startswith("…") and hit["text"].endswith("…") and "Ziaskia said yes" in hit["text"]
+    assert hit["text"].startswith("…") and hit["text"].endswith("…") and "\x02Ziaskia\x03 said yes" in hit["text"]
     assert rows["Ziaskia's room"] is None
+
+
+def test_search_finds_words_in_any_order_and_the_ones_only_the_model_wrote(db, clock):
+    # Fails if search goes back to one exact phrase, or a change to a thread stops reaching the index.
+    post = lambda job, title, text: threads.post(db, threads.find_or_create(db, job=job, title=title, pane=f"concierge:{job}"), text, sender=lambda *_: None)  # noqa: E731
+    post("A1", "My friend wants a new years motive", "Events in Moshi: the lodge has a dinner on the eve.")
+    post("A2", "New gym", "Moshi has one gym. It opens every year.")
+    post("A3", "Oven", "Fitted.")
+    find = lambda q: [t["title"] for t in threads.home(db, q=q)]  # noqa: E731
+    assert find("New Year's Eve in Moshi")[0] == "My friend wants a new years motive"
+    assert "Oven" not in find("New Year's Eve in Moshi")
+    assert find("nye") == [] and find('"(*') == []
+
+    clock["now"] += timedelta(hours=1)
+    asked = []
+    model = lambda prompt, schema: asked.append(prompt) or {"threads": [{"id": 1, "words": "NYE, 31 December"}]}  # noqa: E731
+    assert search.add_words(db, model, threads.now(), "Sam") == 1
+    assert find("nye") == ["My friend wants a new years motive"]
+    assert search.add_words(db, model, threads.now(), "Sam") == 0 and len(asked) == 1  # nothing changed, nothing asked
+    ask = threads.post(db, threads.find_or_create(db, job="A3", title="Oven", pane="concierge:A3"), "Which cooker?",
+                       options=["A", "B"], sender=lambda *_: None)
+    assert find("cooker") == ["Oven"]
+    threads.revise(db, ask, text="Which hob?")
+    assert find("hob") == ["Oven"] and find("cooker") == []
 
 
 def test_a_reply_to_any_message_names_that_message_and_parks_nothing(db, clock):

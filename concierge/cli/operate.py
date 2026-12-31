@@ -119,6 +119,7 @@ def ensure_up_cmd():
     typer.echo(dash)
     typer.echo(run_threads(dash))
     typer.echo(run_projects())
+    typer.echo(run_words())
 
 
 @app.command("heartbeat")
@@ -380,6 +381,21 @@ def run_projects() -> str:
             db.close()
     except Exception as exc:  # noqa: BLE001 - deliberately total
         return f"projects-error: {exc}"
+
+
+def run_words() -> str:
+    """Also waits on a model: the search words of new and changed threads. Same total guard."""
+    try:
+        from concierge.app import find, threads
+        from concierge.extras import coach
+
+        db = threads.connect()
+        try:
+            return f"words: {find.add_words(db, coach.ask_model, threads.now(), config.SETTINGS.app.owner)} threads"
+        finally:
+            db.close()
+    except Exception as exc:  # noqa: BLE001 - deliberately total
+        return f"words-error: {exc}"
 
 
 def run_threads(dash: str) -> str:

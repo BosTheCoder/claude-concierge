@@ -143,6 +143,7 @@ def test_ensure_up_runs_the_lanes(monkeypatch):
     monkeypatch.setattr(operate, "run_dashboard", lambda: "dash: healthy")
     monkeypatch.setattr(operate, "run_threads", lambda dash: "threads: nothing to do")
     monkeypatch.setattr(operate, "run_projects", lambda: "projects: nothing to do")
+    monkeypatch.setattr(operate, "run_words", lambda: "words: 0 threads")
 
     printed = []
     monkeypatch.setattr(operate.typer, "echo", printed.append)
@@ -162,6 +163,7 @@ def test_ensure_up_runs_the_lanes(monkeypatch):
         "dash: healthy",
         "threads: nothing to do",
         "projects: nothing to do",
+        "words: 0 threads",
     ]
 
 

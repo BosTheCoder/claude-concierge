@@ -25,7 +25,7 @@ from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 
 from concierge.core import config, tmuxctl
-from concierge.app import alerts, chats, signin
+from concierge.app import alerts, chats, find, signin
 from concierge.claude import sessions, transcripts
 from concierge.jobs import skills
 
@@ -93,7 +93,7 @@ def connect(path: Path | None = None) -> sqlite3.Connection:
     db.row_factory = sqlite3.Row
     db.execute("PRAGMA journal_mode=WAL")
     db.executescript(SCHEMA)
-    for table, col in (("threads", "summary"), ("threads", "steps"), ("threads", "task"), ("threads", "snoozed"), ("threads", "pinned"), ("threads", "project"), ("messages", "context"), ("messages", "why"), ("messages", "revised"),
+    for table, col in (("threads", "summary"), ("threads", "steps"), ("threads", "task"), ("threads", "snoozed"), ("threads", "pinned"), ("threads", "project"), ("threads", "words"), ("threads", "worded"), ("messages", "context"), ("messages", "why"), ("messages", "revised"),
                        ("messages", "ref"), ("messages", "body"), ("messages", "cards"), ("messages", "retry"),
                        ("messages", "every"), ("messages", "rang"), ("alarms", "msg")):
         if col not in {c["name"] for c in db.execute(f"PRAGMA table_info({table})")}:
@@ -110,6 +110,7 @@ def connect(path: Path | None = None) -> sqlite3.Connection:
         # for "↑ 4 new" in the app. Threads that existed before it start with nothing new.
         db.execute("ALTER TABLE threads ADD COLUMN seen_upto INTEGER NOT NULL DEFAULT 0")
         db.execute("UPDATE threads SET seen_upto=read_upto")
+    find.setup(db)
     return db
 
 
@@ -1090,12 +1091,9 @@ LISTED = f"(t.status='open' OR EXISTS (SELECT 1 FROM messages m WHERE m.thread=t
 def home(db, *, q: str = "", show: str = "open", sort: str = "latest") -> list[dict]:
     """The home list: `open` threads, `closed` ones or `all` of them. Sorts: `latest` reply first; `decisions` first, then to read, then the rest; `oldest`
     decision first, to clear the stale ones; `closed`, most recently closed first (open ones after).
-    A thread with no reply yet counts from when it was started. Search keeps its own order."""
+    A thread with no reply yet counts from when it was started. Search (find.py) is best match first."""
     if q:
-        like = f"%{q}%"
-        rows = db.execute("SELECT DISTINCT t.* FROM threads t LEFT JOIN messages m ON m.thread=t.id "
-                          "WHERE t.title LIKE ? OR m.text LIKE ? OR t.facts LIKE ? ORDER BY t.updated DESC LIMIT 100",
-                          (like, like, like)).fetchall()
+        rows = [db.execute("SELECT * FROM threads WHERE id=?", (i,)).fetchone() for i in find.search(db, q, now())]
     elif show == "all":
         rows = db.execute(f"SELECT t.*, {LISTED} AS listed FROM threads t").fetchall()
     elif show == "closed":
@@ -1106,7 +1104,7 @@ def home(db, *, q: str = "", show: str = "open", sort: str = "latest") -> list[d
     if show == "all" and not q:  # so the app can still count what's on the open list
         out = [s | {"listed": bool(r["listed"])} for s, r in zip(out, rows)]
     for s in out if q else []:
-        s["match"] = match(db, s["id"], q)
+        s["match"] = find.match(db, s["id"], q)
     if not q:
         out.sort(key=lambda s: s["replied"], reverse=True)  # the other sorts are stable on top of this
         if sort == "decisions":
@@ -1117,23 +1115,6 @@ def home(db, *, q: str = "", show: str = "open", sort: str = "latest") -> list[d
             out.sort(key=lambda s: s["closed"] or "", reverse=True)
         out.sort(key=lambda s: not s["pinned"])  # pinned on top, in the order above
     return out
-
-
-def match(db, thread: int, q: str) -> dict | None:
-    """Where a search hit a thread, as `cr` shows it: how many times `q` is in its messages, and the
-    latest message that has it, cut down to the words around the first hit."""
-    rows = db.execute("SELECT text, author FROM messages WHERE thread=? AND text LIKE ? ORDER BY id DESC",
-                      (thread, f"%{q}%")).fetchall()
-    ql = q.lower()
-    hits = sum(r["text"].lower().count(ql) for r in rows)
-    if not hits:  # LIKE folds ASCII case only, so this can still be nothing
-        return None
-    text = next(r for r in rows if ql in r["text"].lower())
-    i = text["text"].lower().index(ql)
-    start, end = max(0, i - 40), i + len(q) + 120
-    snip = " ".join(text["text"][start:end].split())
-    return {"hits": hits, "author": text["author"],
-            "text": ("…" if start else "") + snip + ("…" if end < len(text["text"]) else "")}
 
 
 def close_quiet(db, days: float) -> int:

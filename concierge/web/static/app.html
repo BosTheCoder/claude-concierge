@@ -709,9 +709,9 @@ const needLine = t => `${t.working ? `<span class="working shimmer">${esc(stepNo
 const lastLine = t => t.stopped ? `<span class="halt">${stopText(t)}</span>` : t.last ? `${t.last_author === "me" ? "You: " : ""}${esc(unmark(t.last))}` : needText(t);
 // A row (inner must be one element, normally <a class="row" href="#t=ID" draggable="false">) with its swipe-left actions.
 // A search hit (t.match) goes in as the row's last line, in place of .last, with the words they searched marked.
-const hitLine = t => { const m = t.match, cut = homeQ.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+const hitLine = t => { const m = t.match;  // the server puts \x02 and \x03 around each word that matched
   return `<span class="last hit">${m.hits > 1 ? `<b>${m.hits} matches</b> · ` : ""}${m.author === "me" ? "You: " : ""}${
-    unmark(m.text).split(new RegExp(`(${cut})`, "i")).map((x, i) => i % 2 ? `<mark>${esc(x)}</mark>` : esc(x)).join("")}</span>`; };
+    unmark(m.text).split(/\x02(.*?)\x03/).map((x, i) => i % 2 ? `<mark>${esc(x)}</mark>` : esc(x)).join("")}</span>`; };
 const swipeRow = (t, inner) => `<div class="swipe${t.pinned ? " pinned" : ""}${t.last_minute && t.status !== "closed" ? " lastmin" : ""}" data-id="${t.id}">${t.match && homeQ ? inner.replace(/<\/a>\s*$/, hitLine(t) + "</a>") : inner}${swipeActs(t)}</div>`;
 const QUIETDAYS = {0:"any time", 1:"1 day", 3:"3 days", 7:"a week", 14:"2 weeks"};
 function quietLine(d) {
