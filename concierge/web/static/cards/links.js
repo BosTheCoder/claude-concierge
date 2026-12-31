@@ -19,18 +19,20 @@ function linksIn(text, lead) {
   })).filter(l => !IMGURL.test(l.url) && !/\/vault\//.test(l.url));  // photos have their own strip; a browser tab is long gone
 }
 
-// {links, decisions, sent, photos}. The facts and summary's links first, then newest first.
+// {links, decisions, sent, photos}. The facts and summary's links first, then newest first, bare addresses last.
 function keepsakes(t) {
   const newest = [...t.messages].reverse().filter(m => m.answered_by !== "withdrawn"), byUrl = new Map();
-  const add = l => { const had = byUrl.get(l.url); if (!had) byUrl.set(l.url, l); else had.name ||= l.name; };
+  // The first time a link was given is when it was described, so the oldest name wins.
+  const add = l => { const had = byUrl.get(l.url); if (!had) byUrl.set(l.url, l); else had.name = l.name || had.name; };
   for (const v of Object.values({...t.facts, ...t.other_facts})) linksIn(v).forEach(add);
   linksIn(t.summary).forEach(add);
+  const top = new Set(byUrl.keys()), late = l => !l.name && !top.has(l.url);
   for (const m of newest) {
     if (m.kind === "review" && m.ref) add({url: `review#thread=${encodeURIComponent(m.ref)}`, name: cut(unmark(m.text), 90)});
     for (const s of [m.text, m.context, m.why]) linksIn(s).forEach(add);
     for (const c of m.cards || []) linksIn(c.text, c.title).forEach(add);
   }
-  return {links: [...byUrl.values()],
+  return {links: [...byUrl.values()].sort((a, b) => late(a) - late(b)),
     decisions: newest.filter(m => m.options && ![...OWNKIND, "signin", "code", "login", "close?"].includes(m.kind)),
     sent: newest.filter(m => OWNKIND.includes(m.kind)),
     photos: newest.flatMap(m => [m.text, m.context])};

@@ -24,9 +24,10 @@ def test_each_link_once_and_named_from_the_words_around_it():
         {"id": 1, "text": "- **COYA**, Lavington. Open late. [Page](https://coya.co/v_(1))"},
         {"id": 2, "text": "The vote page is ready: https://vote.co/a. Share it."},
         {"id": 3, "text": "Same page again (https://vote.co/a), and https://b.co/vault/?tab=x and https://github.com/a/b/blob/main/p.png"},
+        {"id": 4, "text": "https://bare.co/x"},
     ], facts={"Link": "https://vote.co/a"})["links"]
-    assert [l["url"] for l in got] == ["https://vote.co/a", "https://coya.co/v_(1)"]
-    assert got[0]["name"] and "COYA" in got[1]["name"] and "Page" in got[1]["name"]
+    assert [l["url"] for l in got] == ["https://vote.co/a", "https://coya.co/v_(1)", "https://bare.co/x"]
+    assert "vote page" in got[0]["name"] and "COYA" in got[1]["name"] and "Page" in got[1]["name"]
 
 
 def test_choices_leave_out_the_ones_overtaken_and_cards_bring_their_links():
